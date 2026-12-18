@@ -280,14 +280,22 @@ too.
 - Aisles: named destinations with sorting rules
 - Register cleanup after a chosen delay
 - Statistics: deliveries over time, by carrier and by forwarder
-- With [S.O.K Server](https://github.com/opalehq/S.O.K): Fret tells it when a
-  shipment is delivered, so that it sorts the files into your media library at
-  once
+- Notifications when a shipment is delivered or fails: ntfy, webhooks
+
+**Then: the transfer engine**
+
+- A test bench to measure every change to the engine
+- Dynamic segmentation: every connection stays busy until the last byte
+- Connection limits learned for each host
+
+**With [S.O.K Server](https://github.com/opalehq/S.O.K)**
+
+- Fret tells it when a shipment is delivered, so that it sorts the files into
+  your media library at once
 
 **🔭 Later**
 
 - More carriers and forwarders
-- Notifications when a shipment is delivered or fails: ntfy, webhooks
 - Import from pyLoad: the queue and the accounts
 
 **🚫 Not planned**

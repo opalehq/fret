@@ -21,14 +21,27 @@ The details are in the [changelog](changelog.md).
   chosen in New shipment.
 - **Register cleanup**: forget old entries automatically after a chosen delay.
 - **Statistics**: deliveries over time, by carrier and by forwarder.
-- **With S.O.K Server**: Fret tells [S.O.K Server](https://github.com/opalehq/S.O.K) when a shipment is
-  delivered, so that it sorts the files into your media library at once. Today S.O.K Server can already
-  watch the warehouse folder: it skips files still being carried or unpacked.
+- **Notifications** when a shipment is delivered or fails: ntfy, webhooks.
+
+## Then: the transfer engine
+
+- **A test bench** that reproduces slow connections, connection limits and dropped connections, to
+  test the engine and measure each change.
+- **Dynamic segmentation**: a connection that has finished its range takes over half of the largest
+  remaining one, so every connection stays busy until the last byte. A failing segment retries on its
+  own instead of sending the whole parcel back to the dock.
+- **Connection limits learned for each host**: when a carrier or a forwarder refuses an extra
+  connection, Fret goes on with the ones that work and starts the next parcels below that limit.
+
+## With S.O.K Server
+
+Fret will tell [S.O.K Server](https://github.com/opalehq/S.O.K) when a shipment is delivered, so that it
+sorts the files into your media library at once. It builds on the notifications of the warehouse. Today
+S.O.K Server can already watch the warehouse folder: it skips files still being carried or unpacked.
 
 ## Later
 
 - More carriers and forwarders.
-- **Notifications** when a shipment is delivered or fails: ntfy, webhooks.
 - **Import from pyLoad**: bring over the queue and the accounts.
 
 ## Not planned
