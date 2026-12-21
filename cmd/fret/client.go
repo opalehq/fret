@@ -13,6 +13,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/opalehq/fret/internal/core"
@@ -117,11 +118,11 @@ func cmdAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	fmt.Fprintf(stdout, "Shipment \"%s\": %d parcels\n", shipmentName(pkg), len(pkg.Files))
+	fmt.Fprintf(stdout, "Shipment \"%s\": %s\n", shipmentName(pkg), parcels(len(pkg.Files)))
 	for _, f := range pkg.Files {
 		note := "at the dock"
 		if f.Status == core.StatusDuplicate {
-			note = strings.ToLower(f.Error)
+			note = lowerFirst(f.Error)
 		}
 		fmt.Fprintf(stdout, "  %s  %s  (%s)\n", f.Number, f.Name, note)
 	}
@@ -240,5 +241,23 @@ func shipmentName(p queue.PackageView) string {
 	if p.Name != "" {
 		return p.Name
 	}
-	return fmt.Sprintf("Shipment of %d parcels", len(p.Files))
+	return "Shipment of " + parcels(len(p.Files))
+}
+
+// lowerFirst lowers only the first letter of a server message, so that it reads inside parentheses
+// while parcel numbers keep their form ("already at the dock as FR-0007").
+func lowerFirst(s string) string {
+	r, size := utf8.DecodeRuneInString(s)
+	if size == 0 {
+		return s
+	}
+	return string(unicode.ToLower(r)) + s[size:]
+}
+
+// parcels counts parcels in English: "1 parcel", "0 parcels", "3 parcels".
+func parcels(n int) string {
+	if n == 1 {
+		return "1 parcel"
+	}
+	return fmt.Sprintf("%d parcels", n)
 }

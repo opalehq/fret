@@ -31,6 +31,17 @@ Shipment "Shipment of 2 parcels": 2 parcels
   FR-0013  debian.iso  (at the dock)
 ```
 
+A link that is already at the dock is not carried twice: its line gives the parcel that has it.
+
+```sh
+fret add https://example.com/ubuntu.iso
+```
+
+```text
+Shipment "ubuntu.iso": 1 parcel
+  FR-0014  ubuntu.iso  (already at the dock as FR-0012)
+```
+
 With options, before the links:
 
 ```sh
