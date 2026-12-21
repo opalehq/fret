@@ -88,3 +88,33 @@ func TestTxRollback(t *testing.T) {
 		t.Errorf("the transaction should have been rolled back: %v", err)
 	}
 }
+
+func TestFileValidators(t *testing.T) {
+	ctx := context.Background()
+	s, err := OpenMemory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO packages (id, name, dest_dir, created_at) VALUES (1, 'Shipment', '/downloads', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO files (id, package_id, url, created_at, updated_at) VALUES (7, 1, 'https://example.com/a', 0, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	// A file saved before its first probe has no known version.
+	f, err := s.GetFile(ctx, 7)
+	if err != nil || f.Etag != "" || f.LastModified != "" {
+		t.Fatalf("new file: etag %q, last_modified %q, %v", f.Etag, f.LastModified, err)
+	}
+	if err := s.SetFileInfo(ctx, db.SetFileInfoParams{
+		Name: "a.bin", Size: 10, Etag: `"v1"`, LastModified: "Mon, 21 Dec 2026 10:00:00 GMT", UpdatedAt: 1, ID: 7,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f, err = s.GetFile(ctx, 7)
+	if err != nil || f.Etag != `"v1"` || f.LastModified != "Mon, 21 Dec 2026 10:00:00 GMT" {
+		t.Fatalf("after probe: etag %q, last_modified %q, %v", f.Etag, f.LastModified, err)
+	}
+}

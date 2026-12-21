@@ -278,6 +278,7 @@ export const it = {
 	'history.taken': 'Ritirato',
 	'history.debrided': 'Sbloccato da {via}',
 	'history.transit': 'In transito',
+	'history.source_changed': 'File modificato dal mittente: si riparte da capo',
 	'history.verifying': 'Controllo all’arrivo',
 	'history.delivered': 'Consegnato in magazzino',
 	'history.recovered_delivered': 'Consegnato (controllo completato dopo il riavvio)',

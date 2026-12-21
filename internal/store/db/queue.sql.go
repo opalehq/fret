@@ -95,7 +95,7 @@ const createFile = `-- name: CreateFile :one
 
 INSERT INTO files (package_id, url, name, subdir, status, error, position, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir
+RETURNING id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified
 `
 
 type CreateFileParams struct {
@@ -145,6 +145,8 @@ func (q *Queries) CreateFile(ctx context.Context, arg CreateFileParams) (File, e
 		&i.Unpacked,
 		&i.UnpackError,
 		&i.Subdir,
+		&i.Etag,
+		&i.LastModified,
 	)
 	return i, err
 }
@@ -258,7 +260,7 @@ func (q *Queries) FindActiveFileByURL(ctx context.Context, url string) (int64, e
 }
 
 const getFile = `-- name: GetFile :one
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir FROM files WHERE id = ?
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified FROM files WHERE id = ?
 `
 
 func (q *Queries) GetFile(ctx context.Context, id int64) (File, error) {
@@ -285,6 +287,8 @@ func (q *Queries) GetFile(ctx context.Context, id int64) (File, error) {
 		&i.Unpacked,
 		&i.UnpackError,
 		&i.Subdir,
+		&i.Etag,
+		&i.LastModified,
 	)
 	return i, err
 }
@@ -335,7 +339,7 @@ func (q *Queries) InsertSegment(ctx context.Context, arg InsertSegmentParams) er
 }
 
 const listDockFiles = `-- name: ListDockFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir FROM files
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified FROM files
 WHERE package_id IN (SELECT id FROM packages WHERE stored_at = 0)
 ORDER BY package_id, position, id
 `
@@ -370,6 +374,8 @@ func (q *Queries) ListDockFiles(ctx context.Context) ([]File, error) {
 			&i.Unpacked,
 			&i.UnpackError,
 			&i.Subdir,
+			&i.Etag,
+			&i.LastModified,
 		); err != nil {
 			return nil, err
 		}
@@ -459,7 +465,7 @@ func (q *Queries) ListFileEvents(ctx context.Context, fileID int64) ([]FileEvent
 }
 
 const listFilesByStatus = `-- name: ListFilesByStatus :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir FROM files WHERE status IN (/*SLICE:statuses*/?) ORDER BY id
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified FROM files WHERE status IN (/*SLICE:statuses*/?) ORDER BY id
 `
 
 func (q *Queries) ListFilesByStatus(ctx context.Context, statuses []string) ([]File, error) {
@@ -502,6 +508,8 @@ func (q *Queries) ListFilesByStatus(ctx context.Context, statuses []string) ([]F
 			&i.Unpacked,
 			&i.UnpackError,
 			&i.Subdir,
+			&i.Etag,
+			&i.LastModified,
 		); err != nil {
 			return nil, err
 		}
@@ -517,7 +525,7 @@ func (q *Queries) ListFilesByStatus(ctx context.Context, statuses []string) ([]F
 }
 
 const listPackageFiles = `-- name: ListPackageFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir FROM files WHERE package_id = ? ORDER BY position, id
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified FROM files WHERE package_id = ? ORDER BY position, id
 `
 
 func (q *Queries) ListPackageFiles(ctx context.Context, packageID int64) ([]File, error) {
@@ -550,6 +558,8 @@ func (q *Queries) ListPackageFiles(ctx context.Context, packageID int64) ([]File
 			&i.Unpacked,
 			&i.UnpackError,
 			&i.Subdir,
+			&i.Etag,
+			&i.LastModified,
 		); err != nil {
 			return nil, err
 		}
@@ -762,7 +772,7 @@ func (q *Queries) ListUnpackedItems(ctx context.Context, packageID int64) ([]str
 }
 
 const nextQueuedFiles = `-- name: NextQueuedFiles :many
-SELECT f.id, f.package_id, f.url, f.name, f.size, f.received, f.hoster, f.debrid, f.status, f.error, f.checksum, f.resolved_url, f.attempts, f.wait_until, f.position, f.created_at, f.updated_at, f.unpacked, f.unpack_error, f.subdir FROM files f
+SELECT f.id, f.package_id, f.url, f.name, f.size, f.received, f.hoster, f.debrid, f.status, f.error, f.checksum, f.resolved_url, f.attempts, f.wait_until, f.position, f.created_at, f.updated_at, f.unpacked, f.unpack_error, f.subdir, f.etag, f.last_modified FROM files f
 JOIN packages p ON p.id = f.package_id
 WHERE f.status = 'queued' AND p.held = 0
   AND (p.priority != 'night' OR ?1 = 1)
@@ -807,6 +817,8 @@ func (q *Queries) NextQueuedFiles(ctx context.Context, arg NextQueuedFilesParams
 			&i.Unpacked,
 			&i.UnpackError,
 			&i.Subdir,
+			&i.Etag,
+			&i.LastModified,
 		); err != nil {
 			return nil, err
 		}
@@ -857,17 +869,19 @@ func (q *Queries) ReleaseDueRetries(ctx context.Context, arg ReleaseDueRetriesPa
 }
 
 const setFileInfo = `-- name: SetFileInfo :exec
-UPDATE files SET name = ?, size = ?, hoster = ?, debrid = ?, resolved_url = ?, updated_at = ? WHERE id = ?
+UPDATE files SET name = ?, size = ?, hoster = ?, debrid = ?, resolved_url = ?, etag = ?, last_modified = ?, updated_at = ? WHERE id = ?
 `
 
 type SetFileInfoParams struct {
-	Name        string
-	Size        int64
-	Hoster      string
-	Debrid      string
-	ResolvedUrl string
-	UpdatedAt   int64
-	ID          int64
+	Name         string
+	Size         int64
+	Hoster       string
+	Debrid       string
+	ResolvedUrl  string
+	Etag         string
+	LastModified string
+	UpdatedAt    int64
+	ID           int64
 }
 
 func (q *Queries) SetFileInfo(ctx context.Context, arg SetFileInfoParams) error {
@@ -877,6 +891,8 @@ func (q *Queries) SetFileInfo(ctx context.Context, arg SetFileInfoParams) error 
 		arg.Hoster,
 		arg.Debrid,
 		arg.ResolvedUrl,
+		arg.Etag,
+		arg.LastModified,
 		arg.UpdatedAt,
 		arg.ID,
 	)

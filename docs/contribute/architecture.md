@@ -74,7 +74,8 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
   password, position, held,           received, hoster, debrid,          received
   source, created_at,                 status, error, attempts,
   stored_at                           wait_until, unpacked,
-                                      unpack_error, checksum
+                                      unpack_error, checksum,
+                                      etag, last_modified
       │                                     │
       1 ── n  unpacked_items                1 ── n   file_events (tracking history)
               path                                   status, code, args, message, created_at
@@ -141,8 +142,20 @@ progress is grouped and published 4 times per second. The SSE handler forwards t
   a single stream.
 - The `.fret` file is created at its final size; each segment writes at its own offset. Progress is
   saved every 3 seconds, so a crash loses at most a few seconds.
+- Saved progress never gets ahead of the disk: each save reads the segment counts, flushes the file
+  (`fsync`), then stores the counts read before the flush (`Job.Checkpoint`). The file is also
+  flushed whenever a download stops. Otherwise, after a power cut, a range counted as received could
+  hold zeros that the resume would never fetch again. This order comes from
+  [Prism](https://github.com/FortoGraphy/prism-download-manager) (MIT).
 - A segment silent for 60 seconds is cut and restarted. A server that ignores the range on resume makes
   the parcel start over rather than corrupt the file.
+- A resume checks that the remote file is the same version. The probe reads its `ETag` (a weak one is
+  ignored) and `Last-Modified`, saved with the parcel. When the size is the same but the saved
+  version differs (the ETag when both have one, otherwise the date), the parcel starts over and its
+  history says so (`source_changed`). Every range request also sends `If-Range` with that version
+  (`Info.Validator`): a file replaced after the probe gets a `200` answer, and the parcel starts
+  over too. A version unknown on either side (a server without validators, a parcel started before
+  Fret saved them) does not stop the resume. This check also comes from Prism.
 - The gauge is a token bucket (`golang.org/x/time/rate`) shared by every transfer and changed live.
 - A carrier can provide request headers (cookies, referer) and a decryption stream (MEGA), applied
   while writing, at any offset.

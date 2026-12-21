@@ -86,6 +86,33 @@ func TestProbe(t *testing.T) {
 	}
 }
 
+func TestProbeValidators(t *testing.T) {
+	cases := []struct{ etag, lastModified, wantETag string }{
+		{`"v1"`, "Mon, 21 Dec 2026 10:00:00 GMT", `"v1"`},
+		{`W/"v1"`, "", ""}, // weak: not usable in If-Range
+		{"", "", ""},
+	}
+	for _, c := range cases {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if c.etag != "" {
+				w.Header().Set("ETag", c.etag)
+			}
+			if c.lastModified != "" {
+				w.Header().Set("Last-Modified", c.lastModified)
+			}
+			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader([]byte("0123456789")))
+		}))
+		info, err := NewClient("").Probe(context.Background(), srv.URL, nil)
+		srv.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.ETag != c.wantETag || info.LastModified != c.lastModified {
+			t.Errorf("ETag %q, Last-Modified %q: got %q, %q", c.etag, c.lastModified, info.ETag, info.LastModified)
+		}
+	}
+}
+
 func TestProbeErrors(t *testing.T) {
 	codes := map[int]ErrorKind{
 		http.StatusNotFound:           KindOffline,
@@ -395,5 +422,132 @@ func TestProbeAndDownloadEmptyFile(t *testing.T) {
 	}
 	if b := readFile(t, path); len(b) != 0 {
 		t.Fatalf("%d bytes written, want 0", len(b))
+	}
+}
+
+func TestCheckpointBeforeDownload(t *testing.T) {
+	job := &Job{Segments: []*Segment{NewSegment(0, 99, 40), NewSegment(100, 199, 0)}}
+	got, err := job.Checkpoint()
+	if err != nil || len(got) != 2 || got[0] != 40 || got[1] != 0 {
+		t.Fatalf("checkpoint = %v, %v", got, err)
+	}
+}
+
+func TestCheckpointDuringDownload(t *testing.T) {
+	data := payload(t, 400_000)
+	srv := rangeServer(t, data, nil)
+	path := filepath.Join(t.TempDir(), "p.fret")
+	// Low gauge: the transfer lasts long enough to take several checkpoints.
+	lim := rate.NewLimiter(rate.Limit(400_000), LimiterBurst)
+	job := &Job{URL: srv.URL, Path: path, Size: 400_000, Segments: Plan(400_000, true, 2, 1), Limiter: lim}
+	done := make(chan error, 1)
+	go func() { done <- NewClient("").Download(context.Background(), job) }()
+
+	taken := 0
+	for {
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatal(err)
+			}
+			if taken == 0 {
+				t.Fatal("no checkpoint taken during the download")
+			}
+			got, err := job.Checkpoint()
+			if err != nil || got[0]+got[1] != 400_000 {
+				t.Fatalf("checkpoint after the end = %v, %v", got, err)
+			}
+			return
+		case <-time.After(50 * time.Millisecond):
+		}
+		got, err := job.Checkpoint()
+		if err != nil {
+			t.Fatal(err)
+		}
+		taken++
+		// Every byte counted is already in the file, at its place.
+		file := readFile(t, path)
+		for i, s := range job.Segments {
+			if !bytes.Equal(file[s.Start:s.Start+got[i]], data[s.Start:s.Start+got[i]]) {
+				t.Fatalf("segment %d: %d bytes counted but not all written", i, got[i])
+			}
+		}
+	}
+}
+
+func TestCheckpointAfterFailedDownload(t *testing.T) {
+	data := payload(t, 100_000)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(data[:30_000])
+		panic(http.ErrAbortHandler)
+	}))
+	defer srv.Close()
+
+	path := filepath.Join(t.TempDir(), "f.fret")
+	job := &Job{URL: srv.URL, Path: path, Size: 100_000, Segments: Plan(100_000, true, 1, 1)}
+	if err := NewClient("").Download(context.Background(), job); KindOf(err) != KindTemporary {
+		t.Fatalf("cut: error %v", err)
+	}
+	// The file was flushed and closed when the download stopped: the progress can be saved.
+	got, err := job.Checkpoint()
+	if err != nil || got[0] != 30_000 {
+		t.Fatalf("checkpoint after the cut = %v, %v", got, err)
+	}
+	if !bytes.Equal(readFile(t, path)[:30_000], data[:30_000]) {
+		t.Fatal("received bytes missing from the file")
+	}
+}
+
+func TestDownloadIfRange(t *testing.T) {
+	data := payload(t, 100_000)
+	var etag atomic.Value
+	etag.Store(`"v1"`)
+	var sent atomic.Value
+	sent.Store("")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent.Store(r.Header.Get("If-Range"))
+		w.Header().Set("ETag", etag.Load().(string))
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data)) // answers 200 when If-Range no longer matches
+	}))
+	defer srv.Close()
+
+	info, err := NewClient("").Probe(context.Background(), srv.URL, nil)
+	if err != nil || info.Validator() != `"v1"` {
+		t.Fatalf("probe: validator %q, %v", info.Validator(), err)
+	}
+
+	// Same version: the resume goes on, with If-Range.
+	path := filepath.Join(t.TempDir(), "i.fret")
+	if err := os.WriteFile(path, data[:40_000], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	job := &Job{URL: srv.URL, Path: path, Size: 100_000, Segments: []*Segment{NewSegment(0, 99_999, 40_000)}, IfRange: info.Validator()}
+	if err := NewClient("").Download(context.Background(), job); err != nil {
+		t.Fatal(err)
+	}
+	if sent.Load() != `"v1"` || !bytes.Equal(readFile(t, path), data) {
+		t.Fatalf("resume with the same version: If-Range %q", sent.Load())
+	}
+
+	// The file changed since the probe: the server sends the whole file, the resume stops.
+	etag.Store(`"v2"`)
+	job = &Job{URL: srv.URL, Path: path, Size: 100_000, Segments: []*Segment{NewSegment(0, 99_999, 40_000)}, IfRange: info.Validator()}
+	if err := NewClient("").Download(context.Background(), job); KindOf(err) != KindRange {
+		t.Fatalf("file changed: error %v, want KindRange", err)
+	}
+}
+
+func TestInfoValidator(t *testing.T) {
+	const lm = "Mon, 21 Dec 2026 10:00:00 GMT"
+	if v := (Info{ETag: `"a"`, LastModified: lm}).Validator(); v != `"a"` {
+		t.Errorf("ETag first: %q", v)
+	}
+	if v := (Info{LastModified: lm}).Validator(); v != lm {
+		t.Errorf("Last-Modified otherwise: %q", v)
+	}
+	if v := (Info{}).Validator(); v != "" {
+		t.Errorf("nothing: %q", v)
 	}
 }

@@ -1,0 +1,94 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/opalehq/fret/internal/core"
+	"github.com/opalehq/fret/internal/queue"
+)
+
+func TestParcels(t *testing.T) {
+	for n, want := range map[int]string{0: "0 parcels", 1: "1 parcel", 2: "2 parcels"} {
+		if got := parcels(n); got != want {
+			t.Errorf("parcels(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+func TestLowerFirst(t *testing.T) {
+	cases := map[string]string{
+		"Already at the dock as FR-0007": "already at the dock as FR-0007",
+		"Éclair":                         "éclair",
+		"":                               "",
+	}
+	for in, want := range cases {
+		if got := lowerFirst(in); got != want {
+			t.Errorf("lowerFirst(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// fakeAPI answers POST /api/v1/packages with pkg.
+func fakeAPI(t *testing.T, pkg queue.PackageView) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/packages" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(pkg)
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("FRET_URL", srv.URL)
+	t.Setenv("FRET_TOKEN", "")
+}
+
+func TestAddWording(t *testing.T) {
+	cases := []struct {
+		name string
+		pkg  queue.PackageView
+		want []string
+	}{
+		{
+			name: "one parcel",
+			pkg: queue.PackageView{Files: []queue.FileView{
+				{Number: "FR-0012", Name: "ubuntu.iso", Status: core.StatusQueued},
+			}},
+			want: []string{
+				`Shipment "Shipment of 1 parcel": 1 parcel`,
+				"  FR-0012  ubuntu.iso  (at the dock)",
+			},
+		},
+		{
+			name: "duplicate",
+			pkg: queue.PackageView{Name: "Series", Files: []queue.FileView{
+				{Number: "FR-0013", Name: "debian.iso", Status: core.StatusQueued},
+				{Number: "FR-0014", Name: "ubuntu.iso", Status: core.StatusDuplicate, Error: "Already at the dock as FR-0012"},
+			}},
+			want: []string{
+				`Shipment "Series": 2 parcels`,
+				"  FR-0013  debian.iso  (at the dock)",
+				"  FR-0014  ubuntu.iso  (already at the dock as FR-0012)",
+			},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			fakeAPI(t, c.pkg)
+			var stdout, stderr bytes.Buffer
+			if code := cmdAdd([]string{"https://example.com/a"}, strings.NewReader(""), &stdout, &stderr); code != 0 {
+				t.Fatalf("exit %d: %s", code, stderr.String())
+			}
+			if got, want := stdout.String(), strings.Join(c.want, "\n")+"\n"; got != want {
+				t.Errorf("output:\n%s\nwant:\n%s", got, want)
+			}
+		})
+	}
+}

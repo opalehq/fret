@@ -278,6 +278,7 @@ export const de = {
 	'history.taken': 'Abgeholt',
 	'history.debrided': 'Freigeschaltet über {via}',
 	'history.transit': 'Unterwegs',
+	'history.source_changed': 'Datei beim Absender geändert: Neustart von vorn',
 	'history.verifying': 'Eingangskontrolle',
 	'history.delivered': 'Ins Lager zugestellt',
 	'history.recovered_delivered': 'Zugestellt (Kontrolle nach Neustart abgeschlossen)',
