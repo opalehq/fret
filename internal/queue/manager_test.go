@@ -310,6 +310,41 @@ func TestRestartResumes(t *testing.T) {
 	assertFile(t, filepath.Join(root, "long.bin"), o.data)
 }
 
+func TestSavedProgressIsInTheFile(t *testing.T) {
+	// The progress saved while a transfer runs never counts bytes missing from the working file.
+	o := newOrigin(t, 400_000)
+	o.slow.Store(true)
+	h := newHarness(t, nil, "")
+	id := h.add("", o.url("s.bin")).Files[0].ID
+	work := filepath.Join(h.root, "s.bin"+workSuffix)
+
+	checked := 0
+	for deadline := time.Now().Add(10 * time.Second); checked < 3 && time.Now().Before(deadline); {
+		time.Sleep(120 * time.Millisecond)
+		segs, err := h.st.ListSegments(context.Background(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		saved := false
+		file, _ := os.ReadFile(work)
+		for _, s := range segs {
+			if s.Received == 0 {
+				continue
+			}
+			saved = true
+			if int64(len(file)) < s.Start+s.Received || !bytes.Equal(file[s.Start:s.Start+s.Received], o.data[s.Start:s.Start+s.Received]) {
+				t.Fatalf("segment %d: %d bytes saved but not all in the file", s.Idx, s.Received)
+			}
+		}
+		if saved {
+			checked++
+		}
+	}
+	if checked < 3 {
+		t.Fatalf("progress saved only %d times during the transfer", checked)
+	}
+}
+
 func TestCrashRecovery(t *testing.T) {
 	// A file left "downloading" (crash) goes back to the queue at startup.
 	o := newOrigin(t, 10_000)

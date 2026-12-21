@@ -141,6 +141,11 @@ progress is grouped and published 4 times per second. The SSE handler forwards t
   a single stream.
 - The `.fret` file is created at its final size; each segment writes at its own offset. Progress is
   saved every 3 seconds, so a crash loses at most a few seconds.
+- Saved progress never gets ahead of the disk: each save reads the segment counts, flushes the file
+  (`fsync`), then stores the counts read before the flush (`Job.Checkpoint`). The file is also
+  flushed whenever a download stops. Otherwise, after a power cut, a range counted as received could
+  hold zeros that the resume would never fetch again. This order comes from
+  [Prism](https://github.com/FortoGraphy/prism-download-manager) (MIT).
 - A segment silent for 60 seconds is cut and restarted. A server that ignores the range on resume makes
   the parcel start over rather than corrupt the file.
 - The gauge is a token bucket (`golang.org/x/time/rate`) shared by every transfer and changed live.

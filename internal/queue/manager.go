@@ -522,14 +522,25 @@ func (m *Manager) persist(ctx context.Context, j *job) {
 	if dl == nil {
 		return
 	}
+	// Only what is on disk is saved: after a power cut, a saved count ahead of the data would
+	// leave a hole in the file that the resume never fills.
+	counts, err := dl.Checkpoint()
+	if err != nil {
+		m.log.Warn("flushing the file before saving progress", "file", j.fileID, "err", err)
+		return
+	}
+	var total int64
+	for _, n := range counts {
+		total += n
+	}
 	now := m.now().Unix()
-	err := m.st.Tx(ctx, func(q *db.Queries) error {
-		for i, s := range dl.Segments {
-			if err := q.SetSegmentReceived(ctx, db.SetSegmentReceivedParams{Received: s.Received(), FileID: j.fileID, Idx: int64(i)}); err != nil {
+	err = m.st.Tx(ctx, func(q *db.Queries) error {
+		for i, n := range counts {
+			if err := q.SetSegmentReceived(ctx, db.SetSegmentReceivedParams{Received: n, FileID: j.fileID, Idx: int64(i)}); err != nil {
 				return err
 			}
 		}
-		return q.SetFileReceived(ctx, db.SetFileReceivedParams{Received: dl.Received(), UpdatedAt: now, ID: j.fileID})
+		return q.SetFileReceived(ctx, db.SetFileReceivedParams{Received: total, UpdatedAt: now, ID: j.fileID})
 	})
 	if err != nil && !errors.Is(err, context.Canceled) {
 		m.log.Warn("saving progress", "file", j.fileID, "err", err)
