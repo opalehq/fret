@@ -276,6 +276,7 @@ export const en = {
 	'history.taken': 'Picked up',
 	'history.debrided': 'Unlocked by {via}',
 	'history.transit': 'In transit',
+	'history.source_changed': 'The sender changed the file: starting over',
 	'history.verifying': 'Inspection on arrival',
 	'history.delivered': 'Delivered to the warehouse',
 	'history.recovered_delivered': 'Delivered (inspection completed after restart)',

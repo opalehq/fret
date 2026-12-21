@@ -32,26 +32,28 @@ type ApiToken struct {
 }
 
 type File struct {
-	ID          int64
-	PackageID   int64
-	Url         string
-	Name        string
-	Size        int64
-	Received    int64
-	Hoster      string
-	Debrid      string
-	Status      string
-	Error       string
-	Checksum    string
-	ResolvedUrl string
-	Attempts    int64
-	WaitUntil   int64
-	Position    int64
-	CreatedAt   int64
-	UpdatedAt   int64
-	Unpacked    int64
-	UnpackError string
-	Subdir      string
+	ID           int64
+	PackageID    int64
+	Url          string
+	Name         string
+	Size         int64
+	Received     int64
+	Hoster       string
+	Debrid       string
+	Status       string
+	Error        string
+	Checksum     string
+	ResolvedUrl  string
+	Attempts     int64
+	WaitUntil    int64
+	Position     int64
+	CreatedAt    int64
+	UpdatedAt    int64
+	Unpacked     int64
+	UnpackError  string
+	Subdir       string
+	Etag         string
+	LastModified string
 }
 
 type FileEvent struct {

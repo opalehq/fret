@@ -277,6 +277,7 @@ export const es = {
 	'history.taken': 'Recogido',
 	'history.debrided': 'Desbloqueado por {via}',
 	'history.transit': 'En tránsito',
+	'history.source_changed': 'Archivo cambiado en el remitente: se empieza de nuevo',
 	'history.verifying': 'Control a la llegada',
 	'history.delivered': 'Entregado en el almacén',
 	'history.recovered_delivered': 'Entregado (control terminado tras el reinicio)',

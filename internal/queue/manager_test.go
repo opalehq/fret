@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -279,6 +280,66 @@ func TestPauseResume(t *testing.T) {
 	}
 	h.waitStatus(id, core.StatusFinished)
 	assertFile(t, filepath.Join(h.root, "p.bin"), o.data)
+}
+
+func TestResumeChecksTheVersion(t *testing.T) {
+	// A file replaced on the server by another of the same size starts over; an unchanged one resumes.
+	for _, tc := range []struct {
+		name    string
+		replace bool
+	}{{"replaced", true}, {"unchanged", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			v1, v2 := make([]byte, 400_000), make([]byte, 400_000)
+			_, _ = rand.Read(v1)
+			_, _ = rand.Read(v2)
+			var current atomic.Pointer[[]byte]
+			current.Store(&v1)
+			var slow atomic.Bool
+			slow.Store(true)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				data := *current.Load()
+				w.Header().Set("ETag", fmt.Sprintf(`"%x"`, data[:8]))
+				var body io.ReadSeeker = bytes.NewReader(data)
+				if slow.Load() {
+					body = &slowReader{r: bytes.NewReader(data)}
+				}
+				http.ServeContent(w, r, "", time.Time{}, body)
+			}))
+			t.Cleanup(srv.Close)
+
+			h := newHarness(t, nil, "")
+			id := h.add("", srv.URL+"/f/v.bin").Files[0].ID
+			h.waitReceived(id, 50_000)
+			if err := h.m.PauseFile(context.Background(), id); err != nil {
+				t.Fatal(err)
+			}
+			h.waitStatus(id, core.StatusPaused)
+
+			want := v1
+			if tc.replace {
+				current.Store(&v2)
+				want = v2
+			}
+			slow.Store(false)
+			if err := h.m.ResumeFile(context.Background(), id); err != nil {
+				t.Fatal(err)
+			}
+			h.waitStatus(id, core.StatusFinished)
+			assertFile(t, filepath.Join(h.root, "v.bin"), want)
+
+			d, err := h.m.Detail(context.Background(), id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			restarted := false
+			for _, e := range d.History {
+				restarted = restarted || e.Code == "source_changed"
+			}
+			if restarted != tc.replace {
+				t.Errorf("history says the file changed: %v, want %v", restarted, tc.replace)
+			}
+		})
+	}
 }
 
 func TestRestartResumes(t *testing.T) {
@@ -770,5 +831,29 @@ func TestWindowActive(t *testing.T) {
 	bad := Settings{Slots: 1, Segments: 1, Schedule: []Window{{Days: []int{8}, Start: "1:00", End: "2:00", Action: ActionClose}}}
 	if bad.Validate() == nil {
 		t.Error("invalid window accepted")
+	}
+}
+
+func TestVersionChanged(t *testing.T) {
+	const lm1, lm2 = "Mon, 21 Dec 2026 10:00:00 GMT", "Mon, 21 Dec 2026 11:00:00 GMT"
+	cases := []struct {
+		name               string
+		savedETag, savedLM string
+		info               transfer.Info
+		want               bool
+	}{
+		{"same ETag", `"a"`, lm1, transfer.Info{ETag: `"a"`, LastModified: lm2}, false},
+		{"other ETag", `"a"`, lm1, transfer.Info{ETag: `"b"`, LastModified: lm1}, true},
+		{"no ETag, same date", "", lm1, transfer.Info{LastModified: lm1}, false},
+		{"no ETag, other date", "", lm1, transfer.Info{LastModified: lm2}, true},
+		{"ETag now missing, date compared", `"a"`, lm1, transfer.Info{LastModified: lm2}, true},
+		{"nothing saved (parcel started before the update)", "", "", transfer.Info{ETag: `"a"`, LastModified: lm1}, false},
+		{"server gives nothing", `"a"`, lm1, transfer.Info{}, false},
+	}
+	for _, c := range cases {
+		f := db.File{Etag: c.savedETag, LastModified: c.savedLM}
+		if got := versionChanged(f, c.info); got != c.want {
+			t.Errorf("%s: versionChanged = %v, want %v", c.name, got, c.want)
+		}
 	}
 }

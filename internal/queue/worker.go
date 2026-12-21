@@ -111,7 +111,8 @@ func (m *Manager) work(ctx context.Context, j *job) {
 	}
 	now := m.now().Unix()
 	if err := m.st.SetFileInfo(ctx, db.SetFileInfoParams{
-		Name: name, Size: info.Size, Hoster: f.Hoster, Debrid: res.Via, ResolvedUrl: info.URL, UpdatedAt: now, ID: f.ID,
+		Name: name, Size: info.Size, Hoster: f.Hoster, Debrid: res.Via, ResolvedUrl: info.URL,
+		Etag: info.ETag, LastModified: info.LastModified, UpdatedAt: now, ID: f.ID,
 	}); err != nil {
 		fail(err)
 		return
@@ -133,14 +134,14 @@ func (m *Manager) work(ctx context.Context, j *job) {
 	status = core.StatusDownloading
 	dl := &transfer.Job{
 		URL: info.URL, Path: work, Size: info.Size, Segments: segs, Limiter: m.limiter,
-		Header: res.Header, Decrypt: res.Decrypt,
+		Header: res.Header, Decrypt: res.Decrypt, IfRange: info.Validator(),
 	}
 	j.dl.Store(dl)
 	err = m.opts.Client.Download(ctx, dl)
 	m.persist(context.WithoutCancel(ctx), j)
 	if err != nil {
 		if transfer.KindOf(err) == transfer.KindRange && context.Cause(ctx) == nil {
-			// The server no longer allows resuming: start over from zero.
+			// The server no longer allows resuming, or the file changed since the probe: start over from zero.
 			_ = m.st.DeleteSegments(ctx, f.ID)
 			_ = os.Remove(work)
 		}
@@ -176,7 +177,7 @@ func (m *Manager) work(ctx context.Context, j *job) {
 	_ = m.st.DeleteSegments(bg, f.ID)
 	_ = m.st.SetFileReceived(bg, db.SetFileReceivedParams{Received: stat.Size(), UpdatedAt: m.now().Unix(), ID: f.ID})
 	if info.Size < 0 {
-		_ = m.st.SetFileInfo(bg, db.SetFileInfoParams{Name: name, Size: stat.Size(), Hoster: f.Hoster, Debrid: res.Via, ResolvedUrl: info.URL, UpdatedAt: m.now().Unix(), ID: f.ID})
+		_ = m.st.SetFileInfo(bg, db.SetFileInfoParams{Name: name, Size: stat.Size(), Hoster: f.Hoster, Debrid: res.Via, ResolvedUrl: info.URL, Etag: info.ETag, LastModified: info.LastModified, UpdatedAt: m.now().Unix(), ID: f.ID})
 	}
 	m.finish(ctx, j, status, core.StatusFinished, msg("delivered", "Delivered to the warehouse"), "")
 	m.log.Info("file delivered", "file", core.ParcelNumber(f.ID), "name", name, "size", stat.Size())
@@ -201,11 +202,19 @@ func (m *Manager) prepareSegments(ctx context.Context, f db.File, info transfer.
 		return nil, err
 	}
 	if len(saved) > 0 && info.AcceptRanges && f.Size == info.Size && fileExists(work) {
-		segs := make([]*transfer.Segment, len(saved))
-		for i, s := range saved {
-			segs[i] = transfer.NewSegment(s.Start, s.End, s.Received)
+		if !versionChanged(f, info) {
+			segs := make([]*transfer.Segment, len(saved))
+			for i, s := range saved {
+				segs[i] = transfer.NewSegment(s.Start, s.End, s.Received)
+			}
+			return segs, nil
 		}
-		return segs, nil
+		// Same size but another version: resuming would mix two files in one.
+		ev := msg("source_changed", "The sender changed the file: starting over")
+		_ = m.st.AddFileEvent(ctx, db.AddFileEventParams{
+			FileID: f.ID, Status: string(core.StatusResolving), Message: ev.Text, Code: ev.Code, CreatedAt: m.now().Unix(),
+		})
+		m.log.Info("remote file changed, starting over", "file", core.ParcelNumber(f.ID))
 	}
 
 	m.mu.Lock()
@@ -228,6 +237,21 @@ func (m *Manager) prepareSegments(ctx context.Context, f db.File, info transfer.
 		return q.SetFileReceived(ctx, db.SetFileReceivedParams{Received: 0, UpdatedAt: m.now().Unix(), ID: f.ID})
 	})
 	return segs, err
+}
+
+// versionChanged reports whether the probe found another version of the file than the one the
+// saved segments come from: the ETag when both have one, otherwise Last-Modified. A version unknown
+// on either side (server without validators, parcel started before Fret saved them) does not count
+// as a change, so the resume goes on as before.
+func versionChanged(f db.File, info transfer.Info) bool {
+	switch {
+	case f.Etag != "" && info.ETag != "":
+		return f.Etag != info.ETag
+	case f.LastModified != "" && info.LastModified != "":
+		return f.LastModified != info.LastModified
+	default:
+		return false
+	}
 }
 
 // handleFailure decides what happens after an interruption: pause, back to the queue, return to sender
