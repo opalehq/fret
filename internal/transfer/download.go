@@ -130,6 +130,10 @@ type Job struct {
 	// Decrypt, when set, returns the keystream for the bytes served from an offset onwards:
 	// what is written is the decrypted file.
 	Decrypt func(offset int64) cipher.Stream
+
+	mu      sync.Mutex
+	file    *os.File // working file while Download runs, nil otherwise
+	syncErr error    // the last download could not flush the file to disk
 }
 
 // Received returns the total number of bytes written.
@@ -141,15 +145,66 @@ func (j *Job) Received() int64 {
 	return n
 }
 
+// Checkpoint returns the progress of each segment that is safely on disk, to be saved.
+// It reads the counts first, then flushes the working file: every byte counted was written
+// before the flush, so the saved state never gets ahead of the data after a power cut.
+// Outside Download the file was flushed when the download ended, and the counts are returned
+// as they are, unless that flush failed.
+func (j *Job) Checkpoint() ([]int64, error) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	counts := make([]int64, len(j.Segments))
+	for i, s := range j.Segments {
+		counts[i] = s.Received()
+	}
+	switch {
+	case j.file != nil:
+		if err := j.file.Sync(); err != nil {
+			return nil, fmt.Errorf("writing to disk: %w", err)
+		}
+	case j.syncErr != nil:
+		return nil, j.syncErr
+	}
+	return counts, nil
+}
+
+// attach makes f the working file that Checkpoint flushes.
+func (j *Job) attach(f *os.File) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.file, j.syncErr = f, nil
+}
+
+// detach flushes and closes the working file, whatever the outcome of the download, so the
+// progress saved after it is on disk too.
+func (j *Job) detach() error {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	err := j.file.Sync()
+	if cerr := j.file.Close(); err == nil {
+		err = cerr
+	}
+	j.file = nil
+	if err != nil {
+		j.syncErr = fmt.Errorf("writing to disk: %w", err)
+	}
+	return j.syncErr
+}
+
 // Download fetches the unfinished segments in parallel and writes each at its place in Path.
 // On error, segments keep their progress: a new call resumes where they were
 // (except streams of unknown size, which start over).
-func (c *Client) Download(ctx context.Context, job *Job) error {
+func (c *Client) Download(ctx context.Context, job *Job) (err error) {
 	f, err := os.OpenFile(job.Path, os.O_RDWR|os.O_CREATE, 0o640) //nolint:gosec // path built by the queue inside the warehouse
 	if err != nil {
 		return permanent(fmt.Errorf("opening the file: %w", err))
 	}
-	defer f.Close()
+	job.attach(f)
+	defer func() {
+		if derr := job.detach(); derr != nil && err == nil {
+			err = permanent(derr)
+		}
+	}()
 
 	if job.Size > 0 {
 		// Preallocation: space is reserved up front and each segment writes at its own place.
@@ -193,9 +248,6 @@ func (c *Client) Download(ctx context.Context, job *Job) error {
 		if s.End >= 0 && !s.Done() {
 			return temporary(errors.New("incomplete transfer"))
 		}
-	}
-	if err := f.Sync(); err != nil {
-		return permanent(fmt.Errorf("writing to disk: %w", err))
 	}
 	return nil
 }
