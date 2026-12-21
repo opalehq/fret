@@ -275,7 +275,7 @@ too.
 - Interface in eight languages, REST API with OpenAPI, command line, Docker
   image and binaries
 
-**➡️ Next: the warehouse**
+**➡️ Next: more from the warehouse**
 
 - Aisles: named destinations with sorting rules
 - Register cleanup after a chosen delay

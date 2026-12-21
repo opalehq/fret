@@ -80,7 +80,8 @@ Fret classifies every failure and reacts on its own:
 Progress is saved every few seconds. When Fret stops (restart, update, crash) or the dock closes, the
 parcels in transit go back to the dock and resume **exactly where they were**, as long as the server
 still accepts to send parts of the file. A server that does not makes the parcel start over, rather
-than risk a corrupted file.
+than risk a corrupted file. So does a file that changed at the sender since the parcel left (same size,
+new version): its history says **The sender changed the file: starting over**.
 
 A segment that receives nothing for 60 seconds is cut and restarted.
 
