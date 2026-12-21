@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/opalehq/fret/compare/v1.0.0...v1.0.1) (2026-12-21)
+
+### Bug Fixes
+
+* **cli:** count one parcel and keep parcel numbers in fret add ([bf7339b](https://github.com/opalehq/fret/commit/bf7339bbd626eccfedb2802e5d5e9dd8c164048e)), closes [#15](https://github.com/opalehq/fret/issues/15)
+* **transfer:** check the remote file version before resuming ([2c6b097](https://github.com/opalehq/fret/commit/2c6b0978cd562d188312f26b00e0f2adacd4badb)), closes [#25](https://github.com/opalehq/fret/issues/25)
+* **transfer:** sync the file before saving download progress ([2056949](https://github.com/opalehq/fret/commit/20569494a2ae198d549a162781bb2e01f1c3ea43)), closes [#22](https://github.com/opalehq/fret/issues/22)
+
 # 1.0.0 (2026-11-30)
 
 * feat!: finish the 1.0 core in English with dock hours and consignments ([043ec9b](https://github.com/SOKTeam/fret/commit/043ec9b794ce30cd0258cb3ae89bfc8b36ed51be))
