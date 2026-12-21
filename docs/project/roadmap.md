@@ -15,7 +15,7 @@ where Fret goes next. It is a direction, not a promise of dates; ideas and votes
 
 The details are in the [changelog](changelog.md).
 
-## Next: the warehouse
+## Next: more from the warehouse
 
 - **Aisles**: named destinations (Films, Series, ISO…) with sorting rules by extension, carrier or name,
   chosen in New shipment.
