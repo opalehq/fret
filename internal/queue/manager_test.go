@@ -32,12 +32,19 @@ type origin struct {
 	failures atomic.Int64 // number of upcoming requests to fail with 503
 }
 
+// testAgent is the User-Agent of the queue's client in tests. The origin answers only to it: other
+// programs on the machine may probe local ports, and their requests would use up o.failures.
+const testAgent = "fret-test"
+
 func newOrigin(t *testing.T, size int) *origin {
 	t.Helper()
 	o := &origin{data: make([]byte, size)}
 	_, _ = rand.Read(o.data)
 	o.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.UserAgent() != testAgent:
+			http.Error(w, "test origin", http.StatusForbidden)
+			return
 		case strings.HasPrefix(r.URL.Path, "/dead/"):
 			http.NotFound(w, r)
 			return
@@ -95,7 +102,7 @@ func newHarnessWith(t *testing.T, st *store.Store, root string, res Resolver) *h
 		root = t.TempDir()
 	}
 	bus := events.New()
-	c := transfer.NewClient("fret-test")
+	c := transfer.NewClient(testAgent)
 	c.StallTimeout = 5 * time.Second
 	m, err := New(context.Background(), Options{
 		Store: st, Bus: bus, Client: c, DownloadDir: root, Resolver: res,
