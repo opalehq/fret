@@ -279,6 +279,7 @@ export const ru = {
 	'history.taken': 'Забрана',
 	'history.debrided': 'Разблокирована через {via}',
 	'history.transit': 'В пути',
+	'history.source_changed': 'Файл изменён у отправителя: начинаем заново',
 	'history.verifying': 'Проверка при приёмке',
 	'history.delivered': 'Доставлена на склад',
 	'history.recovered_delivered': 'Доставлена (проверка завершена после перезапуска)',

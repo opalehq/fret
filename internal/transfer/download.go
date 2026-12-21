@@ -127,6 +127,9 @@ type Job struct {
 	Segments []*Segment
 	Limiter  *rate.Limiter // shared gauge, burst ≥ LimiterBurst; nil = no limit
 	Header   http.Header   // headers expected by the server (cookie, authorisation…), or nil
+	// IfRange, when set, is sent as If-Range with every range request (Info.Validator): a server
+	// whose file changed since the probe answers 200, and the transfer fails with KindRange.
+	IfRange string
 	// Decrypt, when set, returns the keystream for the bytes served from an offset onwards:
 	// what is written is the decrypted file.
 	Decrypt func(offset int64) cipher.Stream
@@ -264,6 +267,9 @@ func (c *Client) fetchSegment(ctx context.Context, job *Job, f *os.File, seg *Se
 	ranged := seg.End >= 0 && (from > 0 || seg.End < job.Size-1)
 	if ranged {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", from, seg.End))
+		if job.IfRange != "" {
+			req.Header.Set("If-Range", job.IfRange)
+		}
 	}
 
 	resp, err := c.http.Do(req)
@@ -285,8 +291,9 @@ func (c *Client) fetchSegment(ctx context.Context, job *Job, f *os.File, seg *Se
 			return &Error{Kind: KindRange, Err: errors.New("the server returned another range than the one requested")}
 		}
 	case ranged:
-		// The server ignores the range: writing this stream here would corrupt the file.
-		return &Error{Kind: KindRange, Err: errors.New("the server no longer allows resuming")}
+		// The server ignores the range, or the file changed (If-Range): writing this stream here
+		// would corrupt the file.
+		return &Error{Kind: KindRange, Err: errors.New("the server no longer allows resuming, or the file changed")}
 	case resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent:
 		return permanent(fmt.Errorf("unexpected server response: %s", resp.Status))
 	}

@@ -86,6 +86,33 @@ func TestProbe(t *testing.T) {
 	}
 }
 
+func TestProbeValidators(t *testing.T) {
+	cases := []struct{ etag, lastModified, wantETag string }{
+		{`"v1"`, "Mon, 21 Dec 2026 10:00:00 GMT", `"v1"`},
+		{`W/"v1"`, "", ""}, // weak: not usable in If-Range
+		{"", "", ""},
+	}
+	for _, c := range cases {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if c.etag != "" {
+				w.Header().Set("ETag", c.etag)
+			}
+			if c.lastModified != "" {
+				w.Header().Set("Last-Modified", c.lastModified)
+			}
+			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader([]byte("0123456789")))
+		}))
+		info, err := NewClient("").Probe(context.Background(), srv.URL, nil)
+		srv.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.ETag != c.wantETag || info.LastModified != c.lastModified {
+			t.Errorf("ETag %q, Last-Modified %q: got %q, %q", c.etag, c.lastModified, info.ETag, info.LastModified)
+		}
+	}
+}
+
 func TestProbeErrors(t *testing.T) {
 	codes := map[int]ErrorKind{
 		http.StatusNotFound:           KindOffline,
@@ -470,5 +497,57 @@ func TestCheckpointAfterFailedDownload(t *testing.T) {
 	}
 	if !bytes.Equal(readFile(t, path)[:30_000], data[:30_000]) {
 		t.Fatal("received bytes missing from the file")
+	}
+}
+
+func TestDownloadIfRange(t *testing.T) {
+	data := payload(t, 100_000)
+	var etag atomic.Value
+	etag.Store(`"v1"`)
+	var sent atomic.Value
+	sent.Store("")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent.Store(r.Header.Get("If-Range"))
+		w.Header().Set("ETag", etag.Load().(string))
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data)) // answers 200 when If-Range no longer matches
+	}))
+	defer srv.Close()
+
+	info, err := NewClient("").Probe(context.Background(), srv.URL, nil)
+	if err != nil || info.Validator() != `"v1"` {
+		t.Fatalf("probe: validator %q, %v", info.Validator(), err)
+	}
+
+	// Same version: the resume goes on, with If-Range.
+	path := filepath.Join(t.TempDir(), "i.fret")
+	if err := os.WriteFile(path, data[:40_000], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	job := &Job{URL: srv.URL, Path: path, Size: 100_000, Segments: []*Segment{NewSegment(0, 99_999, 40_000)}, IfRange: info.Validator()}
+	if err := NewClient("").Download(context.Background(), job); err != nil {
+		t.Fatal(err)
+	}
+	if sent.Load() != `"v1"` || !bytes.Equal(readFile(t, path), data) {
+		t.Fatalf("resume with the same version: If-Range %q", sent.Load())
+	}
+
+	// The file changed since the probe: the server sends the whole file, the resume stops.
+	etag.Store(`"v2"`)
+	job = &Job{URL: srv.URL, Path: path, Size: 100_000, Segments: []*Segment{NewSegment(0, 99_999, 40_000)}, IfRange: info.Validator()}
+	if err := NewClient("").Download(context.Background(), job); KindOf(err) != KindRange {
+		t.Fatalf("file changed: error %v, want KindRange", err)
+	}
+}
+
+func TestInfoValidator(t *testing.T) {
+	const lm = "Mon, 21 Dec 2026 10:00:00 GMT"
+	if v := (Info{ETag: `"a"`, LastModified: lm}).Validator(); v != `"a"` {
+		t.Errorf("ETag first: %q", v)
+	}
+	if v := (Info{LastModified: lm}).Validator(); v != lm {
+		t.Errorf("Last-Modified otherwise: %q", v)
+	}
+	if v := (Info{}).Validator(); v != "" {
+		t.Errorf("nothing: %q", v)
 	}
 }

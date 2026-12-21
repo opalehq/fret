@@ -279,6 +279,7 @@ export const pt = {
 	'history.taken': 'Recolhida',
 	'history.debrided': 'Desbloqueada por {via}',
 	'history.transit': 'Em trânsito',
+	'history.source_changed': 'Ficheiro alterado no remetente: recomeça do início',
 	'history.verifying': 'Inspeção à chegada',
 	'history.delivered': 'Entregue no armazém',
 	'history.recovered_delivered': 'Entregue (inspeção concluída após o reinício)',

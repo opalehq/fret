@@ -278,6 +278,7 @@ export const pl = {
 	'history.taken': 'Odebrana',
 	'history.debrided': 'Odblokowana przez {via}',
 	'history.transit': 'W drodze',
+	'history.source_changed': 'Plik zmieniony u nadawcy: od początku',
 	'history.verifying': 'Kontrola przy odbiorze',
 	'history.delivered': 'Doręczona do magazynu',
 	'history.recovered_delivered': 'Doręczona (kontrola dokończona po ponownym uruchomieniu)',

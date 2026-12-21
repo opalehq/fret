@@ -286,6 +286,7 @@ export const fr = {
 	'history.taken': 'Pris en charge',
 	'history.debrided': 'Débridé par {via}',
 	'history.transit': 'En transit',
+	'history.source_changed': "Fichier modifié chez l'expéditeur : reprise depuis le début",
 	'history.verifying': 'Contrôle à réception',
 	'history.delivered': "Livré dans l'entrepôt",
 	'history.recovered_delivered': 'Livré (contrôle terminé après redémarrage)',
