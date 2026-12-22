@@ -341,6 +341,7 @@ func (m *Manager) finish(ctx context.Context, j *job, from, to core.Status, ev M
 		zero := int64(0)
 		u.Attempts = &zero
 	}
+	u.Delivered = to == core.StatusFinished
 	// Verifying cannot go back to the queue: an interruption during inspection redoes it at restart.
 	if from == core.StatusVerifying && (to == core.StatusQueued || to == core.StatusPaused) {
 		return

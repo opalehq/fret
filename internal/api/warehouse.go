@@ -11,6 +11,7 @@ import (
 func (s *Server) warehouseRoutes(private func(string, http.HandlerFunc)) {
 	private("GET /api/v1/warehouse", s.handler(s.getWarehouse))
 	private("GET /api/v1/warehouse/stock", s.handler(s.getStock))
+	private("GET /api/v1/warehouse/statistics", s.handler(s.getStatistics))
 	private("POST /api/v1/warehouse/store", s.handler(s.storeDelivered))
 	private("POST /api/v1/packages/{id}/store", s.handler(s.packageAction(s.Queue.StorePackage)))
 }
@@ -52,6 +53,20 @@ func (s *Server) getStock(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	writeJSON(w, http.StatusOK, stock)
+	return nil
+}
+
+// getStatistics counts the deliveries: ?period=30d (by default), 1y or all.
+func (s *Server) getStatistics(w http.ResponseWriter, r *http.Request) error {
+	period := r.URL.Query().Get("period")
+	if period == "" {
+		period = queue.StatsMonth
+	}
+	stats, err := s.Queue.Statistics(r.Context(), period)
+	if err != nil {
+		return queueError(err)
+	}
+	writeJSON(w, http.StatusOK, stats)
 	return nil
 }
 

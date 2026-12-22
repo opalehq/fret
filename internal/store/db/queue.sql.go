@@ -10,6 +10,29 @@ import (
 	"strings"
 )
 
+const addDelivery = `-- name: AddDelivery :exec
+
+INSERT INTO deliveries (delivered_at, hoster, debrid, bytes) VALUES (?, ?, ?, ?)
+`
+
+type AddDeliveryParams struct {
+	DeliveredAt int64
+	Hoster      string
+	Debrid      string
+	Bytes       int64
+}
+
+// ---------- Delivery log ----------
+func (q *Queries) AddDelivery(ctx context.Context, arg AddDeliveryParams) error {
+	_, err := q.db.ExecContext(ctx, addDelivery,
+		arg.DeliveredAt,
+		arg.Hoster,
+		arg.Debrid,
+		arg.Bytes,
+	)
+	return err
+}
+
 const addFileEvent = `-- name: AddFileEvent :exec
 
 INSERT INTO file_events (file_id, status, message, code, args, created_at) VALUES (?, ?, ?, ?, ?, ?)
@@ -225,11 +248,9 @@ func (q *Queries) DeleteSegments(ctx context.Context, fileID int64) error {
 
 const deliveredSince = `-- name: DeliveredSince :one
 SELECT
-  CAST(COUNT(DISTINCT f.id) AS INTEGER) AS parcels,
-  CAST(COALESCE(SUM(CASE WHEN f.size > 0 THEN f.size ELSE 0 END), 0) AS INTEGER) AS bytes
-FROM files f
-WHERE f.status = 'finished' AND EXISTS (
-  SELECT 1 FROM file_events e WHERE e.file_id = f.id AND e.code = 'delivered' AND e.created_at >= ?)
+  CAST(COUNT(*) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+FROM deliveries WHERE delivered_at >= ?
 `
 
 type DeliveredSinceRow struct {
@@ -237,12 +258,125 @@ type DeliveredSinceRow struct {
 	Bytes   int64
 }
 
-// Parcels delivered since a time (tracking event "delivered"), and their weight.
-func (q *Queries) DeliveredSince(ctx context.Context, createdAt int64) (DeliveredSinceRow, error) {
-	row := q.db.QueryRowContext(ctx, deliveredSince, createdAt)
+// Parcels delivered since a time, and their weight (from the delivery log).
+func (q *Queries) DeliveredSince(ctx context.Context, deliveredAt int64) (DeliveredSinceRow, error) {
+	row := q.db.QueryRowContext(ctx, deliveredSince, deliveredAt)
 	var i DeliveredSinceRow
 	err := row.Scan(&i.Parcels, &i.Bytes)
 	return i, err
+}
+
+const deliveriesByDebrid = `-- name: DeliveriesByDebrid :many
+SELECT debrid,
+  CAST(COUNT(*) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+FROM deliveries WHERE delivered_at >= ?
+GROUP BY debrid ORDER BY parcels DESC, bytes DESC, debrid
+`
+
+type DeliveriesByDebridRow struct {
+	Debrid  string
+	Parcels int64
+	Bytes   int64
+}
+
+func (q *Queries) DeliveriesByDebrid(ctx context.Context, deliveredAt int64) ([]DeliveriesByDebridRow, error) {
+	rows, err := q.db.QueryContext(ctx, deliveriesByDebrid, deliveredAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeliveriesByDebridRow{}
+	for rows.Next() {
+		var i DeliveriesByDebridRow
+		if err := rows.Scan(&i.Debrid, &i.Parcels, &i.Bytes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deliveriesByHoster = `-- name: DeliveriesByHoster :many
+SELECT hoster,
+  CAST(COUNT(*) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+FROM deliveries WHERE delivered_at >= ?
+GROUP BY hoster ORDER BY parcels DESC, bytes DESC, hoster
+`
+
+type DeliveriesByHosterRow struct {
+	Hoster  string
+	Parcels int64
+	Bytes   int64
+}
+
+func (q *Queries) DeliveriesByHoster(ctx context.Context, deliveredAt int64) ([]DeliveriesByHosterRow, error) {
+	rows, err := q.db.QueryContext(ctx, deliveriesByHoster, deliveredAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeliveriesByHosterRow{}
+	for rows.Next() {
+		var i DeliveriesByHosterRow
+		if err := rows.Scan(&i.Hoster, &i.Parcels, &i.Bytes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deliveriesByQuarter = `-- name: DeliveriesByQuarter :many
+SELECT CAST(delivered_at / 900 * 900 AS INTEGER) AS at,
+  CAST(COUNT(*) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+FROM deliveries WHERE delivered_at >= ?
+GROUP BY 1 ORDER BY 1
+`
+
+type DeliveriesByQuarterRow struct {
+	At      int64
+	Parcels int64
+	Bytes   int64
+}
+
+// Deliveries since a time, grouped by quarter of an hour: every time zone starts its days on one, so
+// the caller can add them up into its own days and months.
+func (q *Queries) DeliveriesByQuarter(ctx context.Context, deliveredAt int64) ([]DeliveriesByQuarterRow, error) {
+	rows, err := q.db.QueryContext(ctx, deliveriesByQuarter, deliveredAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeliveriesByQuarterRow{}
+	for rows.Next() {
+		var i DeliveriesByQuarterRow
+		if err := rows.Scan(&i.At, &i.Parcels, &i.Bytes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const findActiveFileByURL = `-- name: FindActiveFileByURL :one
@@ -257,6 +391,18 @@ func (q *Queries) FindActiveFileByURL(ctx context.Context, url string) (int64, e
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const firstDelivery = `-- name: FirstDelivery :one
+SELECT CAST(COALESCE(MIN(delivered_at), 0) AS INTEGER) FROM deliveries
+`
+
+// Time of the oldest delivery, 0 when there is none.
+func (q *Queries) FirstDelivery(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, firstDelivery)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const getFile = `-- name: GetFile :one
