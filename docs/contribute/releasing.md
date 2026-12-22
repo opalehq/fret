@@ -30,7 +30,14 @@ merged since the last version.
 6. **Publish**: once the archives and the image are there, the draft gets a line about the image and is
    published as the latest release; the documentation is rebuilt so that its changelog page shows the
    version. If a build fails, the release stays a draft.
-7. **Opale website**: the journal of [opalehq.dev](https://opalehq.dev) lists the releases of the
+7. **Website**: [fret.opalehq.dev](https://fret.opalehq.dev) shows the latest release when it is built. Its
+   changes for a version wait on the branch `release/vx.y.z` of
+   [opalehq/fret-site](https://github.com/opalehq/fret-site), made from its `main`. `publish`
+   fast-forwards `main` to it, which Vercel deploys, and deletes the branch. This needs the `SITE_TOKEN`
+   secret: a fine-grained token with _Contents: read and write_ on opalehq/fret-site. Without the branch,
+   or if `main` moved since, `publish` calls the Vercel deploy hook of the website (`SITE_DEPLOY_HOOK`
+   secret), which rebuilds `main` as it is. A failure only leaves a warning: the release goes on.
+8. **Opale website**: the journal of [opalehq.dev](https://opalehq.dev) lists the releases of the
    family as GitHub gives them when it is built. `publish` calls its Vercel deploy hook, kept in the
    `OPALE_SITE_DEPLOY_HOOK` secret; without it, or if the call fails, the release goes on and the
    journal shows the version at its next build.
@@ -58,6 +65,7 @@ The version is set at build time (`-X main.version=…`); `fret version` prints 
 2. The documentation describes what changes; screenshots in `docs/screenshots/` show the current
    interface.
 3. The commit messages say what users get: they become the release notes.
+4. The changes of the website, if any, are on its branch `release/vx.y.z`, level with its `main`.
 
 ## The documentation site
 
