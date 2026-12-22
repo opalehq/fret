@@ -21,6 +21,7 @@
 	import { carrierList, carrierTitle } from '#lib/carriers.svelte.ts';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 	import ParcelScene from '#lib/components/ParcelScene.svelte';
+	import WarehouseViews from '#lib/components/WarehouseViews.svelte';
 	import type { StampMark } from '#lib/components/ShippingLabel.svelte';
 
 	// The warehouse: stock (disk, stored, this week, heaviest folders) and the register of the
@@ -360,6 +361,8 @@
 		</ParcelScene>
 	{/if}
 {/snippet}
+
+<WarehouseViews />
 
 {#if loaded && !loading && !filtered && items.length === 0}
 	<section class="empty">
