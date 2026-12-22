@@ -79,11 +79,22 @@ type unpackRequest struct {
 
 // signalUnpack asks the unpacker to examine a package.
 func (m *Manager) signalUnpack(pkgID int64) {
-	select {
-	case m.unpackQueue <- unpackRequest{pkgID: pkgID}:
-	default:
+	if !m.requestUnpack(unpackRequest{pkgID: pkgID}) {
 		// Queue full: the full scan at the next start or setting change will catch up.
 		m.log.Warn("unpack queue full", "package", pkgID)
+	}
+}
+
+// requestUnpack queues a request, or returns false when the queue is full. The package is held in the
+// register until the unpacker is done with it.
+func (m *Manager) requestUnpack(r unpackRequest) bool {
+	m.hold(r.pkgID)
+	select {
+	case m.unpackQueue <- r:
+		return true
+	default:
+		m.release(r.pkgID)
+		return false
 	}
 }
 
@@ -106,10 +117,10 @@ func (m *Manager) runUnpacker(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case req := <-m.unpackQueue:
-			if !req.force && !m.UnpackSettings().Auto {
-				continue
+			if req.force || m.UnpackSettings().Auto {
+				m.unpackPackage(ctx, req.pkgID)
 			}
-			m.unpackPackage(ctx, req.pkgID)
+			m.release(req.pkgID)
 		}
 	}
 }
@@ -269,6 +280,8 @@ func plural(n int) string {
 
 // UnpackPackage unpacks a package again, with a new password if one is given.
 func (m *Manager) UnpackPackage(ctx context.Context, id int64, password *string) error {
+	m.hold(id)
+	defer m.release(id)
 	if _, err := m.st.GetPackage(ctx, id); err != nil {
 		return ErrNotFound
 	}
@@ -294,9 +307,7 @@ func (m *Manager) UnpackPackage(ctx context.Context, id int64, password *string)
 			m.publishFile(ctx, f.ID)
 		}
 	}
-	select {
-	case m.unpackQueue <- unpackRequest{pkgID: id, force: true}:
-	default:
+	if !m.requestUnpack(unpackRequest{pkgID: id, force: true}) {
 		return &InputError{"the unpacker is busy, try again in a moment"}
 	}
 	return nil

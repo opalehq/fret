@@ -111,6 +111,13 @@ export const en = {
 	'settings.storeNever': 'Never',
 	'settings.storeHours': '{n} h',
 	'settings.storeDays': '{n} {n|day|days}',
+	'settings.forgetRow': 'Forget stored shipments',
+	'settings.forgetYears': '{n} {n|year|years}',
+	'settings.forgetHint':
+		'only the register is cleaned up: the files stay, but a forgotten link is no longer recognised',
+	'settings.forgetHintNever': 'the register keeps every shipment',
+	'settings.forgetConfirm':
+		'Forget the shipments stored for more than {delay}? They leave the register within a minute. Their files stay in the warehouse.',
 	'link.open': 'Connected',
 	'link.connecting': 'Connecting…',
 	'link.lost': 'Connection lost',

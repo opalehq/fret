@@ -54,7 +54,8 @@
 		live.connect();
 		const stops = [
 			live.on('package.stored', () => void loadStored()),
-			live.on('package.removed', () => void loadStored())
+			live.on('package.removed', () => void loadStored()),
+			live.on('warehouse.cleaned', () => void loadStored())
 		];
 		return () => {
 			stops.forEach((stop) => stop());

@@ -66,6 +66,7 @@ info:
     | `package.updated` | [`Package`](/api/schemas/package/) | A shipment was created or changed |
     | `package.removed` | `{id}` | A shipment was deleted |
     | `package.stored` | `{id}` | A shipment left the dock for the warehouse |
+    | `warehouse.cleaned` | `{count}` | The register cleanup forgot old shipments: read it again |
     | `file.updated` | [`File`](/api/schemas/file/) | A parcel changed status or information |
     | `file.removed` | `{id, packageId}` | A parcel was deleted |
     | `progress` | [`Progress`](/api/schemas/progress/) | Progress of the running transfers, 4 times per second |
@@ -252,6 +253,7 @@ paths:
         | `package.updated` | Package |
         | `package.removed` | {id} |
         | `package.stored` | {id} (the shipment left the dock for the warehouse) |
+        | `warehouse.cleaned` | {count} (the register cleanup forgot old shipments) |
         | `file.updated` | File |
         | `file.removed` | {id, packageId} |
         | `progress` | Progress (4 times per second during transfers) |
@@ -915,6 +917,12 @@ components:
           minimum: 0
           maximum: 720
           description: Hours before a delivered shipment is stored in the warehouse; 0 = never (24 by default)
+        forgetAfter:
+          type: integer
+          minimum: 0
+          maximum: 3650
+          default: 0
+          description: "Days before a stored shipment leaves the register, 0 = never; its files stay"
 
     QueueState:
       type: object

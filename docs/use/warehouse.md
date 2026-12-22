@@ -66,6 +66,18 @@ actions.
 
 It never touches a parcel **Already in the warehouse**: that file belongs to another shipment.
 
+### Register cleanup
+
+The register keeps everything unless you choose a delay in [Settings › Warehouse](settings.md#warehouse):
+30 days, 90 days or 1 year. Fret then forgets the shipments stored for longer than that, checked every
+minute, as if you had clicked **Remove from the register** on each:
+
+- **no file is deleted**, and the [statistics](#statistics) keep their deliveries;
+- a shipment stays while one of its parcels is damaged or carried again, while it is being unpacked, or
+  if its unpacking failed;
+- a forgotten link can be sent again: Fret no longer knows it was delivered. If the file is still at the
+  same place, it is not overwritten: the parcel is **Already in the warehouse**.
+
 ## The stock
 
 The title counts the stored shipments; under it, their total weight and the free space of the disk.

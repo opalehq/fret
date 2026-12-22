@@ -113,6 +113,10 @@
 				load();
 				loadStock();
 			}),
+			live.on('warehouse.cleaned', () => {
+				load();
+				loadStock();
+			}),
 			live.on('hello', () => load())
 		];
 		return () => stops.forEach((s) => s());

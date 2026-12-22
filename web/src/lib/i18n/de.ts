@@ -113,6 +113,13 @@ export const de = {
 	'settings.storeNever': 'Nie',
 	'settings.storeHours': '{n} Std.',
 	'settings.storeDays': '{n} {n|Tag|Tage}',
+	'settings.forgetRow': 'Eingelagerte Sendungen vergessen',
+	'settings.forgetYears': '{n} {n|Jahr|Jahre}',
+	'settings.forgetHint':
+		'nur das Register wird bereinigt: Die Dateien bleiben, aber ein vergessener Link wird nicht mehr erkannt',
+	'settings.forgetHintNever': 'das Register behält alle Sendungen',
+	'settings.forgetConfirm':
+		'Eingelagerte Sendungen vergessen (Frist: {delay})? Ältere verlassen das Register innerhalb einer Minute. Ihre Dateien bleiben im Lager.',
 	'link.open': 'Verbunden',
 	'link.connecting': 'Verbindung wird aufgebaut…',
 	'link.lost': 'Verbindung verloren',

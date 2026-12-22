@@ -112,6 +112,13 @@ export const it = {
 	'settings.storeNever': 'Mai',
 	'settings.storeHours': '{n} h',
 	'settings.storeDays': '{n} {n|giorno|giorni}',
+	'settings.forgetRow': 'Dimentica le spedizioni archiviate',
+	'settings.forgetYears': '{n} {n|anno|anni}',
+	'settings.forgetHint':
+		'si pulisce solo il registro: i file restano, ma un link dimenticato non viene più riconosciuto',
+	'settings.forgetHintNever': 'il registro conserva tutte le spedizioni',
+	'settings.forgetConfirm':
+		'Dimenticare le spedizioni archiviate da più di {delay}? Lasciano il registro entro un minuto. I loro file restano in magazzino.',
 	'link.open': 'Connesso',
 	'link.connecting': 'Connessione…',
 	'link.lost': 'Connessione persa',

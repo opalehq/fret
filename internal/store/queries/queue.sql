@@ -132,6 +132,16 @@ HAVING SUM(CASE WHEN f.status IN ('finished', 'duplicate') THEN 0 ELSE 1 END) = 
 -- name: StorePackage :execrows
 UPDATE packages SET stored_at = ? WHERE id = ? AND stored_at = 0;
 
+-- name: ForgetStoredPackages :execrows
+-- Removes from the register the packages stored until a time, except those kept and those with a file
+-- not delivered or whose unpacking failed.
+DELETE FROM packages
+WHERE stored_at > 0 AND stored_at <= @until
+  AND packages.id NOT IN (sqlc.slice('keep'))
+  AND NOT EXISTS (
+    SELECT 1 FROM files f WHERE f.package_id = packages.id
+      AND (f.status NOT IN ('finished', 'duplicate') OR f.unpack_error != ''));
+
 -- name: ListStoredPackages :many
 -- Stored packages, most recent first. needle (lower case, empty for any) is searched in the package
 -- name, the file names and links or a parcel number (file_id, 0 for none); hoster filters on a carrier.

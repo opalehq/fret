@@ -115,6 +115,13 @@ export const fr = {
 	'settings.storeNever': 'Jamais',
 	'settings.storeHours': '{n} h',
 	'settings.storeDays': '{n} {n|jour|jours}',
+	'settings.forgetRow': 'Oublier les envois rangés',
+	'settings.forgetYears': '{n} {n|an|ans}',
+	'settings.forgetHint':
+		'seul le registre est nettoyé : les fichiers restent, mais un lien oublié n’est plus reconnu',
+	'settings.forgetHintNever': 'le registre garde tous les envois',
+	'settings.forgetConfirm':
+		'Oublier les envois rangés depuis plus de {delay} ? Ils quittent le registre dans la minute. Leurs fichiers restent dans l’entrepôt.',
 	'link.open': 'Liaison établie',
 	'link.connecting': 'Liaison en cours…',
 	'link.lost': 'Liaison perdue',

@@ -113,6 +113,13 @@ export const pt = {
 	'settings.storeNever': 'Nunca',
 	'settings.storeHours': '{n} h',
 	'settings.storeDays': '{n} {n|dia|dias}',
+	'settings.forgetRow': 'Esquecer os envios arrumados',
+	'settings.forgetYears': '{n} {n|ano|anos}',
+	'settings.forgetHint':
+		'só o registo é limpo: os ficheiros ficam, mas uma ligação esquecida deixa de ser reconhecida',
+	'settings.forgetHintNever': 'o registo guarda todos os envios',
+	'settings.forgetConfirm':
+		'Esquecer os envios arrumados há mais de {delay}? Saem do registo dentro de um minuto. Os ficheiros ficam no armazém.',
 	'link.open': 'Ligado',
 	'link.connecting': 'A ligar…',
 	'link.lost': 'Ligação perdida',

@@ -405,6 +405,41 @@ func (q *Queries) FirstDelivery(ctx context.Context) (int64, error) {
 	return column_1, err
 }
 
+const forgetStoredPackages = `-- name: ForgetStoredPackages :execrows
+DELETE FROM packages
+WHERE stored_at > 0 AND stored_at <= ?1
+  AND packages.id NOT IN (/*SLICE:keep*/?)
+  AND NOT EXISTS (
+    SELECT 1 FROM files f WHERE f.package_id = packages.id
+      AND (f.status NOT IN ('finished', 'duplicate') OR f.unpack_error != ''))
+`
+
+type ForgetStoredPackagesParams struct {
+	Until int64
+	Keep  []int64
+}
+
+// Removes from the register the packages stored until a time, except those kept and those with a file
+// not delivered or whose unpacking failed.
+func (q *Queries) ForgetStoredPackages(ctx context.Context, arg ForgetStoredPackagesParams) (int64, error) {
+	query := forgetStoredPackages
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Until)
+	if len(arg.Keep) > 0 {
+		for _, v := range arg.Keep {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:keep*/?", strings.Repeat(",?", len(arg.Keep))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:keep*/?", "NULL", 1)
+	}
+	result, err := q.db.ExecContext(ctx, query, queryParams...)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getFile = `-- name: GetFile :one
 SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified FROM files WHERE id = ?
 `

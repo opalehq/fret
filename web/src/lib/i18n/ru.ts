@@ -115,6 +115,13 @@ export const ru = {
 	'settings.storeNever': 'Никогда',
 	'settings.storeHours': '{n} ч',
 	'settings.storeDays': '{n} {n|день|дня|дней}',
+	'settings.forgetRow': 'Забывать убранные отправления',
+	'settings.forgetYears': '{n} {n|год|года|лет}',
+	'settings.forgetHint':
+		'очищается только журнал: файлы остаются, но забытая ссылка больше не распознаётся',
+	'settings.forgetHintNever': 'журнал хранит все отправления',
+	'settings.forgetConfirm':
+		'Забыть убранные отправления (срок: {delay})? Более старые исчезнут из журнала в течение минуты. Их файлы останутся на складе.',
 	'link.open': 'На связи',
 	'link.connecting': 'Подключение…',
 	'link.lost': 'Связь потеряна',
