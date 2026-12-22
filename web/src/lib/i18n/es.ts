@@ -112,6 +112,13 @@ export const es = {
 	'settings.storeNever': 'Nunca',
 	'settings.storeHours': '{n} h',
 	'settings.storeDays': '{n} {n|día|días}',
+	'settings.forgetRow': 'Olvidar los envíos guardados',
+	'settings.forgetYears': '{n} {n|año|años}',
+	'settings.forgetHint':
+		'solo se limpia el registro: los archivos se quedan, pero un enlace olvidado ya no se reconoce',
+	'settings.forgetHintNever': 'el registro conserva todos los envíos',
+	'settings.forgetConfirm':
+		'¿Olvidar los envíos guardados hace más de {delay}? Salen del registro en un minuto. Sus archivos se quedan en el almacén.',
 	'link.open': 'Conectado',
 	'link.connecting': 'Conectando…',
 	'link.lost': 'Conexión perdida',

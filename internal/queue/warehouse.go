@@ -93,6 +93,50 @@ func (m *Manager) store(ctx context.Context, id int64) bool {
 	return true
 }
 
+// forgetDue cleans the register up: it forgets the shipments stored for longer than
+// Settings.ForgetAfter days. Their files stay in the warehouse and their deliveries in the statistics.
+// A shipment is kept while a parcel is not delivered (sent again, damaged), its unpacking failed, or
+// it is being unpacked or deleted, a request still waiting for the unpacker included.
+func (m *Manager) forgetDue(ctx context.Context) {
+	days := m.Settings().ForgetAfter
+	if days <= 0 {
+		return
+	}
+	limit := m.now().Add(-time.Duration(days) * 24 * time.Hour).Unix()
+	m.statusMu.Lock()
+	m.mu.Lock()        // no package becomes busy during the deletion
+	keep := []int64{0} // never empty: NOT IN () would match nothing
+	for id := range m.busy {
+		keep = append(keep, id)
+	}
+	n, err := m.st.ForgetStoredPackages(ctx, db.ForgetStoredPackagesParams{Until: limit, Keep: keep})
+	m.mu.Unlock()
+	m.statusMu.Unlock()
+	if err != nil {
+		m.log.Error("warehouse: cleaning the register up", "err", err)
+		return
+	}
+	if n > 0 {
+		m.log.Info("old shipments removed from the register", "count", n, "older_than_days", days)
+		m.bus.Publish(EventCleaned, map[string]int64{"count": n})
+	}
+}
+
+// hold keeps a package in the register until release, called once per hold.
+func (m *Manager) hold(id int64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.busy[id]++
+}
+
+func (m *Manager) release(id int64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.busy[id]--; m.busy[id] <= 0 {
+		delete(m.busy, id)
+	}
+}
+
 // WarehouseQuery filters the register of stored shipments.
 type WarehouseQuery struct {
 	Text   string    // searched in names and links; a parcel number ("FR-0042") also matches
@@ -222,6 +266,8 @@ func (m *Manager) Stock(ctx context.Context, root string) (Stock, error) {
 // and are left alone; folders emptied by the deletion are removed, the shipment folder included,
 // never the warehouse root.
 func (m *Manager) DeletePackageFiles(ctx context.Context, id int64) error {
+	m.hold(id)
+	defer m.release(id)
 	p, err := m.st.GetPackage(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound

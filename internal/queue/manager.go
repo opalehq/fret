@@ -29,14 +29,15 @@ import (
 
 // Event types published on the bus.
 const (
-	EventPackageUpdated = "package.updated" // PackageView
-	EventPackageRemoved = "package.removed" // {id}
-	EventFileUpdated    = "file.updated"    // FileView
-	EventFileRemoved    = "file.removed"    // {id, packageId}
-	EventState          = "queue.state"     // State
-	EventProgress       = "progress"        // ProgressEvent
-	EventReordered      = "queue.reordered" // {}: package order changed, reload the queue
-	EventPackageStored  = "package.stored"  // {id}: the package left the dock for the warehouse
+	EventPackageUpdated = "package.updated"   // PackageView
+	EventPackageRemoved = "package.removed"   // {id}
+	EventFileUpdated    = "file.updated"      // FileView
+	EventFileRemoved    = "file.removed"      // {id, packageId}
+	EventState          = "queue.state"       // State
+	EventProgress       = "progress"          // ProgressEvent
+	EventReordered      = "queue.reordered"   // {}: package order changed, reload the queue
+	EventPackageStored  = "package.stored"    // {id}: the package left the dock for the warehouse
+	EventCleaned        = "warehouse.cleaned" // {count}: old packages left the register, reload it
 )
 
 // Reasons a transfer stops, passed through context.Cause.
@@ -96,6 +97,7 @@ type Manager struct {
 	unpackSettings UnpackSettings
 	jobs           map[int64]*job
 	reserved       map[string]int64 // final paths reserved by a running transfer
+	busy           map[int64]int    // packages with an unpacking or a deletion under way: not to be forgotten
 	stopping       bool
 	speed          int64
 }
@@ -162,6 +164,7 @@ func New(ctx context.Context, o Options) (*Manager, error) {
 		settings: s,
 		jobs:     make(map[int64]*job),
 		reserved: make(map[string]int64),
+		busy:     make(map[int64]int),
 	}
 	if m.resolver == nil {
 		m.resolver = directResolver{}
@@ -222,6 +225,7 @@ func (m *Manager) Run(ctx context.Context) error {
 	defer storing.Stop()
 
 	m.storeDue(ctx)
+	m.forgetDue(ctx)
 	m.schedule(ctx)
 	for {
 		select {
@@ -240,6 +244,7 @@ func (m *Manager) Run(ctx context.Context) error {
 			m.persistAll(ctx)
 		case <-storing.C:
 			m.storeDue(ctx)
+			m.forgetDue(ctx)
 		}
 	}
 }

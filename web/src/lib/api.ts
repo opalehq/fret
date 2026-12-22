@@ -89,6 +89,7 @@ export interface QueueSettings {
 	segments: number;
 	schedule: ScheduleWindow[];
 	storeAfter: number; // hours before a delivered shipment is stored, 0 = never
+	forgetAfter: number; // days before a stored shipment leaves the register, 0 = never
 }
 
 export interface EffectiveState {

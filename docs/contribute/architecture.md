@@ -114,7 +114,8 @@ planned. The labels are in [Statuses](../reference/statuses.md).
 
 - every second, releases the parcels whose retry delay or customs wait is over, applies the dock hours,
   and fills the free doors;
-- every minute, stores the delivered shipments whose delay has passed.
+- every minute, stores the delivered shipments whose delay has passed, then cleans the register up
+  (`ForgetAfter`, off by default): one query, one `warehouse.cleaned` event for all of them.
 
 **Choosing departures**: `NextQueuedFiles` orders the waiting parcels by shipment priority (Express,
 Standard, Overnight), then shipment position, then position within the shipment. Overnight parcels are

@@ -38,6 +38,10 @@ See [Dock hours](dock-hours.md).
 the [warehouse](warehouse.md) register: 1 hour, 6 hours, 1 day (default), 3 days, 7 days, or **Never**
 (only when you click **Store**).
 
+**Forget stored shipments**: how long a stored shipment stays in the register: **Never** (default),
+30 days, 90 days or 1 year. Its files stay in the warehouse. See
+[Register cleanup](warehouse.md#register-cleanup).
+
 ## Collection and unpacking
 
 - **Collection (Click'n'Load)**: receive links from websites and browser extensions. The address Fret

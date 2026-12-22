@@ -114,6 +114,13 @@ export const pl = {
 	'settings.storeNever': 'Nigdy',
 	'settings.storeHours': '{n} h',
 	'settings.storeDays': '{n} {n|dzień|dni|dni}',
+	'settings.forgetRow': 'Zapominaj odłożone przesyłki',
+	'settings.forgetYears': '{n} {n|rok|lata|lat}',
+	'settings.forgetHint':
+		'czyszczony jest tylko rejestr: pliki zostają, ale zapomniany link nie jest już rozpoznawany',
+	'settings.forgetHintNever': 'rejestr zachowuje wszystkie przesyłki',
+	'settings.forgetConfirm':
+		'Zapomnieć odłożone przesyłki (termin: {delay})? Starsze znikną z rejestru w ciągu minuty. Ich pliki zostaną w magazynie.',
 	'link.open': 'Połączono',
 	'link.connecting': 'Łączenie…',
 	'link.lost': 'Utracono połączenie',
