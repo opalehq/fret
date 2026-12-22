@@ -24,7 +24,8 @@ delivered, and the message says so.
   to the dock or unpack them again.
 
 If the service does not answer, or refuses the message, Fret tries again after 30 seconds, then less and
-less often, up to every hour, for a day. Waiting messages survive a restart.
+less often, up to every hour, for a day. Waiting messages survive a restart. One is dropped if its
+topic or address is empty when its next attempt comes.
 
 ## ntfy
 

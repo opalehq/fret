@@ -41,7 +41,7 @@ The full guide, with every `make` target and the layout of the repository, is
 - **Tests**: every behaviour of the dock, the downloader or a plugin has its test; external services are
   imitated with `httptest`, never called.
 - **Documentation**: a user-visible change updates the pages of `docs/` (`make docs-dev` previews them with Docker)
-  and `CHANGELOG.md`; an API change updates `docs/api/openapi.yaml`.
+  and an API change `docs/api/openapi.yaml`. `CHANGELOG.md` is written at release time, never by hand.
 - **Before sending**: `make test lint` must pass.
 
 ## Pull requests

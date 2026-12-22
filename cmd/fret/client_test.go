@@ -93,6 +93,24 @@ func TestAddWording(t *testing.T) {
 	}
 }
 
+// A server older than 1.1 refuses the fields it does not know: without -aisle, none is sent.
+func TestAddWithoutAisle(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_ = json.NewEncoder(w).Encode(queue.PackageView{})
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("FRET_URL", srv.URL)
+	var out, errs bytes.Buffer
+	if code := cmdAdd([]string{"https://example.com/a.mkv"}, strings.NewReader(""), &out, &errs); code != 0 {
+		t.Fatalf("code %d: %s", code, errs.String())
+	}
+	if _, sent := got["aisle"]; sent || got["links"] == nil {
+		t.Errorf("sent %+v", got)
+	}
+}
+
 func TestAddAisle(t *testing.T) {
 	var got queue.NewPackage
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -127,5 +127,5 @@ For a one-off check against the real service, use a demo key when the service pu
 
 ## Documenting it
 
-Add the service to [Supported services](../reference/services.md), to the tables of
-[Carriers and forwarders](../use/carriers.md) when it takes an account, and to `CHANGELOG.md`.
+Add the service to [Supported services](../reference/services.md) and to the tables of
+[Carriers and forwarders](../use/carriers.md) when it takes an account.

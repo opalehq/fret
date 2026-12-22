@@ -131,10 +131,10 @@ account or forwarder covers only get that many doors; their other parcels are sk
 final path (duplicate detection), plan or resume the segments, download into `name.fret`, check the
 size, rename, then signal the unpacker. Failures are classified (see below).
 
-**Failures**: network errors, `5xx`, `408` and `429` are retried after 10 s, doubled at each attempt up
-to 10 minutes; after 5 attempts the parcel is held. `404`, `410` and other `4xx` are returns to sender.
-Plugin errors carry their kind (`plugin.ErrorKind`), which maps to customs, held, return to sender or
-retry.
+**Failures**: network errors, `5xx`, `408` and `429` are retried after 10 s, doubled at each attempt (10,
+20, 40, 80 s), or later if the service asks for it; after 5 attempts the parcel is held. `404`, `410` and
+other `4xx` are returns to sender. Plugin errors carry their kind (`plugin.ErrorKind`), which maps to
+customs, held, return to sender or retry.
 
 **Restart**: at startup, parcels left in `resolving`, `waiting` or `downloading` go back to `queued`
 and resume from their saved segments. A parcel interrupted during inspection or unpacking is marked

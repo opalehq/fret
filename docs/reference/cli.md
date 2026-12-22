@@ -76,8 +76,9 @@ if it answers within 3 seconds. The Docker image uses it as its health check.
 
 ## fret version
 
-Prints `fret <version>`, for example `fret 1.0.1`. A build from the sources prints the output of
-`git describe` with `make build` (`fret v1.0.1-3-g1a2b3c4`), or `dev-<commit>` with a plain `go build`.
+Prints `fret <version>`, for example `fret 1.1.0` (`fret v1.1.0` in the Docker image). A build from the
+sources prints the output of `git describe` with `make build` (`fret v1.0.1-3-g1a2b3c4`), or `dev-<commit>`
+with a plain `go build`.
 
 ## Environment of add and status
 

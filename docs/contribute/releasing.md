@@ -22,7 +22,7 @@ merged since the last version.
    tags `vx.y.z` and creates a **draft** GitHub release with the same notes.
 3. **Sync develop**: `main` is merged back into `develop`, so that `develop` has the release commit.
 4. **Binaries**: GoReleaser (`.goreleaser.yaml`) builds the archives from the tag, Linux only, amd64
-   and arm64, with the license, the changelog and `compose.yaml`, plus `checksums.txt`; they are
+   and arm64, with the license, the README, the changelog and `compose.yaml`, plus `checksums.txt`; they are
    attached to the draft. macOS and Windows get no binary: Docker serves them, and the code still builds
    there from source (`make build`).
 5. **Docker image** `ghcr.io/opalehq/fret` for `linux/amd64` and `linux/arm64`, tagged `x.y.z`, `x.y`

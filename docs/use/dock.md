@@ -32,7 +32,7 @@ Each **door** is a download slot. The doors are the first section of the list, *
 with how many are busy ("3 / 4"). Each door is a row, its number in front: a busy door shows its
 parcel, the progress and the time left, with a yellow line under the row; a free door stays in the
 list, faint, **waiting for a parcel**. The number of doors is set in [Settings](settings.md#dock-doors)
-(3 by default, up to 20).
+(3 by default, up to 12).
 
 Some carriers also limit how many parcels they accept at once **without a subscription**: one at a
 time for free 1fichier and MEGA, for instance. Their other parcels wait for their turn without

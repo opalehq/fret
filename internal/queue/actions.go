@@ -26,9 +26,9 @@ func (e *InputError) Error() string { return e.Msg }
 // NewPackage describes a new package (shipment).
 type NewPackage struct {
 	Name     string        `json:"name"`
-	Links    []string      `json:"links"` // an entry may hold several links separated by spaces or line breaks
-	Dir      string        `json:"dir"`   // chosen folder ("." = warehouse root); empty: the aisles decide
-	Aisle    string        `json:"aisle"` // name of a chosen aisle, instead of dir
+	Links    []string      `json:"links"`           // an entry may hold several links separated by spaces or line breaks
+	Dir      string        `json:"dir"`             // chosen folder ("." = warehouse root); empty: the aisles decide
+	Aisle    string        `json:"aisle,omitempty"` // name of a chosen aisle, instead of dir; left out when empty, Fret 1.0 refuses it
 	Priority core.Priority `json:"priority"`
 	Password string        `json:"password"` // password of protected links and archives
 	Hold     bool          `json:"-"`        // collection: files held until confirmation

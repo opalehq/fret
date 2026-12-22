@@ -6,4 +6,4 @@
 
 - [ ] `make test lint` passes
 - [ ] Displayed texts added to `en.ts` and the seven other dictionaries
-- [ ] A visible change updates its page in `docs/` and `CHANGELOG.md`; an API change updates `docs/api/openapi.yaml`
+- [ ] A visible change updates its page in `docs/`; an API change updates `docs/api/openapi.yaml`

@@ -35,8 +35,8 @@ sqlite3 /path/to/data/fret.db \
   "DELETE FROM settings WHERE key = 'auth.password_hash'; DELETE FROM sessions;"
 ```
 
-The image has no `sqlite3`: run it from the host on the data folder (with Docker volumes, under
-`docker volume inspect fret-data`). Shipments, accounts and API tokens are kept.
+The image has no `sqlite3`: run it from the host on the data folder (with Docker volumes, the
+`Source` that `docker inspect fret` gives for `/data`). Shipments, accounts and API tokens are kept.
 
 ### "Too many attempts, try again in a minute."
 
