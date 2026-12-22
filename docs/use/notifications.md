@@ -21,7 +21,7 @@ delivered, and the message says so.
 - If you send a parcel back to the dock, or unpack again, the new outcome gets a new message.
 - Turning automatic unpacking on later sends nothing for the shipments already reported.
 - Shipments created before the update to Fret 1.1 send nothing, unless you send one of their parcels back
-  to the dock.
+  to the dock or unpack them again.
 
 If the service does not answer, or refuses the message, Fret tries again after 30 seconds, then less and
 less often, up to every hour, for a day. Waiting messages survive a restart.
@@ -79,9 +79,13 @@ not followed.
 New fields may be added: ignore those you do not know. Links and error texts are never sent; the page of
 the parcel has the details.
 
+**Language of the messages** sets the language of the ntfy texts, one of the eight of the interface. The
+webhook does not depend on it.
+
 ## Trying it
 
 Save, then **Send a test**: Fret sends a message at once and shows the answer of the service.
 
 The addresses and tokens are encrypted in the database, and a saved token is never shown again. Leave its
-field empty to keep it. If you change the server, enter the token again: Fret does not send it elsewhere.
+field empty to keep it, or click **Remove the token**. If you change the ntfy server or the host of the
+webhook, enter the token again: Fret does not send it elsewhere.

@@ -4,8 +4,8 @@ Fret has two levels of configuration:
 
 - **startup options**, read once when Fret starts: addresses, folders, authentication, logs. They are
   set with environment variables or options of `fret serve`, and need a restart to change;
-- **everything else** (doors, gauge, dock hours, accounts, collection, unpacking…), stored in the
-  database and changed live in [Settings](../use/settings.md) or through the API.
+- **everything else** (doors, gauge, dock hours, accounts, aisles, notifications, collection,
+  unpacking…), stored in the database and changed live in [Settings](../use/settings.md) or through the API.
 
 ## Startup options
 
@@ -69,9 +69,12 @@ Logs may contain file names and links: check them before sharing them in a bug r
 | Dock open | Dock band, Settings | Open |
 | Dock hours | [Settings › Dock hours](../use/dock-hours.md) | None |
 | Store delivered shipments | [Settings › Warehouse](../use/settings.md#warehouse) | After 24 hours |
+| Forget stored shipments | [Settings › Warehouse](../use/warehouse.md#register-cleanup) | Never |
+| Aisles | [Settings › Aisles](../use/warehouse.md#aisles) | None |
 | Collection | [Settings › Collection and unpacking](../use/collection.md#settings) | On, with confirmation |
 | Unpacking | [Settings › Collection and unpacking](../use/unpacking.md#options) | Automatic, archives kept |
+| Notifications | [Settings › Notifications](../use/notifications.md) | Off |
 | Accounts | [Carriers](../use/carriers.md) | None |
 
-They are also available through the API: `GET` and `PUT` on `/settings/queue`, `/settings/unpack` and
-`/settings/collect`. See the [API reference](/api/).
+They are also available through the API: `GET` and `PUT` on `/settings/queue`, `/settings/aisles`,
+`/settings/unpack`, `/settings/collect` and `/settings/notifications`. See the [API reference](/api/).

@@ -7,7 +7,7 @@ downloads live in the warehouse and are backed up like any other files.
 
 | File | Content |
 | --- | --- |
-| `fret.db` | Shipments, parcels, tracking history, register, accounts, settings, password, sessions and API tokens |
+| `fret.db` | Shipments, parcels, tracking history, register, delivery log, waiting notifications, accounts, settings, password, sessions and API tokens |
 | `fret.db-wal`, `fret.db-shm` | Recent changes not yet merged into `fret.db` (present while Fret runs) |
 | `secret.key` | The key that encrypts the credentials of your accounts and the notification settings |
 

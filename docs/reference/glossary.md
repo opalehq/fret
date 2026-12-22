@@ -21,6 +21,7 @@ technical words.
 | **Collection** | Collecte | Click'n'Load | `collect` |
 | **Warehouse** | Entrepôt | Download folder, and the register of stored shipments | `warehouse` |
 | **Register** | Registre | History of finished downloads | `GET /warehouse` |
+| **Aisle** | Allée | Named warehouse folder with sorting rules | `aisle`, `/settings/aisles` |
 | **Inspection on arrival** | Contrôle à réception | Integrity check | `verifying` |
 | **Unpacking** | Déballage | Extraction | `extracting`, `unpack` |
 | **Discard the boxes** | Jeter les cartons | Delete archives after extraction | `deleteArchives` |

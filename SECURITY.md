@@ -14,6 +14,7 @@ Only the latest released version receives security fixes.
 
 - Password hashed with argon2id, sessions and API tokens stored as SHA-256 hashes.
 - Account API keys encrypted (AES-256-GCM) with `data/secret.key`, never returned by the API.
+- Notification addresses and tokens encrypted the same way; the tokens never returned by the API.
 - Unsafe requests coming from another site refused; sign-in attempts limited per IP address.
 - Downloads and unpacking confined to the warehouse (names cleaned, `..` and absolute paths refused,
   symbolic links ignored, no existing file overwritten).
