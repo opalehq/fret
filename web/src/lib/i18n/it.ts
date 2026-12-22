@@ -129,7 +129,7 @@ export const it = {
 	'aisle.dir': 'Cartella',
 	'aisle.dirPlaceholder': 'video/film',
 	'aisle.extensions': 'Estensioni',
-	'aisle.carriers': 'Corrieri',
+	'aisle.carriers': 'Vettori',
 	'aisle.words': 'Parole nel nome',
 	'aisle.up': 'Sposta su',
 	'aisle.down': 'Sposta giù',
