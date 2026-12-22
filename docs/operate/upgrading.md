@@ -2,7 +2,7 @@
 
 Fret follows [semantic versioning](https://semver.org/): a `1.x` release never breaks your setup; a
 change that needs your attention only comes with a new major version, and is described in the
-[changelog](../project/changelog.md).
+[changelog](https://opalehq.github.io/fret/project/changelog/).
 
 ## With Docker Compose
 
@@ -39,5 +39,5 @@ Take a [backup](backup.md) before a major upgrade.
 
 ## Before you upgrade
 
-Read the [changelog](../project/changelog.md) for the versions between yours and the new one, especially
-anything marked **BREAKING CHANGES**.
+Read the [changelog](https://opalehq.github.io/fret/project/changelog/) for the versions between yours and
+the new one, especially anything marked **BREAKING CHANGES**.

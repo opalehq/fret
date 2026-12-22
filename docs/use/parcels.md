@@ -62,7 +62,7 @@ Fret classifies every failure and reacts on its own:
 
 | What happened | Status | What Fret does |
 | --- | --- | --- |
-| Network cut, server error (5xx), timeout (408), too many requests (429) | **Missed delivery** | New attempt after 10 s, then 20 s, 40 s… up to 10 minutes. After 5 attempts, the parcel is held. |
+| Network cut, server error (5xx), timeout (408), too many requests (429) | **Missed delivery** | New attempt after 10 s, then 20, 40 and 80 s, or later if the service asks for it. After 5 attempts, the parcel is held. |
 | The hoster imposes a wait (free mode) | **Held at customs** | Waits until the given time (at least 30 s), then leaves again on its own. |
 | Dead link or access refused (404, 410, 403 and other 4xx, file removed by the hoster) | **Return to sender** | Stops. **Send back to the dock** if the link comes back. |
 | Password missing or wrong | **Held at the dock** | Waits for you: give the password, then release the parcel. |

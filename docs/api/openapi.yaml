@@ -16,8 +16,9 @@ info:
     - **Credentials**: an API token in `Authorization: Bearer fret_…`, created in **Settings › API
       tokens**, or the session cookie of the interface. With `FRET_AUTH=none`, none. Without valid
       credentials, private operations answer `401 unauthorized`.
-    - **Cross-site requests**: requests that change something and come from another website (browser
-      header `Sec-Fetch-Site: cross-site`) are refused. Scripts and command-line tools are not affected.
+    - **Cross-site requests**: requests that change something and come from another website, another
+      subdomain included (browser header `Sec-Fetch-Site`), get a `403` in plain text. Scripts and
+      command-line tools are not affected.
 
     ## Errors
 
@@ -464,9 +465,11 @@ paths:
             schema:
               type: object
               properties:
-                password: { type: string }
+                password: { type: string, maxLength: 200 }
       responses:
         "202": { description: "Unpacking restarted" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
 
   /files/{id}:
     parameters: [{ $ref: "#/components/parameters/FileId" }]
@@ -912,7 +915,7 @@ components:
             free: { type: integer, description: "bytes available" }
             total: { type: integer }
         stored: { $ref: "#/components/schemas/StockCount" }
-        week: { $ref: "#/components/schemas/StockCount", description: "Delivered over the last 7 days" }
+        week: { $ref: "#/components/schemas/StockCount", description: "Delivered over the last 7 days, without `shipments`" }
         dirs:
           type: array
           description: Heaviest warehouse folders (8 at most)
@@ -1055,6 +1058,7 @@ components:
         size: { type: integer }
         online: { type: string, enum: [online, offline, unknown] }
         note: { type: string }
+        folder: { type: integer, description: "Folder link: number of files inside; absent otherwise" }
 
     Account:
       type: object
@@ -1110,9 +1114,9 @@ components:
             properties:
               name: { type: string, maxLength: 60, description: "Unique, any case" }
               dir: { type: string, description: "Warehouse subfolder (without \"..\")" }
-              extensions: { type: array, maxItems: 50, items: { type: string }, examples: [[mkv, mp4]] }
-              carriers: { type: array, maxItems: 50, items: { type: string }, description: "Carrier names, or domains of direct links", examples: [[mega, example.com]] }
-              words: { type: array, maxItems: 50, items: { type: string }, description: "Searched in the parcel and shipment names, any case" }
+              extensions: { type: array, maxItems: 50, items: { type: string, maxLength: 100 }, examples: [[mkv, mp4]] }
+              carriers: { type: array, maxItems: 50, items: { type: string, maxLength: 100 }, description: "Carrier names, or domains of direct links", examples: [[mega, example.com]] }
+              words: { type: array, maxItems: 50, items: { type: string, maxLength: 100 }, description: "Searched in the parcel and shipment names, any case" }
 
     NotificationSettings:
       type: object

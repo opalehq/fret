@@ -22,7 +22,7 @@ goes next. It is a direction, not a promise of dates; ideas and votes are welcom
 - The warehouse: storing delivered shipments, a searchable register, the stock of the disk.
 - Interface in eight languages, REST API with OpenAPI, command line, Docker image and binaries.
 
-The details are in the [changelog](changelog.md).
+The details are in the [changelog](https://opalehq.github.io/fret/project/changelog/).
 
 ## Next: the transfer engine
 
