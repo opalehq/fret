@@ -19,7 +19,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Output of `fret version` (or Settings › About).
+      description: Output of `fret version` (or Your access, on the right of Settings).
     validations: { required: true }
   - type: dropdown
     id: install

@@ -22,7 +22,7 @@ describes what Fret does on its own and what is up to you.
 | Password | A single password, hashed with argon2id (64 MiB, 3 passes). |
 | Sessions | `HttpOnly` cookie, `SameSite=Lax`, `Secure` over HTTPS. Valid 30 days, extended while you use Fret. Stored as SHA-256 hashes. |
 | API tokens | Start with `fret_`, shown once, stored as SHA-256 hashes, revocable at any time. |
-| Sign-in attempts | 5 per minute per IP address, then refused with `too_many_attempts`. |
+| Sign-in attempts | 5 at once, then 1 per minute, per IP address; the others are refused with `too_many_attempts`. |
 | Changing the password | Closes every session, on every device. |
 
 Behind a reverse proxy, every sign-in comes from the proxy's address: the attempt limit then applies

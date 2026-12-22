@@ -32,7 +32,7 @@ with systemd).
 
 - The database is **migrated automatically**, step by step, each step in its own transaction.
 - Parcels that were in transit go back to the dock and **resume where they were**.
-- `fret version` and **Settings › About** show the running version.
+- `fret version` and **Your access**, on the right of **Settings**, show the running version.
 
 Downgrading is not supported: a database migrated by a newer version may not work with an older one.
 Take a [backup](backup.md) before a major upgrade.
@@ -40,4 +40,4 @@ Take a [backup](backup.md) before a major upgrade.
 ## Before you upgrade
 
 Read the [changelog](../project/changelog.md) for the versions between yours and the new one, especially
-the **Changed** sections.
+anything marked **BREAKING CHANGES**.
