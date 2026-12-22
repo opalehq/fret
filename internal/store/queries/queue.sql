@@ -2,8 +2,8 @@
 -- ---------- Packages (shipments) ----------
 
 -- name: CreatePackage :one
-INSERT INTO packages (name, dest_dir, auto_aisle, priority, password, held, source, position, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
+INSERT INTO packages (name, dest_dir, auto_aisle, priority, password, held, source, notify, position, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, 1, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
 RETURNING *;
 
 -- name: SetPackageHeld :exec

@@ -63,6 +63,7 @@ type Options struct {
 	Client      *transfer.Client
 	Resolver    Resolver // plugins and accounts; direct links if nil
 	DownloadDir string   // warehouse root
+	Notifier    Notifier // told when a shipment is over; nobody if nil
 
 	MinSegmentSize   int64         // minimum segment size (default 8 MiB)
 	MaxAttempts      int64         // attempts before giving up (default 5)
@@ -243,6 +244,7 @@ func (m *Manager) Run(ctx context.Context) error {
 			m.applySchedule()
 			m.releaseRetries(ctx)
 			m.schedule(ctx)
+			m.notifySettled(ctx)
 		case <-progress.C:
 			m.publishProgress()
 		case <-persist.C:
@@ -431,6 +433,12 @@ func (m *Manager) transition(ctx context.Context, id int64, to core.Status, ev M
 			Status: string(to), Error: u.Error, Attempts: attempts, WaitUntil: u.WaitUntil, UpdatedAt: now, ID: id,
 		}); err != nil {
 			return err
+		}
+		if to == core.StatusQueued && settled(f) {
+			// Sent back to the dock: how it ends this time is news.
+			if err := q.SetPackageNotify(ctx, db.SetPackageNotifyParams{Notify: 1, ID: f.PackageID}); err != nil {
+				return err
+			}
 		}
 		if u.Delivered {
 			if err := logDelivery(ctx, q, f, now); err != nil {
