@@ -18,7 +18,7 @@ Fret has two levels of configuration:
 | `FRET_AUTH` | `-auth` | `password` | `password` | `password`, or `none` behind an authenticating proxy |
 | `FRET_LOG_LEVEL` | `-log-level` | `info` | `info` | `debug`, `info`, `warn` or `error` |
 | `FRET_LOG_FORMAT` | `-log-format` | `text` | `text` | `text` or `json` |
-| `TZ` | | system | UTC | Time zone of the [dock hours](../use/dock-hours.md), such as `Europe/Paris` |
+| `TZ` | | system | UTC | Time zone of the [dock hours](../use/dock-hours.md) and of the [statistics](../use/warehouse.md#statistics), such as `Europe/Paris` |
 
 An option given to `fret serve` wins over its environment variable:
 

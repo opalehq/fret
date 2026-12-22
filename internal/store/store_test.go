@@ -118,3 +118,41 @@ func TestFileValidators(t *testing.T) {
 		t.Fatalf("after probe: etag %q, last_modified %q, %v", f.Etag, f.LastModified, err)
 	}
 }
+
+// The delivery log starts with the parcels delivered before it existed.
+func TestDeliveriesBackfill(t *testing.T) {
+	ctx := context.Background()
+	s, err := OpenMemory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	exec := func(q string) {
+		t.Helper()
+		if _, err := s.DB.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`DROP TABLE deliveries`)
+	exec(`INSERT INTO packages (id, name, dest_dir, created_at) VALUES (1, 'Shipment', '', 0)`)
+	exec(`INSERT INTO files (id, package_id, url, hoster, debrid, size, status, created_at, updated_at) VALUES
+		(1, 1, 'https://example.com/a', 'mega', '', 100, 'finished', 0, 0),
+		(2, 1, 'https://example.com/b', '1fichier', 'AllDebrid', -1, 'finished', 0, 0),
+		(3, 1, 'https://example.com/c', 'mega', '', 100, 'offline', 0, 0)`)
+	exec(`INSERT INTO file_events (file_id, status, created_at) VALUES
+		(1, 'queued', 5), (1, 'finished', 10), (1, 'extracting', 20), (1, 'finished', 30),
+		(2, 'finished', 40), (3, 'offline', 50)`)
+	body, err := migrations.ReadFile("migrations/0009_deliveries.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(string(body))
+
+	rows, err := s.DeliveriesByHoster(ctx, 0)
+	if err != nil || len(rows) != 2 || rows[0].Hoster != "mega" || rows[0].Bytes != 100 || rows[1].Bytes != 0 {
+		t.Fatalf("backfill = %+v, %v", rows, err)
+	}
+	if first, err := s.FirstDelivery(ctx); err != nil || first != 10 {
+		t.Errorf("first delivery = %d, %v", first, err)
+	}
+}

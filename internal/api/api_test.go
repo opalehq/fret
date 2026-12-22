@@ -395,6 +395,13 @@ func TestWarehouseAPI(t *testing.T) {
 	if code := e.do("GET", "/api/v1/warehouse/stock", "", &stock); code != 200 || stock.Stored.Parcels != 0 || stock.Dirs == nil {
 		t.Errorf("stock = %d %+v", code, stock)
 	}
+	var stats queue.Statistics
+	if code := e.do("GET", "/api/v1/warehouse/statistics", "", &stats); code != 200 || stats.Period != "30d" || len(stats.Buckets) != 30 || stats.Carriers == nil {
+		t.Errorf("statistics = %d %+v", code, stats)
+	}
+	if code := e.do("GET", "/api/v1/warehouse/statistics?period=2w", "", nil); code != 400 {
+		t.Errorf("statistics of an unknown period = %d", code)
+	}
 
 	// A shipment still at the dock cannot be stored; an unknown one is not found.
 	var pkg queue.PackageView

@@ -393,6 +393,26 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Stock" }
+  /warehouse/statistics:
+    get:
+      operationId: getWarehouseStatistics
+      tags: [warehouse]
+      summary: Deliveries over time, by carrier and by forwarder
+      description: >-
+        Counted from the delivery log: removing a shipment from the register does not change the
+        figures. Days, months and years are those of the server's time zone (`TZ`).
+      parameters:
+        - name: period
+          in: query
+          description: "30d: the last 30 days, by day; 1y: the last 12 months, by month; all: since the first delivery, by month, then by year beyond 36 months"
+          schema: { type: string, enum: [30d, 1y, all], default: 30d }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Statistics" }
+        "400": { $ref: "#/components/responses/Error" }
   /warehouse/store:
     post:
       operationId: postWarehouseStore
@@ -807,6 +827,39 @@ components:
               dir: { type: string, description: "\"\" = warehouse root" }
               shipments: { type: integer }
               bytes: { type: integer }
+
+    Statistics:
+      type: object
+      properties:
+        period: { type: string, enum: [30d, 1y, all] }
+        unit: { type: string, enum: [day, month, year], description: "What a bucket covers" }
+        parcels: { type: integer }
+        bytes: { type: integer }
+        first: { type: [string, "null"], format: date-time, description: "First delivery ever, null when there is none" }
+        buckets:
+          type: array
+          description: Oldest first, periods without a delivery included
+          items:
+            type: object
+            properties:
+              start: { type: string, format: date, description: "First day of the bucket" }
+              parcels: { type: integer }
+              bytes: { type: integer }
+        carriers:
+          type: array
+          description: Most parcels first; a direct link counts under its domain
+          items: { $ref: "#/components/schemas/DeliveryCount" }
+        forwarders:
+          type: array
+          description: Most parcels first; the name is empty for the parcels carried without a forwarder
+          items: { $ref: "#/components/schemas/DeliveryCount" }
+
+    DeliveryCount:
+      type: object
+      properties:
+        name: { type: string }
+        parcels: { type: integer }
+        bytes: { type: integer }
 
     StockCount:
       type: object

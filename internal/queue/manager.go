@@ -257,7 +257,13 @@ func (m *Manager) recoverState(ctx context.Context) error {
 		switch core.Status(f.Status) {
 		case core.StatusVerifying, core.StatusExtracting:
 			if final, err := m.finalPath(ctx, f); err == nil && fileExists(final) {
-				m.forceStatus(ctx, f, core.StatusFinished, msg("recovered_delivered", "Delivered (inspection completed after restart)"))
+				saved := m.forceStatus(ctx, f, core.StatusFinished, msg("recovered_delivered", "Delivered (inspection completed after restart)"))
+				// A parcel being unpacked was already logged when it was delivered.
+				if saved && core.Status(f.Status) == core.StatusVerifying {
+					if err := logDelivery(ctx, m.st.Queries, f, m.now().Unix()); err != nil {
+						m.log.Error("logging a delivery", "file", f.ID, "err", err)
+					}
+				}
 				continue
 			}
 		}
@@ -270,15 +276,17 @@ func (m *Manager) recoverState(ctx context.Context) error {
 }
 
 // forceStatus writes a status without checking the transition: reserved for startup recovery.
-func (m *Manager) forceStatus(ctx context.Context, f db.File, to core.Status, ev Msg) {
+// It returns false if the status could not be saved.
+func (m *Manager) forceStatus(ctx context.Context, f db.File, to core.Status, ev Msg) bool {
 	now := m.now().Unix()
 	if err := m.st.SetFileStatus(ctx, db.SetFileStatusParams{
 		Status: string(to), Error: "", Attempts: f.Attempts, WaitUntil: 0, UpdatedAt: now, ID: f.ID,
 	}); err != nil {
 		m.log.Error("recovering a file", "file", f.ID, "err", err)
-		return
+		return false
 	}
 	_ = m.st.AddFileEvent(ctx, db.AddFileEventParams{FileID: f.ID, Status: string(to), Message: ev.Text, Code: ev.Code, Args: ev.argsJSON(), CreatedAt: now})
+	return true
 }
 
 // schedule sends queued files off while dock doors are free.
@@ -384,6 +392,7 @@ type update struct {
 	Error     string
 	Attempts  *int64
 	WaitUntil int64
+	Delivered bool // the parcel has just arrived: it goes into the delivery log
 }
 
 // transition changes a file's status if the state machine allows it, records the step in
@@ -412,6 +421,11 @@ func (m *Manager) transition(ctx context.Context, id int64, to core.Status, ev M
 			Status: string(to), Error: u.Error, Attempts: attempts, WaitUntil: u.WaitUntil, UpdatedAt: now, ID: id,
 		}); err != nil {
 			return err
+		}
+		if u.Delivered {
+			if err := logDelivery(ctx, q, f, now); err != nil {
+				return err
+			}
 		}
 		return q.AddFileEvent(ctx, db.AddFileEventParams{FileID: id, Status: string(to), Message: ev.Text, Code: ev.Code, Args: ev.argsJSON(), CreatedAt: now})
 	})

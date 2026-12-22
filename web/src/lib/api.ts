@@ -257,6 +257,31 @@ export interface Stock {
 	dirs: { dir: string; shipments: number; bytes: number }[];
 }
 
+export type StatsPeriod = '30d' | '1y' | 'all';
+
+export interface StatsBucket {
+	start: string; // first day, YYYY-MM-DD, in the server's time zone
+	parcels: number;
+	bytes: number;
+}
+
+export interface DeliveryCount {
+	name: string;
+	parcels: number;
+	bytes: number;
+}
+
+export interface Statistics {
+	period: StatsPeriod;
+	unit: 'day' | 'month' | 'year';
+	parcels: number;
+	bytes: number;
+	first: string | null; // first delivery ever, null when there is none
+	buckets: StatsBucket[]; // oldest first, empty ones included
+	carriers: DeliveryCount[];
+	forwarders: DeliveryCount[]; // name '' = without a forwarder
+}
+
 /** A shipment can be stored when every parcel is delivered (or already in the warehouse). */
 export const storable = (p: PackageView) =>
 	!p.storedAt &&

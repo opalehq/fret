@@ -80,6 +80,7 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
       1 ── n  unpacked_items                1 ── n   file_events (tracking history)
               path                                   status, code, args, message, created_at
 
+deliveries    delivered_at, hoster, debrid, bytes (delivery log, tied to no shipment)
 accounts      kind, plugin, label, encrypted credentials, status, premium, expiry
 settings      JSON values by key: queue.settings, unpack.settings, collect.settings, auth…
 sessions      token hash, expiry
@@ -90,6 +91,8 @@ api_tokens    name, token hash, prefix, last use
 - The tracking history is stored, not rebuilt. Each step has a stable `code` and `args`; the interface
   translates them, and `message` keeps an English fallback text.
 - `stored_at` is `0` while a shipment is on the dock, and the storing time once it is in the warehouse.
+- `deliveries` gets one row when a parcel is delivered, in the transaction that changes its status. It
+  has no foreign key: the statistics outlive the shipments removed from the register.
 - `unpacked_items` records the top-level paths placed by each unpacking, for **Delete the files**.
 
 ## The life of a parcel
@@ -199,6 +202,10 @@ lower-cased names and links, or by parcel number. **Delete the files** removes t
 and the recorded unpacked items (never a `duplicate`, whose file belongs to another shipment), then
 prunes the folders left empty up to the warehouse root. Disk space comes from `internal/disk`
 (`statfs` on Linux and macOS, `GetDiskFreeSpaceExW` on Windows).
+
+**Statistics** are read from `deliveries`. SQLite groups the rows by quarter of an hour, and Go adds
+them up into the days and months of the server's time zone (every zone starts its days on a quarter),
+so the result does not depend on time zone data in SQLite.
 
 ## The API
 

@@ -4,8 +4,8 @@ The **warehouse** is two things:
 
 - on disk, your **download folder** (`/downloads` in Docker, set with `FRET_DOWNLOAD_DIR`), where every
   parcel is delivered;
-- in the interface, the **Warehouse** screen: the **register** of the shipments that have arrived, and
-  the **stock** of the disk.
+- in the interface, the **Warehouse** screen: the **register** of the shipments that have arrived, the
+  **stock** of the disk, and the **statistics** of the deliveries.
 
 The dock keeps what is moving; the warehouse keeps what has arrived.
 
@@ -75,6 +75,23 @@ Under the selected shipment, on the right:
 
 - **Your disk**: the download folder, the space used of the disk's total, and a gauge;
 - **Heaviest folders**: the 8 warehouse folders holding the most delivered data.
+
+## Statistics
+
+**Statistics**, next to **Register** at the top of the screen, counts the parcels delivered over the
+last **30 days** (day by day), the last 12 months (**1 year**, month by month) or since the first one
+(**All**, by month, then by year beyond three years):
+
+- the chart gives the parcels of each day, month or year; point at a column, or move with the arrow
+  keys, to read its date, its parcels and their weight;
+- **By carrier** and **By forwarder** list who carried them. A direct link counts under its domain.
+
+Only delivered parcels count: not returns to sender, damaged parcels or those **Already in the
+warehouse**. The figures stay when you remove a shipment from the register or delete its files: Fret
+keeps the date, the carrier, the forwarder and the weight of each delivery, never its name or link.
+After an update from 1.0, the count starts with the parcels still known to the dock and the register.
+
+Days follow the time zone of the server (`TZ`), like the [dock hours](dock-hours.md).
 
 ## Files you move yourself
 

@@ -31,6 +31,14 @@ type ApiToken struct {
 	LastUsedAt int64
 }
 
+type Delivery struct {
+	ID          int64
+	DeliveredAt int64
+	Hoster      string
+	Debrid      string
+	Bytes       int64
+}
+
 type File struct {
 	ID           int64
 	PackageID    int64
