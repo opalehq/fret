@@ -1,5 +1,21 @@
 # Changelog
 
+# [1.1.0](https://github.com/opalehq/fret/compare/v1.0.1...v1.1.0) (2026-12-22)
+
+### Bug Fixes
+
+* **api:** refuse aisle settings without their list ([b340acf](https://github.com/opalehq/fret/commit/b340acfe82cd286b1d6c0492048009d04ddbff17))
+* **cli:** leave the aisle out of fret add when none is chosen ([0a33d21](https://github.com/opalehq/fret/commit/0a33d21721452928e62d6abafffe4a046ba37c74))
+* **i18n:** use the same Italian word for carriers in the aisles ([2a4ca1b](https://github.com/opalehq/fret/commit/2a4ca1b9cb9740f6074077644c1617c345bcaa9b))
+
+### Features
+
+* **api:** notify when a shipment is over, with ntfy or a webhook ([b7125ac](https://github.com/opalehq/fret/commit/b7125aca26adc5fb074b63aeb92e978e49d6ad4b)), closes [#13](https://github.com/opalehq/fret/issues/13)
+* **ui:** show the statistics of the deliveries ([46ee3b9](https://github.com/opalehq/fret/commit/46ee3b98e679445be65ea385af169983aace8b93)), closes [#10](https://github.com/opalehq/fret/issues/10)
+* **warehouse:** count the deliveries in a log of their own ([94a16f5](https://github.com/opalehq/fret/commit/94a16f502066fb7852e0cecab0f81d4caecd8f57)), references [#10](https://github.com/opalehq/fret/issues/10)
+* **warehouse:** forget old shipments after a chosen delay ([43f6596](https://github.com/opalehq/fret/commit/43f65967759865cd67efe9a66df58e8d41500165)), closes [#9](https://github.com/opalehq/fret/issues/9)
+* **warehouse:** sort shipments into aisles with rules ([f5657eb](https://github.com/opalehq/fret/commit/f5657ebd69ca6fd9a900c6d1bc0a7a1651788825)), closes [#8](https://github.com/opalehq/fret/issues/8)
+
 ## [1.0.1](https://github.com/opalehq/fret/compare/v1.0.0...v1.0.1) (2026-12-21)
 
 ### Bug Fixes
