@@ -24,12 +24,16 @@ they were.
 
 ```sh
 docker compose stop fret
-docker run --rm -v fret-data:/data -v "$PWD":/backup alpine \
+docker run --rm --volumes-from fret -v "$PWD":/backup alpine \
   tar -czf /backup/fret-data.tar.gz -C /data .
 docker compose start fret
 ```
 
-With a host folder mounted on `/data`, or with the binary, copy the folder itself.
+`--volumes-from fret` takes the volumes of the container named `fret`, whatever their names: Docker Compose
+puts the name of the project in front of them (`fret_fret-data`). Check that the archive holds `fret.db`
+and `secret.key`: `tar -tzf fret-data.tar.gz`.
+
+With a host folder mounted on `/data`, or with the binary, you can also copy the folder itself.
 
 ### While Fret runs
 
