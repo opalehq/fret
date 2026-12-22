@@ -47,7 +47,7 @@ internal/
   store/               SQLite: connection, migrations, sqlc queries (store/db)
   core/                domain types: statuses and their state machine, priorities, parcel numbers
   queue/               the dock: scheduler, workers, priorities, gauge, dock hours, consignments,
-                       duplicates, unpacking, warehouse
+                       duplicates, unpacking, warehouse, aisles
   transfer/            HTTP downloader: probe, segments, resume, speed limit
   plugin/              plugin interfaces, registry, HTTP and HTML helpers
     alldebrid/ realdebrid/                         forwarders
@@ -58,6 +58,7 @@ internal/
   accounts/            encrypted accounts, periodic checks, forwarder host lists
   clicknload/          collection server (Click'n'Load)
   unpack/              archive detection and safe extraction
+  notify/              notifications: settings, texts, sending to ntfy and a webhook
   disk/                free and total space of the warehouse disk
   auth/                password, sessions, API tokens
   secret/              data/secret.key and AES-256-GCM encryption
@@ -73,7 +74,7 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
   name, dest_dir, priority,           url, name, subdir, size,           idx, start, end,
   password, position, held,           received, hoster, debrid,          received
   source, created_at,                 status, error, attempts,
-  stored_at, auto_aisle               wait_until, unpacked,
+  stored_at, auto_aisle, notify       wait_until, unpacked,
                                       unpack_error, checksum,
                                       etag, last_modified
       │                                     │
@@ -81,8 +82,9 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
               path                                   status, code, args, message, created_at
 
 deliveries    delivered_at, hoster, debrid, bytes (delivery log, tied to no shipment)
+notifications target, body, attempts, next_at, created_at (messages waiting to be sent)
 accounts      kind, plugin, label, encrypted credentials, status, premium, expiry
-settings      JSON values by key: queue.settings, unpack.settings, aisles.settings, collect.settings, auth…
+settings      JSON values by key: queue.settings, unpack.settings, aisles.settings, collect.settings, notify.settings (encrypted), auth…
 sessions      token hash, expiry
 api_tokens    name, token hash, prefix, last use
 ```
@@ -116,7 +118,7 @@ planned. The labels are in [Statuses](../reference/statuses.md).
 `queue.Manager` owns the dock. A single loop:
 
 - every second, releases the parcels whose retry delay or customs wait is over, applies the dock hours,
-  and fills the free doors;
+  fills the free doors, then reports the shipments that are over (see [Notifications](#notifications));
 - every minute, stores the delivered shipments whose delay has passed, then cleans the register up
   (`ForgetAfter`, off by default): one query, one `warehouse.cleaned` event for all of them.
 
@@ -197,6 +199,18 @@ A single unpacker examines a shipment when one of its parcels is delivered, and 
 startup and when automatic unpacking is turned on. Archives are detected by name, folder by folder; an archive is
 unpacked when all its volumes are delivered, into a temporary folder, then moved into place without
 overwriting. Paths that escape the folder make the archive refused; symbolic links are skipped.
+
+## Notifications
+
+`packages.notify` is `1` while a shipment owes a message: from its creation, and again when a parcel that
+had ended goes back to the dock or an unpacking is asked again. Every second, the loop reads the shipments
+that owe one and where nothing moves (`notifySettled`). It skips those with a worker still running or an
+unpacking under way or waiting (`busy`), then clears the flag and stores the messages in one transaction.
+
+`internal/notify` sends them from the `notifications` table: each is removed on a `2xx` answer, tried again
+later otherwise (30 s, doubled up to an hour, given up after a day). A crash between the answer and the
+removal sends a message twice, hence the `id` of the webhook. The texts of ntfy are in
+`internal/notify/texts.go`, in the eight languages: nobody has the interface open when they leave.
 
 ## The warehouse
 

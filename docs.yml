@@ -69,6 +69,7 @@ sidebar:
       - use/carriers
       - use/warehouse
       - use/unpacking
+      - use/notifications
       - use/collection
       - use/dock-hours
       - use/settings

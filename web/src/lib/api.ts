@@ -244,6 +244,14 @@ export interface AisleSettings {
 	aisles: Aisle[]; // in the order they are tried
 }
 
+export type NotificationTarget = 'ntfy' | 'webhook';
+
+export interface NotificationSettings {
+	lang: string; // language of the messages
+	ntfy: { server: string; topic: string; hasToken: boolean }; // no topic: off
+	webhook: { url: string; hasToken: boolean }; // no address: off
+}
+
 export interface CollectSettings {
 	enabled: boolean;
 	confirm: boolean;

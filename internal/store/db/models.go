@@ -74,6 +74,15 @@ type FileEvent struct {
 	Args      string
 }
 
+type Notification struct {
+	ID        int64
+	Target    string
+	Body      string
+	Attempts  int64
+	NextAt    int64
+	CreatedAt int64
+}
+
 type Package struct {
 	ID        int64
 	Name      string
@@ -86,6 +95,7 @@ type Package struct {
 	Source    string
 	StoredAt  int64
 	AutoAisle int64
+	Notify    int64
 }
 
 type Segment struct {

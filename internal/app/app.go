@@ -20,6 +20,7 @@ import (
 	"github.com/opalehq/fret/internal/clicknload"
 	"github.com/opalehq/fret/internal/config"
 	"github.com/opalehq/fret/internal/events"
+	"github.com/opalehq/fret/internal/notify"
 	"github.com/opalehq/fret/internal/plugin"
 	"github.com/opalehq/fret/internal/plugin/alldebrid"
 	"github.com/opalehq/fret/internal/plugin/dropbox"
@@ -78,6 +79,10 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	accs := accounts.New(st, box, registry, log.With("component", "accounts"))
 	client := transfer.NewClient(ua)
 	resolver := carriers.New(registry, accs, client, log.With("component", "carriers"))
+	notifier, err := notify.New(ctx, st, box, log.With("component", "notifications"), ua)
+	if err != nil {
+		return err
+	}
 	q, err := queue.New(ctx, queue.Options{
 		Store:       st,
 		Bus:         bus,
@@ -85,6 +90,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 		Client:      client,
 		Resolver:    resolver,
 		DownloadDir: cfg.DownloadDir,
+		Notifier:    notifier,
 	})
 	if err != nil {
 		return err
@@ -98,6 +104,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 		CollectAddr: cfg.CollectAddr,
 		Warehouse:   cfg.DownloadDir,
 		Queue:       q,
+		Notify:      notifier,
 		Accounts:    accs,
 		Carriers:    resolver,
 		Auth:        auth.New(st),
@@ -128,6 +135,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	defer stopPurge()
 	go srv.RunPurge(purgeCtx)
 	go accs.Run(purgeCtx)
+	go notifier.Run(purgeCtx)
 	go func() {
 		if err := collect.Run(purgeCtx, cfg.CollectAddr); err != nil {
 			// Port taken (JDownloader, pyLoad…): Fret runs without collection.

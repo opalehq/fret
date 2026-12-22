@@ -15,6 +15,7 @@ import (
 	"github.com/opalehq/fret/internal/clicknload"
 	"github.com/opalehq/fret/internal/config"
 	"github.com/opalehq/fret/internal/events"
+	"github.com/opalehq/fret/internal/notify"
 	"github.com/opalehq/fret/internal/queue"
 )
 
@@ -24,6 +25,7 @@ type Deps struct {
 	AuthMode    config.AuthMode
 	Bus         *events.Bus
 	Queue       *queue.Manager
+	Notify      *notify.Service
 	Accounts    *accounts.Service
 	Carriers    *carriers.Resolver
 	Collect     *clicknload.Server
@@ -82,6 +84,9 @@ func (s *Server) routes() {
 		s.queueRoutes(private)
 		s.warehouseRoutes(private)
 		s.postprocessRoutes(private)
+	}
+	if s.Notify != nil {
+		s.notificationRoutes(private)
 	}
 	if s.Queue != nil && s.Accounts != nil && s.Carriers != nil {
 		s.carrierRoutes(private)

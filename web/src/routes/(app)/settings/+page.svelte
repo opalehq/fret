@@ -22,6 +22,7 @@
 	import Line from '#lib/components/settings/Line.svelte';
 	import Choice from '#lib/components/settings/Choice.svelte';
 	import Aisles from '#lib/components/settings/Aisles.svelte';
+	import Notifications from '#lib/components/settings/Notifications.svelte';
 	import Switch from '#lib/components/settings/Switch.svelte';
 	import { useScene } from '#lib/scene.svelte.ts';
 	import HoursWeek from '#lib/components/HoursWeek.svelte';
@@ -637,6 +638,12 @@
 			</div>
 		</section>
 	{/if}
+
+	<!-- Notifications -->
+	<section aria-labelledby="s-notify">
+		{@render head('s-notify', t('notify.title'), t('notify.sub'), 'notify')}
+		<Notifications onsaved={() => flash('notify')} />
+	</section>
 
 	<!-- Appearance -->
 	<section aria-labelledby="s-theme">

@@ -58,6 +58,10 @@ Named folders of the warehouse, with the rules that sort shipments into them: se
 - **Saved passwords**: one per line, up to 50; tried in order after the password of the shipment. See
   [Unpacking](unpacking.md#passwords).
 
+## Notifications
+
+One message when a shipment is over, through ntfy or a webhook: see [Notifications](notifications.md).
+
 ## Appearance
 
 These choices are kept **in this browser** only:

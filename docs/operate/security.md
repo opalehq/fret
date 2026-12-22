@@ -43,7 +43,10 @@ The credentials of your carriers and forwarders are **encrypted** in the databas
 using the key `secret.key` created in the data folder on the first start. The API never returns them:
 only the last four characters of a key are shown.
 
-Without `secret.key`, the saved credentials cannot be read; you then only have to enter them again.
+The addresses and tokens of the [notifications](../use/notifications.md) are encrypted the same way; the
+API returns the addresses, never the tokens.
+
+Without `secret.key`, all of these cannot be read; you then only have to enter them again.
 
 ## Files
 

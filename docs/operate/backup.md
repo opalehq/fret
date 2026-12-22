@@ -9,10 +9,10 @@ downloads live in the warehouse and are backed up like any other files.
 | --- | --- |
 | `fret.db` | Shipments, parcels, tracking history, register, accounts, settings, password, sessions and API tokens |
 | `fret.db-wal`, `fret.db-shm` | Recent changes not yet merged into `fret.db` (present while Fret runs) |
-| `secret.key` | The key that encrypts the credentials of your accounts |
+| `secret.key` | The key that encrypts the credentials of your accounts and the notification settings |
 
 Back up `secret.key` **together** with the database: without it, the saved credentials of your
-carriers and forwarders cannot be read (everything else still works, and you only have to enter them
+carriers and forwarders and the notification settings cannot be read (everything else still works, and you only have to enter them
 again). Keep both as carefully as a password.
 
 ## Backing up

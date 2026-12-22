@@ -176,9 +176,9 @@ func (q *Queries) CreateFile(ctx context.Context, arg CreateFileParams) (File, e
 
 const createPackage = `-- name: CreatePackage :one
 
-INSERT INTO packages (name, dest_dir, auto_aisle, priority, password, held, source, position, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
-RETURNING id, name, dest_dir, priority, password, position, created_at, held, source, stored_at, auto_aisle
+INSERT INTO packages (name, dest_dir, auto_aisle, priority, password, held, source, notify, position, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, 1, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
+RETURNING id, name, dest_dir, priority, password, position, created_at, held, source, stored_at, auto_aisle, notify
 `
 
 type CreatePackageParams struct {
@@ -218,6 +218,7 @@ func (q *Queries) CreatePackage(ctx context.Context, arg CreatePackageParams) (P
 		&i.Source,
 		&i.StoredAt,
 		&i.AutoAisle,
+		&i.Notify,
 	)
 	return i, err
 }
@@ -478,7 +479,7 @@ func (q *Queries) GetFile(ctx context.Context, id int64) (File, error) {
 }
 
 const getPackage = `-- name: GetPackage :one
-SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at, auto_aisle FROM packages WHERE id = ?
+SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at, auto_aisle, notify FROM packages WHERE id = ?
 `
 
 func (q *Queries) GetPackage(ctx context.Context, id int64) (Package, error) {
@@ -496,6 +497,7 @@ func (q *Queries) GetPackage(ctx context.Context, id int64) (Package, error) {
 		&i.Source,
 		&i.StoredAt,
 		&i.AutoAisle,
+		&i.Notify,
 	)
 	return i, err
 }
@@ -576,7 +578,7 @@ func (q *Queries) ListDockFiles(ctx context.Context) ([]File, error) {
 }
 
 const listDockPackages = `-- name: ListDockPackages :many
-SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at, auto_aisle FROM packages WHERE stored_at = 0 ORDER BY position, id
+SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at, auto_aisle, notify FROM packages WHERE stored_at = 0 ORDER BY position, id
 `
 
 // Packages on the dock (not stored in the warehouse).
@@ -601,6 +603,7 @@ func (q *Queries) ListDockPackages(ctx context.Context) ([]Package, error) {
 			&i.Source,
 			&i.StoredAt,
 			&i.AutoAisle,
+			&i.Notify,
 		); err != nil {
 			return nil, err
 		}
@@ -836,7 +839,7 @@ func (q *Queries) ListStorable(ctx context.Context) ([]ListStorableRow, error) {
 }
 
 const listStoredPackages = `-- name: ListStoredPackages :many
-SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at, auto_aisle FROM packages p
+SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at, auto_aisle, notify FROM packages p
 WHERE p.stored_at > 0
   AND p.stored_at >= ?1
   AND (?2 = '' OR instr(lower(p.name), ?2) > 0 OR EXISTS (
@@ -888,6 +891,7 @@ func (q *Queries) ListStoredPackages(ctx context.Context, arg ListStoredPackages
 			&i.Source,
 			&i.StoredAt,
 			&i.AutoAisle,
+			&i.Notify,
 		); err != nil {
 			return nil, err
 		}

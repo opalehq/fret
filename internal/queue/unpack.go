@@ -310,5 +310,8 @@ func (m *Manager) UnpackPackage(ctx context.Context, id int64, password *string)
 	if !m.requestUnpack(unpackRequest{pkgID: id, force: true}) {
 		return &InputError{"the unpacker is busy, try again in a moment"}
 	}
-	return nil
+	// How it ends is news. The package is still held here: nothing is reported before that.
+	m.statusMu.Lock()
+	defer m.statusMu.Unlock()
+	return m.st.SetPackageNotify(ctx, db.SetPackageNotifyParams{Notify: 1, ID: id})
 }

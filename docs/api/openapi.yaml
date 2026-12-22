@@ -664,6 +664,66 @@ paths:
         "200": { $ref: "#/components/responses/AisleSettings" }
         "400": { $ref: "#/components/responses/Error" }
 
+  /settings/notifications:
+    get:
+      operationId: getSettingsNotifications
+      tags: [settings]
+      summary: Notification settings
+      responses:
+        "200": { $ref: "#/components/responses/NotificationSettings" }
+    put:
+      operationId: putSettingsNotifications
+      tags: [settings]
+      summary: Replaces the notification settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lang: { type: string, enum: [en, fr, de, es, it, pl, pt, ru], default: en }
+                ntfy:
+                  type: object
+                  properties:
+                    server: { type: string, default: "https://ntfy.sh" }
+                    topic: { type: string, pattern: "^[-_A-Za-z0-9]{0,64}$", description: "Empty: off" }
+                    token: { type: [string, "null"], writeOnly: true, description: "Null keeps the saved one if the server is the same; empty removes it" }
+                webhook:
+                  type: object
+                  properties:
+                    url: { type: string, description: "Empty: off" }
+                    token: { type: [string, "null"], writeOnly: true, description: "Sent as a Bearer token. Null keeps the saved one if the server is the same; empty removes it" }
+      responses:
+        "200": { $ref: "#/components/responses/NotificationSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /settings/notifications/test:
+    post:
+      operationId: postSettingsNotificationsTest
+      tags: [settings]
+      summary: Sends a test message with the saved settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target]
+              properties:
+                target: { type: string, enum: [ntfy, webhook] }
+      responses:
+        "200":
+          description: How the service answered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received: { type: boolean }
+                  error: { type: string, description: "Empty when received" }
+        "400": { $ref: "#/components/responses/Error" }
+
   /settings/collect:
     get:
       operationId: getSettingsCollect
@@ -761,6 +821,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/AisleSettings" }
+    NotificationSettings:
+      description: Notification settings
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/NotificationSettings" }
     CollectSettings:
       description: Collection settings
       content:
@@ -1048,6 +1113,22 @@ components:
               extensions: { type: array, maxItems: 50, items: { type: string }, examples: [[mkv, mp4]] }
               carriers: { type: array, maxItems: 50, items: { type: string }, description: "Carrier names, or domains of direct links", examples: [[mega, example.com]] }
               words: { type: array, maxItems: 50, items: { type: string }, description: "Searched in the parcel and shipment names, any case" }
+
+    NotificationSettings:
+      type: object
+      properties:
+        lang: { type: string, description: "Language of the messages" }
+        ntfy:
+          type: object
+          properties:
+            server: { type: string }
+            topic: { type: string, description: "Empty: off" }
+            hasToken: { type: boolean }
+        webhook:
+          type: object
+          properties:
+            url: { type: string, description: "Empty: off" }
+            hasToken: { type: boolean }
 
     CollectSettings:
       type: object
