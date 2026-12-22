@@ -4,11 +4,14 @@ import (
 	"net/http"
 
 	"github.com/opalehq/fret/internal/clicknload"
+	"github.com/opalehq/fret/internal/queue"
 )
 
 func (s *Server) postprocessRoutes(private func(string, http.HandlerFunc)) {
 	private("GET /api/v1/settings/unpack", s.handler(s.getUnpackSettings))
 	private("PUT /api/v1/settings/unpack", s.handler(s.putUnpackSettings))
+	private("GET /api/v1/settings/aisles", s.handler(s.getAisles))
+	private("PUT /api/v1/settings/aisles", s.handler(s.putAisles))
 	private("POST /api/v1/packages/{id}/confirm", s.handler(s.packageAction(s.Queue.ConfirmPackage)))
 	private("POST /api/v1/packages/{id}/unpack", s.handler(s.unpackPackage))
 	if s.Collect != nil {
@@ -28,6 +31,24 @@ func (s *Server) putUnpackSettings(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	out, err := s.Queue.UpdateUnpackSettings(r.Context(), in)
+	if err != nil {
+		return queueError(err)
+	}
+	writeJSON(w, http.StatusOK, out)
+	return nil
+}
+
+func (s *Server) getAisles(w http.ResponseWriter, _ *http.Request) error {
+	writeJSON(w, http.StatusOK, s.Queue.Aisles())
+	return nil
+}
+
+func (s *Server) putAisles(w http.ResponseWriter, r *http.Request) error {
+	var in queue.AisleSettings
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	out, err := s.Queue.UpdateAisles(r.Context(), in)
 	if err != nil {
 		return queueError(err)
 	}

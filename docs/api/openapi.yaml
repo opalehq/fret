@@ -300,7 +300,8 @@ paths:
                   description: http(s) links; an entry may hold several, separated by whitespace.
                   items: { type: string }
                 name: { type: string, maxLength: 120, description: "Empty: the file name for a single link; a shipment of several links stays unnamed" }
-                dir: { type: string, description: "Warehouse subfolder (without \"..\")" }
+                dir: { type: string, description: "Warehouse subfolder (without \"..\"), \".\" for the root. Empty: the rules of the aisles choose it when the first parcel leaves, or the root" }
+                aisle: { type: string, description: "Name of an aisle, instead of dir" }
                 priority: { $ref: "#/components/schemas/Priority" }
                 password: { type: string, description: "Protected links and archives" }
       responses:
@@ -642,6 +643,27 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/UnpackSettings" }
 
+  /settings/aisles:
+    get:
+      operationId: getSettingsAisles
+      tags: [settings]
+      summary: Aisles of the warehouse
+      responses:
+        "200": { $ref: "#/components/responses/AisleSettings" }
+    put:
+      operationId: putSettingsAisles
+      tags: [settings]
+      summary: Replaces the aisles
+      description: Nothing already delivered or on its way moves.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AisleSettings" }
+      responses:
+        "200": { $ref: "#/components/responses/AisleSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+
   /settings/collect:
     get:
       operationId: getSettingsCollect
@@ -734,6 +756,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/UnpackSettings" }
+    AisleSettings:
+      description: Aisles
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/AisleSettings" }
     CollectSettings:
       description: Collection settings
       content:
@@ -797,6 +824,7 @@ components:
         id: { type: integer }
         name: { type: string, description: "Empty for an unnamed shipment of several parcels: the client words it (\"Shipment of 3 parcels\")" }
         dir: { type: string }
+        autoAisle: { type: boolean, description: "The rules of the aisles choose dir when the first parcel leaves" }
         priority: { $ref: "#/components/schemas/Priority" }
         position: { type: integer }
         held: { type: boolean, description: "Collected, awaiting confirmation" }
@@ -1002,6 +1030,24 @@ components:
         auto: { type: boolean }
         deleteArchives: { type: boolean }
         passwords: { type: array, items: { type: string } }
+
+    AisleSettings:
+      type: object
+      required: [aisles]
+      properties:
+        aisles:
+          type: array
+          maxItems: 50
+          description: In the order they are tried; one matching rule is enough
+          items:
+            type: object
+            required: [name, dir]
+            properties:
+              name: { type: string, maxLength: 60, description: "Unique, any case" }
+              dir: { type: string, description: "Warehouse subfolder (without \"..\")" }
+              extensions: { type: array, maxItems: 50, items: { type: string }, examples: [[mkv, mp4]] }
+              carriers: { type: array, maxItems: 50, items: { type: string }, description: "Carrier names, or domains of direct links", examples: [[mega, example.com]] }
+              words: { type: array, maxItems: 50, items: { type: string }, description: "Searched in the parcel and shipment names, any case" }
 
     CollectSettings:
       type: object

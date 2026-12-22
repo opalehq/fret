@@ -48,6 +48,9 @@ With options, before the links:
 fret add -name "Series" -dir series/doc -priority express URL1 URL2
 ```
 
+`-aisle Films` sends the shipment to an [aisle](warehouse.md#aisles) instead of a folder. With neither, the
+rules of the aisles choose; `-dir .` forces the warehouse root.
+
 From a file or another command, with `-` to read the links from standard input:
 
 ```sh

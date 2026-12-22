@@ -395,6 +395,21 @@ func TestWarehouseAPI(t *testing.T) {
 	if code := e.do("GET", "/api/v1/warehouse/stock", "", &stock); code != 200 || stock.Stored.Parcels != 0 || stock.Dirs == nil {
 		t.Errorf("stock = %d %+v", code, stock)
 	}
+	// The aisles: an empty list, then an edited one, and a refused one.
+	var aisles queue.AisleSettings
+	if code := e.do("GET", "/api/v1/settings/aisles", "", &aisles); code != 200 || aisles.Aisles == nil || len(aisles.Aisles) != 0 {
+		t.Errorf("aisles = %d %+v", code, aisles)
+	}
+	if code := e.do("PUT", "/api/v1/settings/aisles", `{"aisles":[{"name":"Films","dir":"films","extensions":[".MKV"]}]}`, &aisles); code != 200 || aisles.Aisles[0].Extensions[0] != "mkv" || aisles.Aisles[0].Words == nil {
+		t.Errorf("edited aisles = %d %+v", code, aisles)
+	}
+	if code := e.do("PUT", "/api/v1/settings/aisles", `{"aisles":[{"name":"Films","dir":"../films"}]}`, nil); code != 400 {
+		t.Errorf("aisle outside the warehouse = %d", code)
+	}
+	if code := e.do("PUT", "/api/v1/settings/aisles", `{"aisles":[]}`, nil); code != 200 {
+		t.Errorf("no aisle = %d", code)
+	}
+
 	var stats queue.Statistics
 	if code := e.do("GET", "/api/v1/warehouse/statistics", "", &stats); code != 200 || stats.Period != "30d" || len(stats.Buckets) != 30 || stats.Carriers == nil {
 		t.Errorf("statistics = %d %+v", code, stats)

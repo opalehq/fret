@@ -42,6 +42,11 @@ the [warehouse](warehouse.md) register: 1 hour, 6 hours, 1 day (default), 3 days
 30 days, 90 days or 1 year. Its files stay in the warehouse. See
 [Register cleanup](warehouse.md#register-cleanup).
 
+## Aisles
+
+Named folders of the warehouse, with the rules that sort shipments into them: see
+[Aisles](warehouse.md#aisles). Changes apply once you click **Save the aisles**.
+
 ## Collection and unpacking
 
 - **Collection (Click'n'Load)**: receive links from websites and browser extensions. The address Fret

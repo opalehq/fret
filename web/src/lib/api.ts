@@ -132,6 +132,7 @@ export interface PackageView {
 	id: number;
 	name: string;
 	dir: string;
+	autoAisle: boolean; // the rules of the aisles choose the folder at departure
 	priority: Priority;
 	position: number;
 	held: boolean;
@@ -229,6 +230,18 @@ export interface UnpackSettings {
 	auto: boolean;
 	deleteArchives: boolean;
 	passwords: string[];
+}
+
+export interface Aisle {
+	name: string;
+	dir: string;
+	extensions: string[];
+	carriers: string[]; // carrier identifiers, or domains of direct links
+	words: string[];
+}
+
+export interface AisleSettings {
+	aisles: Aisle[]; // in the order they are tried
 }
 
 export interface CollectSettings {

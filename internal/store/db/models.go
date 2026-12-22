@@ -85,6 +85,7 @@ type Package struct {
 	Held      int64
 	Source    string
 	StoredAt  int64
+	AutoAisle int64
 }
 
 type Segment struct {

@@ -27,7 +27,8 @@ func (e *InputError) Error() string { return e.Msg }
 type NewPackage struct {
 	Name     string        `json:"name"`
 	Links    []string      `json:"links"` // an entry may hold several links separated by spaces or line breaks
-	Dir      string        `json:"dir"`
+	Dir      string        `json:"dir"`   // chosen folder ("." = warehouse root); empty: the aisles decide
+	Aisle    string        `json:"aisle"` // name of a chosen aisle, instead of dir
 	Priority core.Priority `json:"priority"`
 	Password string        `json:"password"` // password of protected links and archives
 	Hold     bool          `json:"-"`        // collection: files held until confirmation
@@ -70,6 +71,18 @@ func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, e
 	if err != nil {
 		return PackageView{}, &InputError{"invalid warehouse folder: no \"..\" and no absolute path"}
 	}
+	aisles := m.Aisles()
+	auto := in.Aisle == "" && strings.TrimSpace(in.Dir) == "" && len(aisles.Aisles) > 0
+	if in.Aisle != "" {
+		a := aisles.find(in.Aisle)
+		switch {
+		case a == nil:
+			return PackageView{}, &InputError{"unknown aisle: " + in.Aisle}
+		case strings.TrimSpace(in.Dir) != "":
+			return PackageView{}, &InputError{"choose an aisle or a folder, not both"}
+		}
+		dir = a.Dir
+	}
 	if in.Priority == "" {
 		in.Priority = core.PriorityStandard
 	}
@@ -91,7 +104,7 @@ func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, e
 	var pkgID int64
 	err = m.st.Tx(ctx, func(q *db.Queries) error {
 		p, err := q.CreatePackage(ctx, db.CreatePackageParams{
-			Name: name, DestDir: dir, Priority: string(in.Priority), Password: in.Password,
+			Name: name, DestDir: dir, AutoAisle: boolInt(auto), Priority: string(in.Priority), Password: in.Password,
 			Held: boolInt(in.Hold), Source: in.Source, CreatedAt: now,
 		})
 		if err != nil {

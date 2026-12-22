@@ -73,7 +73,7 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
   name, dest_dir, priority,           url, name, subdir, size,           idx, start, end,
   password, position, held,           received, hoster, debrid,          received
   source, created_at,                 status, error, attempts,
-  stored_at                           wait_until, unpacked,
+  stored_at, auto_aisle               wait_until, unpacked,
                                       unpack_error, checksum,
                                       etag, last_modified
       │                                     │
@@ -82,7 +82,7 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
 
 deliveries    delivered_at, hoster, debrid, bytes (delivery log, tied to no shipment)
 accounts      kind, plugin, label, encrypted credentials, status, premium, expiry
-settings      JSON values by key: queue.settings, unpack.settings, collect.settings, auth…
+settings      JSON values by key: queue.settings, unpack.settings, aisles.settings, collect.settings, auth…
 sessions      token hash, expiry
 api_tokens    name, token hash, prefix, last use
 ```
@@ -91,6 +91,9 @@ api_tokens    name, token hash, prefix, last use
 - The tracking history is stored, not rebuilt. Each step has a stable `code` and `args`; the interface
   translates them, and `message` keeps an English fallback text.
 - `stored_at` is `0` while a shipment is on the dock, and the storing time once it is in the warehouse.
+- `auto_aisle` is `1` while the rules of the aisles have not chosen `dest_dir` yet. The worker of the first
+  parcel to know its final name does it (`sortPackage`), in a transaction that reads the flag again since
+  several doors run at once. No path is computed before that.
 - `deliveries` gets one row when a parcel is delivered, in the transaction that changes its status. It
   has no foreign key: the statistics outlive the shipments removed from the register.
 - `unpacked_items` records the top-level paths placed by each unpacking, for **Delete the files**.
