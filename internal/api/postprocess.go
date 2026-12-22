@@ -48,6 +48,9 @@ func (s *Server) putAisles(w http.ResponseWriter, r *http.Request) error {
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
+	if in.Aisles == nil { // a forgotten list must not erase every aisle: [] does
+		return errorf(http.StatusBadRequest, "invalid_settings", "the list of aisles is missing")
+	}
 	out, err := s.Queue.UpdateAisles(r.Context(), in)
 	if err != nil {
 		return queueError(err)

@@ -413,6 +413,12 @@ func TestWarehouseAPI(t *testing.T) {
 	if code := e.do("PUT", "/api/v1/settings/aisles", `{"aisles":[{"name":"Films","dir":"../films"}]}`, nil); code != 400 {
 		t.Errorf("aisle outside the warehouse = %d", code)
 	}
+	if code := e.do("PUT", "/api/v1/settings/aisles", `{}`, nil); code != 400 {
+		t.Errorf("missing list of aisles = %d", code)
+	}
+	if code := e.do("GET", "/api/v1/settings/aisles", "", &aisles); code != 200 || len(aisles.Aisles) != 1 {
+		t.Errorf("aisles after a refused edit = %d %+v", code, aisles)
+	}
 	if code := e.do("PUT", "/api/v1/settings/aisles", `{"aisles":[]}`, nil); code != 200 {
 		t.Errorf("no aisle = %d", code)
 	}

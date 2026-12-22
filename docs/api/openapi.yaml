@@ -654,7 +654,7 @@ paths:
       operationId: putSettingsAisles
       tags: [settings]
       summary: Replaces the aisles
-      description: Nothing already delivered or on its way moves.
+      description: Nothing already delivered or on its way moves. An empty list removes every aisle; a missing one is refused.
       requestBody:
         required: true
         content:
