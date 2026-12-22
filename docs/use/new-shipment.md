@@ -69,7 +69,8 @@ A folder holds up to 1,000 files. Nested folders are opened in turn.
 
 ## Links already known
 
-Fret never downloads the same thing twice:
+Fret does not download twice what it still knows. A shipment removed from the register, by hand or by the
+[register cleanup](warehouse.md#register-cleanup), is forgotten. Otherwise:
 
 - a link that is already at the dock or already delivered (including a shipment stored in the
   [warehouse](warehouse.md) register) becomes a parcel **Already in the warehouse**, which points at

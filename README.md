@@ -110,7 +110,11 @@ babysit.
 ### 🏬 The warehouse
 
 - Delivered shipments leave the dock for a **searchable register**, with the
-  stock of your disk.
+  stock of your disk and an optional cleanup of old entries.
+- **Aisles**: named folders whose rules sort your shipments, by extension,
+  carrier or name.
+- **Statistics** of the deliveries: over time, by carrier and by forwarder.
+- **Notifications** through ntfy or a webhook when a shipment is over.
 
 ### 🎨 And everywhere
 
@@ -239,6 +243,7 @@ The code is organised in layers:
 - `internal/plugin`: one plugin per carrier and forwarder.
 - `internal/transfer`: segmented downloads with exact resume.
 - `internal/unpack` and `internal/clicknload`: unpacking and collection.
+- `internal/notify`: notifications, through ntfy and a webhook.
 - `internal/api` and `web/`: the REST API and its SvelteKit interface.
 
 The [developer documentation](https://opalehq.github.io/fret/contribute/development)
@@ -251,7 +256,7 @@ covers the architecture, every `make` target, writing a plugin and releasing.
 | | |
 | --- | --- |
 | [Getting started](https://opalehq.github.io/fret/guide/what-is-fret) | What Fret is, installation, your first shipment |
-| [Using Fret](https://opalehq.github.io/fret/use/dock) | The dock, shipments, carriers, warehouse, unpacking, collection, settings |
+| [Using Fret](https://opalehq.github.io/fret/use/dock) | The dock, shipments, carriers, warehouse, unpacking, notifications, collection, settings |
 | [Operating Fret](https://opalehq.github.io/fret/operate/configuration) | Configuration, reverse proxy, security, backups, upgrades, troubleshooting |
 | [Reference](https://opalehq.github.io/fret/reference/cli) | CLI, REST API, statuses, supported services, glossary |
 | [Contributing](https://opalehq.github.io/fret/contribute/development) | Development, architecture, writing a plugin, releasing |
@@ -271,18 +276,13 @@ too.
   links for four of them
 - Collection (Click'n'Load) and unpacking (ZIP, RAR, 7z)
 - The warehouse: delivered shipments in a searchable register, with the stock
-  of the disk
+  of the disk, statistics of the deliveries and an optional cleanup
+- Aisles: named warehouse folders with sorting rules
+- Notifications when a shipment is over: ntfy, webhook
 - Interface in eight languages, REST API with OpenAPI, command line, Docker
   image and binaries
 
-**➡️ Next: more from the warehouse**
-
-- Aisles: named destinations with sorting rules
-- Register cleanup after a chosen delay
-- Statistics: deliveries over time, by carrier and by forwarder
-- Notifications when a shipment is delivered or fails: ntfy, webhooks
-
-**Then: the transfer engine**
+**➡️ Next: the transfer engine**
 
 - A test bench to measure every change to the engine
 - Dynamic segmentation: every connection stays busy until the last byte

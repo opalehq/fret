@@ -242,8 +242,8 @@ See [Security](../operate/security.md).
 
 ## Interface
 
-- One SPA: SvelteKit pages for the dock, new shipment, parcel, warehouse, carriers and settings, plus
-  the sign-in and first-run pages.
+- One SPA: SvelteKit pages for the dock, new shipment, parcel, warehouse (register and statistics),
+  carriers and settings, plus the sign-in and first-run pages.
 - A single store (`queue.svelte.ts`) loads `/queue`, then applies the SSE events; on every reconnection
   it reloads the whole state.
 - i18n: eight dictionaries (`en`, `fr`, `de`, `es`, `it`, `pl`, `pt` for Portugal, `ru`). `en.ts` is

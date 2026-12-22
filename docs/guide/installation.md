@@ -77,8 +77,8 @@ services:
 | Tag | Content |
 | --- | --- |
 | `latest` | The latest stable release |
-| `1.0` | The latest `1.0.x` release |
-| `1.0.0` | Exactly this release |
+| `1.1` | The latest `1.1.x` release |
+| `1.1.0` | Exactly this release |
 
 The image is published for `linux/amd64` and `linux/arm64`.
 
@@ -103,7 +103,7 @@ program, the license, the changelog and an example `compose.yaml`. `checksums.tx
 every archive.
 
 ```sh
-tar -xzf fret_1.0.0_linux_amd64.tar.gz
+tar -xzf fret_1.1.0_linux_amd64.tar.gz
 ./fret serve -data-dir /var/lib/fret -download-dir /srv/downloads
 ```
 
