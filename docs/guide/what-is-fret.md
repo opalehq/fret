@@ -63,6 +63,9 @@ Every term is explained in the [glossary](../reference/glossary.md), and every p
   including **folder links** for MEGA, Google Drive, MediaFire and Pixeldrain.
 - **Collection**: websites and browser extensions that send links with Click'n'Load.
 - **Unpacking**: ZIP, RAR (RAR5 and multi-volume) and 7z (including `.001` volumes).
+- **Warehouse**: [aisles](../use/warehouse.md#aisles) that sort the shipments by rules, a searchable
+  register and statistics of the deliveries.
+- **Notifications**: [ntfy and a webhook](../use/notifications.md) when a shipment is over.
 
 The details of each service are in [Supported services](../reference/services.md).
 

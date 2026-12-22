@@ -88,7 +88,7 @@ func newHarness(t *testing.T, st *store.Store, root string) *harness {
 	return newHarnessWith(t, st, root, nil)
 }
 
-func newHarnessWith(t *testing.T, st *store.Store, root string, res Resolver) *harness {
+func newHarnessWith(t *testing.T, st *store.Store, root string, res Resolver, edit ...func(*Options)) *harness {
 	t.Helper()
 	if st == nil {
 		var err error
@@ -104,12 +104,16 @@ func newHarnessWith(t *testing.T, st *store.Store, root string, res Resolver) *h
 	bus := events.New()
 	c := transfer.NewClient(testAgent)
 	c.StallTimeout = 5 * time.Second
-	m, err := New(context.Background(), Options{
+	o := Options{
 		Store: st, Bus: bus, Client: c, DownloadDir: root, Resolver: res,
 		Log:            slog.New(slog.NewTextHandler(io.Discard, nil)),
 		MinSegmentSize: 64 << 10, RetryBase: 50 * time.Millisecond, MinWait: 100 * time.Millisecond,
 		ProgressInterval: 50 * time.Millisecond, PersistInterval: 100 * time.Millisecond,
-	})
+	}
+	for _, f := range edit {
+		f(&o)
+	}
+	m, err := New(context.Background(), o)
 	if err != nil {
 		t.Fatal(err)
 	}

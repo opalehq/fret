@@ -61,7 +61,8 @@ See [Architecture](architecture.md) for the inside of `internal/`.
 ## Rules
 
 - **Everything in English**: code, comments, logs, API errors, documentation, tests. The only exceptions
-  are the dictionaries of the other interface languages, `web/src/lib/i18n/*.ts` except `en.ts`.
+  are the dictionaries of the other interface languages, `web/src/lib/i18n/*.ts` except `en.ts`,
+  and the texts of the notifications, `internal/notify/texts.go`.
 - **Technical words in the code and the API** (`Package`, `File`, `Hoster`, `Debrid`, `Queue`); the
   **Fret lexicon** (shipment, parcel, carrier, dock…) only in displayed text, through
   `web/src/lib/i18n/en.ts` (the reference) and the seven other dictionaries. A new key goes into all
@@ -74,7 +75,8 @@ See [Architecture](architecture.md) for the inside of `internal/`.
   imitated with `httptest`, never called.
 - **API changes** update `docs/api/openapi.yaml` and the TypeScript types of `web/src/lib/api.ts`, which
   are kept in sync by hand.
-- **User-visible changes** update this documentation and `CHANGELOG.md`.
+- **User-visible changes** update this documentation. `CHANGELOG.md` is written from the commits at
+  [release](releasing.md) time: never by hand.
 - **Before sending**: `make test lint` passes.
 
 ## The interface

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import { shipmentName } from '#lib/shipments.ts';
+	import { shipmentDir, shipmentName } from '#lib/shipments.ts';
 	import type { Tone } from '#lib/statuses.ts';
 
 	/** A stamp left on the tracking stub by a step of the parcel's journey. */
@@ -47,7 +47,7 @@
 	const old = $derived(shown.slice(0, -1));
 	const current = $derived(shown.at(-1));
 	const dest = $derived.by(() => {
-		const dir = [pkg?.dir, parcelDir(file)].filter(Boolean).join('/');
+		const dir = [shipmentDir(pkg), parcelDir(file)].filter(Boolean).join('/');
 		return t('shipment.warehousePrefix') + (dir ? `${dir}/` : '');
 	});
 	const service = $derived(pkg ? priorityLabel(pkg.priority).toUpperCase() : NONE);

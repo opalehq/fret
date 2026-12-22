@@ -83,7 +83,8 @@ func cmdAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("add", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	name := fs.String("name", "", "shipment name")
-	dir := fs.String("dir", "", "warehouse subfolder")
+	dir := fs.String("dir", "", "warehouse subfolder (\".\" for the root)")
+	aisle := fs.String("aisle", "", "aisle, by its name")
 	priority := fs.String("priority", "standard", "priority: express | standard | night")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: fret add [options] <link>…   (\"-\" reads links from standard input)")
@@ -111,7 +112,7 @@ func cmdAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	var pkg queue.PackageView
 	err := newAPIClient().do(http.MethodPost, "/packages", queue.NewPackage{
-		Name: *name, Links: links, Dir: *dir, Priority: core.Priority(*priority),
+		Name: *name, Links: links, Dir: *dir, Aisle: *aisle, Priority: core.Priority(*priority),
 	}, &pkg)
 	if err != nil {
 		fmt.Fprintln(stderr, err)

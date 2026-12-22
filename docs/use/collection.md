@@ -11,6 +11,8 @@ port on **the computer where the browser runs**. Fret listens on that port and t
 shipment:
 
 - its name is the one sent by the website, otherwise "Collected from *site*";
+- its warehouse folder is chosen by the rules of your [aisles](warehouse.md#aisles), otherwise it is the
+  warehouse root;
 - the first password sent with the links becomes the shipment password;
 - by default, it arrives **held**, with a banner on the dock: **Ship** sends it off, **Refuse** deletes
   it.

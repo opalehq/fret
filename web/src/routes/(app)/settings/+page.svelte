@@ -21,6 +21,8 @@
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 	import Line from '#lib/components/settings/Line.svelte';
 	import Choice from '#lib/components/settings/Choice.svelte';
+	import Aisles from '#lib/components/settings/Aisles.svelte';
+	import Notifications from '#lib/components/settings/Notifications.svelte';
 	import Switch from '#lib/components/settings/Switch.svelte';
 	import { useScene } from '#lib/scene.svelte.ts';
 	import HoursWeek from '#lib/components/HoursWeek.svelte';
@@ -124,6 +126,27 @@
 			: h % 24 === 0
 				? t('settings.storeDays', { n: h / 24 })
 				: t('settings.storeHours', { n: h });
+
+	// ---------- Register cleanup: delay before a stored shipment is forgotten ----------
+	const forgetChoices = [0, 30, 90, 365];
+	const forgetOptions = $derived(
+		saved && !forgetChoices.includes(saved.forgetAfter)
+			? [...forgetChoices, saved.forgetAfter].sort((a, b) => a - b)
+			: forgetChoices
+	);
+	const forgetLabel = (d: number) =>
+		d === 0
+			? t('settings.storeNever')
+			: d % 365 === 0
+				? t('settings.forgetYears', { n: d / 365 })
+				: t('settings.storeDays', { n: d });
+	function setForget(d: number) {
+		if (!saved) return;
+		// A shorter delay forgets shipments within the minute: ask first.
+		const shorter = d > 0 && (saved.forgetAfter === 0 || d < saved.forgetAfter);
+		if (shorter && !confirm(t('settings.forgetConfirm', { delay: forgetLabel(d) }))) return;
+		patchQueue({ forgetAfter: d }, 'store');
+	}
 
 	// ---------- Dock hours: edited locally, previewed on the week, saved with a button ----------
 	type EditWindow = ScheduleWindow & { speedMB: number };
@@ -542,9 +565,24 @@
 					/>
 				</Line>
 				{@render hint(saved.storeAfter ? t('settings.storeHint') : t('settings.storeHintNever'))}
+				<Line label={t('settings.forgetRow')}>
+					<Choice
+						label={t('settings.forgetRow')}
+						options={forgetOptions.map((d) => ({ value: d, label: forgetLabel(d) }))}
+						value={saved.forgetAfter}
+						onchoose={setForget}
+					/>
+				</Line>
+				{@render hint(saved.forgetAfter ? t('settings.forgetHint') : t('settings.forgetHintNever'))}
 			</div>
 		</section>
 	{/if}
+
+	<!-- Aisles -->
+	<section aria-labelledby="s-aisles">
+		{@render head('s-aisles', t('aisle.title'), t('aisle.sub'), 'aisles')}
+		<Aisles onsaved={() => flash('aisles')} />
+	</section>
 
 	<!-- Collection and unpacking -->
 	{#if collect && unpackSet}
@@ -600,6 +638,12 @@
 			</div>
 		</section>
 	{/if}
+
+	<!-- Notifications -->
+	<section aria-labelledby="s-notify">
+		{@render head('s-notify', t('notify.title'), t('notify.sub'), 'notify')}
+		<Notifications onsaved={() => flash('notify')} />
+	</section>
 
 	<!-- Appearance -->
 	<section aria-labelledby="s-theme">

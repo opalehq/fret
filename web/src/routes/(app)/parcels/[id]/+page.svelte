@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { shipmentName } from '#lib/shipments.ts';
+	import { shipmentDir, shipmentName } from '#lib/shipments.ts';
 	import { onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -262,7 +262,7 @@
 			<div class="landing">
 				{file.status === 'finished' ? t('scene.landed') : t('scene.willLand')}
 				<span class="mono"
-					>{t('shipment.warehousePrefix')}{[detail.package.dir, file.subdir, file.name]
+					>{t('shipment.warehousePrefix')}{[shipmentDir(detail.package), file.subdir, file.name]
 						.filter(Boolean)
 						.join('/')}</span
 				>

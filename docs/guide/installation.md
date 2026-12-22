@@ -77,8 +77,8 @@ services:
 | Tag | Content |
 | --- | --- |
 | `latest` | The latest stable release |
-| `1.0` | The latest `1.0.x` release |
-| `1.0.0` | Exactly this release |
+| `1.1` | The latest `1.1.x` release |
+| `1.1.0` | Exactly this release |
 
 The image is published for `linux/amd64` and `linux/arm64`.
 
@@ -96,14 +96,13 @@ docker run -d --name fret --restart unless-stopped \
 
 ## Binary
 
-Download the archive for your processor from the
-[releases](https://github.com/opalehq/fret/releases): `fret_<version>_linux_amd64.tar.gz` (Intel or AMD)
-or `fret_<version>_linux_arm64.tar.gz` (Raspberry Pi, ARM servers). The archive holds the `fret`
-program, the license, the changelog and an example `compose.yaml`. `checksums.txt` lists the SHA-256 of
-every archive.
+Download the archive for your processor from the [releases](https://github.com/opalehq/fret/releases):
+`fret_<version>_linux_amd64.tar.gz` (Intel or AMD) or `fret_<version>_linux_arm64.tar.gz` (Raspberry Pi, ARM
+servers). The archive holds the `fret` program, the license, the README, the changelog and an example
+`compose.yaml`. `checksums.txt` lists the SHA-256 of every archive.
 
 ```sh
-tar -xzf fret_1.0.0_linux_amd64.tar.gz
+tar -xzf fret_1.1.0_linux_amd64.tar.gz
 ./fret serve -data-dir /var/lib/fret -download-dir /srv/downloads
 ```
 

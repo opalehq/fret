@@ -2,7 +2,7 @@
 
 Fret follows [semantic versioning](https://semver.org/): a `1.x` release never breaks your setup; a
 change that needs your attention only comes with a new major version, and is described in the
-[changelog](../project/changelog.md).
+[changelog](https://opalehq.github.io/fret/project/changelog/).
 
 ## With Docker Compose
 
@@ -11,7 +11,7 @@ docker compose pull
 docker compose up -d
 ```
 
-To stay on a minor version, pin the tag: `ghcr.io/opalehq/fret:1.0` receives the `1.0.x` fixes only.
+To stay on a minor version, pin the tag: `ghcr.io/opalehq/fret:1.1` receives the `1.1.x` fixes only.
 
 ## With Docker
 
@@ -32,12 +32,12 @@ with systemd).
 
 - The database is **migrated automatically**, step by step, each step in its own transaction.
 - Parcels that were in transit go back to the dock and **resume where they were**.
-- `fret version` and **Settings › About** show the running version.
+- `fret version` and **Your access**, on the right of **Settings**, show the running version.
 
 Downgrading is not supported: a database migrated by a newer version may not work with an older one.
 Take a [backup](backup.md) before a major upgrade.
 
 ## Before you upgrade
 
-Read the [changelog](../project/changelog.md) for the versions between yours and the new one, especially
-the **Changed** sections.
+Read the [changelog](https://opalehq.github.io/fret/project/changelog/) for the versions between yours and
+the new one, especially anything marked **BREAKING CHANGES**.

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Fret API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Everything the interface does goes through this JSON API, which you can use from scripts, home
     automation or your own tools. The [command line](/use/command-line/) uses it too.
@@ -16,8 +16,9 @@ info:
     - **Credentials**: an API token in `Authorization: Bearer fret_…`, created in **Settings › API
       tokens**, or the session cookie of the interface. With `FRET_AUTH=none`, none. Without valid
       credentials, private operations answer `401 unauthorized`.
-    - **Cross-site requests**: requests that change something and come from another website (browser
-      header `Sec-Fetch-Site: cross-site`) are refused. Scripts and command-line tools are not affected.
+    - **Cross-site requests**: requests that change something and come from another website, another
+      subdomain included (browser header `Sec-Fetch-Site`), get a `403` in plain text. Scripts and
+      command-line tools are not affected.
 
     ## Errors
 
@@ -56,7 +57,7 @@ info:
     curl -N -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/events
     ```
 
-    The first event is `hello` (`{"version": "1.0.0"}`). Every other event comes under its type, with a
+    The first event is `hello` (`{"version": "1.1.0"}`). Every other event comes under its type, with a
     JSON envelope `{id, type, at, data}`:
 
     | Event | `data` | When |
@@ -66,6 +67,7 @@ info:
     | `package.updated` | [`Package`](/api/schemas/package/) | A shipment was created or changed |
     | `package.removed` | `{id}` | A shipment was deleted |
     | `package.stored` | `{id}` | A shipment left the dock for the warehouse |
+    | `warehouse.cleaned` | `{count}` | The register cleanup forgot old shipments: read it again |
     | `file.updated` | [`File`](/api/schemas/file/) | A parcel changed status or information |
     | `file.removed` | `{id, packageId}` | A parcel was deleted |
     | `progress` | [`Progress`](/api/schemas/progress/) | Progress of the running transfers, 4 times per second |
@@ -96,13 +98,13 @@ tags:
     description: One parcel (`file`) with its segments and tracking history.
   - name: warehouse
     x-displayName: Warehouse
-    description: Store delivered shipments, search the register, read the stock.
+    description: Store delivered shipments, search the register, read the stock and the statistics.
   - name: carriers
     x-displayName: Carriers and accounts
     description: Carriers, forwarders, their accounts and the check of links.
   - name: settings
     x-displayName: Settings
-    description: Dock, unpacking and collection settings.
+    description: Dock, aisles, unpacking, collection and notification settings.
 
 paths:
   /health:
@@ -252,6 +254,7 @@ paths:
         | `package.updated` | Package |
         | `package.removed` | {id} |
         | `package.stored` | {id} (the shipment left the dock for the warehouse) |
+        | `warehouse.cleaned` | {count} (the register cleanup forgot old shipments) |
         | `file.updated` | File |
         | `file.removed` | {id, packageId} |
         | `progress` | Progress (4 times per second during transfers) |
@@ -298,7 +301,8 @@ paths:
                   description: http(s) links; an entry may hold several, separated by whitespace.
                   items: { type: string }
                 name: { type: string, maxLength: 120, description: "Empty: the file name for a single link; a shipment of several links stays unnamed" }
-                dir: { type: string, description: "Warehouse subfolder (without \"..\")" }
+                dir: { type: string, description: "Warehouse subfolder (without \"..\"), \".\" for the root. Empty: the rules of the aisles choose it when the first parcel leaves, or the root" }
+                aisle: { type: string, description: "Name of an aisle, instead of dir" }
                 priority: { $ref: "#/components/schemas/Priority" }
                 password: { type: string, description: "Protected links and archives" }
       responses:
@@ -393,6 +397,26 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Stock" }
+  /warehouse/statistics:
+    get:
+      operationId: getWarehouseStatistics
+      tags: [warehouse]
+      summary: Deliveries over time, by carrier and by forwarder
+      description: >-
+        Counted from the delivery log: removing a shipment from the register does not change the
+        figures. Days, months and years are those of the server's time zone (`TZ`).
+      parameters:
+        - name: period
+          in: query
+          description: "30d: the last 30 days, by day; 1y: the last 12 months, by month; all: since the first delivery, by month, then by year beyond 36 months"
+          schema: { type: string, enum: [30d, 1y, all], default: 30d }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Statistics" }
+        "400": { $ref: "#/components/responses/Error" }
   /warehouse/store:
     post:
       operationId: postWarehouseStore
@@ -441,9 +465,11 @@ paths:
             schema:
               type: object
               properties:
-                password: { type: string }
+                password: { type: string, maxLength: 200 }
       responses:
         "202": { description: "Unpacking restarted" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
 
   /files/{id}:
     parameters: [{ $ref: "#/components/parameters/FileId" }]
@@ -620,6 +646,87 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/UnpackSettings" }
 
+  /settings/aisles:
+    get:
+      operationId: getSettingsAisles
+      tags: [settings]
+      summary: Aisles of the warehouse
+      responses:
+        "200": { $ref: "#/components/responses/AisleSettings" }
+    put:
+      operationId: putSettingsAisles
+      tags: [settings]
+      summary: Replaces the aisles
+      description: Nothing already delivered or on its way moves. An empty list removes every aisle; a missing one is refused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AisleSettings" }
+      responses:
+        "200": { $ref: "#/components/responses/AisleSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /settings/notifications:
+    get:
+      operationId: getSettingsNotifications
+      tags: [settings]
+      summary: Notification settings
+      responses:
+        "200": { $ref: "#/components/responses/NotificationSettings" }
+    put:
+      operationId: putSettingsNotifications
+      tags: [settings]
+      summary: Replaces the notification settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lang: { type: string, enum: [en, fr, de, es, it, pl, pt, ru], default: en }
+                ntfy:
+                  type: object
+                  properties:
+                    server: { type: string, default: "https://ntfy.sh" }
+                    topic: { type: string, pattern: "^[-_A-Za-z0-9]{0,64}$", description: "Empty: off" }
+                    token: { type: [string, "null"], writeOnly: true, description: "Null keeps the saved one if the server is the same; empty removes it" }
+                webhook:
+                  type: object
+                  properties:
+                    url: { type: string, description: "Empty: off" }
+                    token: { type: [string, "null"], writeOnly: true, description: "Sent as a Bearer token. Null keeps the saved one if the server is the same; empty removes it" }
+      responses:
+        "200": { $ref: "#/components/responses/NotificationSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /settings/notifications/test:
+    post:
+      operationId: postSettingsNotificationsTest
+      tags: [settings]
+      summary: Sends a test message with the saved settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target]
+              properties:
+                target: { type: string, enum: [ntfy, webhook] }
+      responses:
+        "200":
+          description: How the service answered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received: { type: boolean }
+                  error: { type: string, description: "Empty when received" }
+        "400": { $ref: "#/components/responses/Error" }
+
   /settings/collect:
     get:
       operationId: getSettingsCollect
@@ -712,6 +819,16 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/UnpackSettings" }
+    AisleSettings:
+      description: Aisles
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/AisleSettings" }
+    NotificationSettings:
+      description: Notification settings
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/NotificationSettings" }
     CollectSettings:
       description: Collection settings
       content:
@@ -775,6 +892,7 @@ components:
         id: { type: integer }
         name: { type: string, description: "Empty for an unnamed shipment of several parcels: the client words it (\"Shipment of 3 parcels\")" }
         dir: { type: string }
+        autoAisle: { type: boolean, description: "The rules of the aisles choose dir when the first parcel leaves" }
         priority: { $ref: "#/components/schemas/Priority" }
         position: { type: integer }
         held: { type: boolean, description: "Collected, awaiting confirmation" }
@@ -797,7 +915,7 @@ components:
             free: { type: integer, description: "bytes available" }
             total: { type: integer }
         stored: { $ref: "#/components/schemas/StockCount" }
-        week: { $ref: "#/components/schemas/StockCount", description: "Delivered over the last 7 days" }
+        week: { $ref: "#/components/schemas/StockCount", description: "Delivered over the last 7 days, without `shipments`" }
         dirs:
           type: array
           description: Heaviest warehouse folders (8 at most)
@@ -807,6 +925,39 @@ components:
               dir: { type: string, description: "\"\" = warehouse root" }
               shipments: { type: integer }
               bytes: { type: integer }
+
+    Statistics:
+      type: object
+      properties:
+        period: { type: string, enum: [30d, 1y, all] }
+        unit: { type: string, enum: [day, month, year], description: "What a bucket covers" }
+        parcels: { type: integer }
+        bytes: { type: integer }
+        first: { type: [string, "null"], format: date-time, description: "First delivery ever, null when there is none" }
+        buckets:
+          type: array
+          description: Oldest first, periods without a delivery included
+          items:
+            type: object
+            properties:
+              start: { type: string, format: date, description: "First day of the bucket" }
+              parcels: { type: integer }
+              bytes: { type: integer }
+        carriers:
+          type: array
+          description: Most parcels first; a direct link counts under its domain
+          items: { $ref: "#/components/schemas/DeliveryCount" }
+        forwarders:
+          type: array
+          description: Most parcels first; the name is empty for the parcels carried without a forwarder
+          items: { $ref: "#/components/schemas/DeliveryCount" }
+
+    DeliveryCount:
+      type: object
+      properties:
+        name: { type: string }
+        parcels: { type: integer }
+        bytes: { type: integer }
 
     StockCount:
       type: object
@@ -862,6 +1013,12 @@ components:
           minimum: 0
           maximum: 720
           description: Hours before a delivered shipment is stored in the warehouse; 0 = never (24 by default)
+        forgetAfter:
+          type: integer
+          minimum: 0
+          maximum: 3650
+          default: 0
+          description: "Days before a stored shipment leaves the register, 0 = never; its files stay"
 
     QueueState:
       type: object
@@ -901,6 +1058,7 @@ components:
         size: { type: integer }
         online: { type: string, enum: [online, offline, unknown] }
         note: { type: string }
+        folder: { type: integer, description: "Folder link: number of files inside; absent otherwise" }
 
     Account:
       type: object
@@ -941,6 +1099,40 @@ components:
         auto: { type: boolean }
         deleteArchives: { type: boolean }
         passwords: { type: array, items: { type: string } }
+
+    AisleSettings:
+      type: object
+      required: [aisles]
+      properties:
+        aisles:
+          type: array
+          maxItems: 50
+          description: In the order they are tried; one matching rule is enough
+          items:
+            type: object
+            required: [name, dir]
+            properties:
+              name: { type: string, maxLength: 60, description: "Unique, any case" }
+              dir: { type: string, description: "Warehouse subfolder (without \"..\")" }
+              extensions: { type: array, maxItems: 50, items: { type: string, maxLength: 100 }, examples: [[mkv, mp4]] }
+              carriers: { type: array, maxItems: 50, items: { type: string, maxLength: 100 }, description: "Carrier names, or domains of direct links", examples: [[mega, example.com]] }
+              words: { type: array, maxItems: 50, items: { type: string, maxLength: 100 }, description: "Searched in the parcel and shipment names, any case" }
+
+    NotificationSettings:
+      type: object
+      properties:
+        lang: { type: string, description: "Language of the messages" }
+        ntfy:
+          type: object
+          properties:
+            server: { type: string }
+            topic: { type: string, description: "Empty: off" }
+            hasToken: { type: boolean }
+        webhook:
+          type: object
+          properties:
+            url: { type: string, description: "Empty: off" }
+            hasToken: { type: boolean }
 
     CollectSettings:
       type: object

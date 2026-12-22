@@ -175,6 +175,37 @@ jobs:
         run: gh release edit "$TAG" --repo "$REPO" --draft=false --latest
       - name: Rebuild the documentation
         run: gh workflow run docs.yml --ref main --repo "$REPO"
+      - name: Update the website
+        # The website shows the latest release when it is built. Its changes for this version wait on
+        # the branch release/vX.Y.Z of opalehq/fret-site: it is fast-forwarded into main, which Vercel
+        # deploys. Without that branch, or if main moved since, the Vercel deploy hook rebuilds main as
+        # it is. The release is already published: a failure here only leaves a warning.
+        env:
+          GH_TOKEN: ${{ secrets.SITE_TOKEN }}
+          SITE_DEPLOY_HOOK: ${{ secrets.SITE_DEPLOY_HOOK }}
+          BRANCH: release/v${{ needs.release.outputs.version }}
+          SITE: opalehq/fret-site
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::SITE_TOKEN is not set: if $SITE has a branch $BRANCH, merge it by hand."
+          elif sha=$(gh api "repos/$SITE/git/ref/heads/$BRANCH" --jq .object.sha 2>/dev/null); then
+            if gh api -X PATCH "repos/$SITE/git/refs/heads/main" -f sha="$sha" -F force=false > /dev/null; then
+              echo "Merged $BRANCH into main: Vercel deploys it."
+              gh api -X DELETE "repos/$SITE/git/refs/heads/$BRANCH" ||
+                echo "::warning::Could not delete the branch $BRANCH of $SITE."
+              exit 0
+            fi
+            echo "::warning::Could not fast-forward main of $SITE to $BRANCH (main moved, or SITE_TOKEN cannot write): merge it by hand."
+          else
+            echo "::notice::No branch $BRANCH read in $SITE."
+          fi
+          if [ -z "$SITE_DEPLOY_HOOK" ]; then
+            echo "::warning::SITE_DEPLOY_HOOK is not set: the website still shows the previous version."
+            exit 0
+          fi
+          curl --fail --silent --show-error -X POST "$SITE_DEPLOY_HOOK" > /dev/null &&
+            echo "Website rebuild requested." ||
+            echo "::warning::Could not call the deploy hook of the website."
       - name: Update the journal of the Opale website
         # opalehq.dev lists the releases of the family, read from GitHub when it is built: its Vercel
         # deploy hook rebuilds it with this version. A failure here never holds the release back.

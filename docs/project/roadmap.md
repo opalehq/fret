@@ -1,8 +1,17 @@
 # Roadmap
 
-Fret 1.0 is the first public version: everything in this documentation works today. This page says
-where Fret goes next. It is a direction, not a promise of dates; ideas and votes are welcome in the
+Everything in this documentation works today. This page says what each version brought and where Fret
+goes next. It is a direction, not a promise of dates; ideas and votes are welcome in the
 [issues](https://github.com/opalehq/fret/issues).
+
+## Fret 1.1: more from the warehouse
+
+- **[Aisles](../use/warehouse.md#aisles)**: named warehouse folders whose rules sort the shipments, by
+  extension, carrier or name.
+- **[Register cleanup](../use/warehouse.md#register-cleanup)**: old shipments forgotten after a chosen
+  delay, their files kept.
+- **[Statistics](../use/warehouse.md#statistics)**: deliveries over time, by carrier and by forwarder.
+- **[Notifications](../use/notifications.md)** when a shipment is over, through ntfy or a webhook.
 
 ## Fret 1.0
 
@@ -13,17 +22,9 @@ where Fret goes next. It is a direction, not a promise of dates; ideas and votes
 - The warehouse: storing delivered shipments, a searchable register, the stock of the disk.
 - Interface in eight languages, REST API with OpenAPI, command line, Docker image and binaries.
 
-The details are in the [changelog](changelog.md).
+The details are in the [changelog](https://opalehq.github.io/fret/project/changelog/).
 
-## Next: more from the warehouse
-
-- **Aisles**: named destinations (Films, Series, ISO…) with sorting rules by extension, carrier or name,
-  chosen in New shipment.
-- **Register cleanup**: forget old entries automatically after a chosen delay.
-- **Statistics**: deliveries over time, by carrier and by forwarder.
-- **Notifications** when a shipment is delivered or fails: ntfy, webhooks.
-
-## Then: the transfer engine
+## Next: the transfer engine
 
 - **A test bench** that reproduces slow connections, connection limits and dropped connections, to
   test the engine and measure each change.

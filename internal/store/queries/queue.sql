@@ -2,12 +2,16 @@
 -- ---------- Packages (shipments) ----------
 
 -- name: CreatePackage :one
-INSERT INTO packages (name, dest_dir, priority, password, held, source, position, created_at)
-VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
+INSERT INTO packages (name, dest_dir, auto_aisle, priority, password, held, source, notify, position, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, 1, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
 RETURNING *;
 
 -- name: SetPackageHeld :exec
 UPDATE packages SET held = ? WHERE id = ?;
+
+-- name: SetPackageDir :exec
+-- Folder chosen by the rules of the aisles, once for all.
+UPDATE packages SET dest_dir = ?, auto_aisle = 0 WHERE id = ?;
 
 -- name: SetPackagePassword :exec
 UPDATE packages SET password = ? WHERE id = ?;
@@ -132,6 +136,16 @@ HAVING SUM(CASE WHEN f.status IN ('finished', 'duplicate') THEN 0 ELSE 1 END) = 
 -- name: StorePackage :execrows
 UPDATE packages SET stored_at = ? WHERE id = ? AND stored_at = 0;
 
+-- name: ForgetStoredPackages :execrows
+-- Removes from the register the packages stored until a time, except those kept and those with a file
+-- not delivered or whose unpacking failed.
+DELETE FROM packages
+WHERE stored_at > 0 AND stored_at <= @until
+  AND packages.id NOT IN (sqlc.slice('keep'))
+  AND NOT EXISTS (
+    SELECT 1 FROM files f WHERE f.package_id = packages.id
+      AND (f.status NOT IN ('finished', 'duplicate') OR f.unpack_error != ''));
+
 -- name: ListStoredPackages :many
 -- Stored packages, most recent first. needle (lower case, empty for any) is searched in the package
 -- name, the file names and links or a parcel number (file_id, 0 for none); hoster filters on a carrier.
@@ -168,13 +182,11 @@ FROM files f JOIN packages p ON p.id = f.package_id
 WHERE p.stored_at > 0 AND f.status = 'finished';
 
 -- name: DeliveredSince :one
--- Parcels delivered since a time (tracking event "delivered"), and their weight.
+-- Parcels delivered since a time, and their weight (from the delivery log).
 SELECT
-  CAST(COUNT(DISTINCT f.id) AS INTEGER) AS parcels,
-  CAST(COALESCE(SUM(CASE WHEN f.size > 0 THEN f.size ELSE 0 END), 0) AS INTEGER) AS bytes
-FROM files f
-WHERE f.status = 'finished' AND EXISTS (
-  SELECT 1 FROM file_events e WHERE e.file_id = f.id AND e.code = 'delivered' AND e.created_at >= ?);
+  CAST(COUNT(*) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+FROM deliveries WHERE delivered_at >= ?;
 
 -- name: WeightByFolder :many
 -- Weight of the delivered parcels per warehouse folder, heaviest first.
@@ -192,3 +204,35 @@ INSERT INTO unpacked_items (package_id, path) VALUES (?, ?);
 
 -- name: ListUnpackedItems :many
 SELECT path FROM unpacked_items WHERE package_id = ?;
+
+-- ---------- Delivery log ----------
+
+-- name: AddDelivery :exec
+INSERT INTO deliveries (delivered_at, hoster, debrid, bytes) VALUES (?, ?, ?, ?);
+
+-- name: FirstDelivery :one
+-- Time of the oldest delivery, 0 when there is none.
+SELECT CAST(COALESCE(MIN(delivered_at), 0) AS INTEGER) FROM deliveries;
+
+-- name: DeliveriesByQuarter :many
+-- Deliveries since a time, grouped by quarter of an hour: every time zone starts its days on one, so
+-- the caller can add them up into its own days and months.
+SELECT CAST(delivered_at / 900 * 900 AS INTEGER) AS at,
+  CAST(COUNT(*) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+FROM deliveries WHERE delivered_at >= ?
+GROUP BY 1 ORDER BY 1;
+
+-- name: DeliveriesByHoster :many
+SELECT hoster,
+  CAST(COUNT(*) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+FROM deliveries WHERE delivered_at >= ?
+GROUP BY hoster ORDER BY parcels DESC, bytes DESC, hoster;
+
+-- name: DeliveriesByDebrid :many
+SELECT debrid,
+  CAST(COUNT(*) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+FROM deliveries WHERE delivered_at >= ?
+GROUP BY debrid ORDER BY parcels DESC, bytes DESC, debrid;

@@ -31,6 +31,14 @@ type ApiToken struct {
 	LastUsedAt int64
 }
 
+type Delivery struct {
+	ID          int64
+	DeliveredAt int64
+	Hoster      string
+	Debrid      string
+	Bytes       int64
+}
+
 type File struct {
 	ID           int64
 	PackageID    int64
@@ -66,6 +74,15 @@ type FileEvent struct {
 	Args      string
 }
 
+type Notification struct {
+	ID        int64
+	Target    string
+	Body      string
+	Attempts  int64
+	NextAt    int64
+	CreatedAt int64
+}
+
 type Package struct {
 	ID        int64
 	Name      string
@@ -77,6 +94,8 @@ type Package struct {
 	Held      int64
 	Source    string
 	StoredAt  int64
+	AutoAisle int64
+	Notify    int64
 }
 
 type Segment struct {

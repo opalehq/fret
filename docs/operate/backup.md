@@ -7,12 +7,12 @@ downloads live in the warehouse and are backed up like any other files.
 
 | File | Content |
 | --- | --- |
-| `fret.db` | Shipments, parcels, tracking history, register, accounts, settings, password, sessions and API tokens |
+| `fret.db` | Shipments, parcels, tracking history, register, delivery log, waiting notifications, accounts, settings, password, sessions and API tokens |
 | `fret.db-wal`, `fret.db-shm` | Recent changes not yet merged into `fret.db` (present while Fret runs) |
-| `secret.key` | The key that encrypts the credentials of your accounts |
+| `secret.key` | The key that encrypts the credentials of your accounts and the notification settings |
 
 Back up `secret.key` **together** with the database: without it, the saved credentials of your
-carriers and forwarders cannot be read (everything else still works, and you only have to enter them
+carriers and forwarders and the notification settings cannot be read (everything else still works, and you only have to enter them
 again). Keep both as carefully as a password.
 
 ## Backing up
@@ -24,12 +24,16 @@ they were.
 
 ```sh
 docker compose stop fret
-docker run --rm -v fret-data:/data -v "$PWD":/backup alpine \
+docker run --rm --volumes-from fret -v "$PWD":/backup alpine \
   tar -czf /backup/fret-data.tar.gz -C /data .
 docker compose start fret
 ```
 
-With a host folder mounted on `/data`, or with the binary, copy the folder itself.
+`--volumes-from fret` takes the volumes of the container named `fret`, whatever their names: Docker Compose
+puts the name of the project in front of them (`fret_fret-data`). Check that the archive holds `fret.db`
+and `secret.key`: `tar -tzf fret-data.tar.gz`.
+
+With a host folder mounted on `/data`, or with the binary, you can also copy the folder itself.
 
 ### While Fret runs
 

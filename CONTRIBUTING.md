@@ -27,11 +27,13 @@ The full guide, with every `make` target and the layout of the repository, is
 
 ## Project rules
 
-- **Everything in English**: code, comments, logs, API errors, docs, tests. The only exception is the
-  French dictionary of the UI, `web/src/lib/i18n/fr.ts`.
+- **Everything in English**: code, comments, logs, API errors, docs, tests. The only exceptions are
+  the texts shown in the other languages: the dictionaries of the UI in `web/src/lib/i18n/`, and
+  `internal/notify/texts.go`.
 - **Technical English in code and API** (`Package`, `File`, `Hoster`…); the **Fret lexicon** (shipment,
   parcel, carrier, dock…) only appears in displayed text, through `web/src/lib/i18n/en.ts` (the
-  reference) and `fr.ts`. A new UI key goes into both files; TypeScript rejects a missing one.
+  reference) and the seven other dictionaries. A new UI key goes into all eight
+  files; TypeScript rejects a missing one.
 - **English URLs**, for the UI as for the API.
 - **SQL queries** in `internal/store/queries/*.sql` (ASCII only: sqlc miscounts multi-byte characters),
   then `make sqlc`. Every schema change goes through a new numbered migration in
@@ -39,7 +41,7 @@ The full guide, with every `make` target and the layout of the repository, is
 - **Tests**: every behaviour of the dock, the downloader or a plugin has its test; external services are
   imitated with `httptest`, never called.
 - **Documentation**: a user-visible change updates the pages of `docs/` (`make docs-dev` previews them with Docker)
-  and `CHANGELOG.md`; an API change updates `docs/api/openapi.yaml`.
+  and an API change `docs/api/openapi.yaml`. `CHANGELOG.md` is written at release time, never by hand.
 - **Before sending**: `make test lint` must pass.
 
 ## Pull requests

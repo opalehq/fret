@@ -29,14 +29,15 @@ import (
 
 // Event types published on the bus.
 const (
-	EventPackageUpdated = "package.updated" // PackageView
-	EventPackageRemoved = "package.removed" // {id}
-	EventFileUpdated    = "file.updated"    // FileView
-	EventFileRemoved    = "file.removed"    // {id, packageId}
-	EventState          = "queue.state"     // State
-	EventProgress       = "progress"        // ProgressEvent
-	EventReordered      = "queue.reordered" // {}: package order changed, reload the queue
-	EventPackageStored  = "package.stored"  // {id}: the package left the dock for the warehouse
+	EventPackageUpdated = "package.updated"   // PackageView
+	EventPackageRemoved = "package.removed"   // {id}
+	EventFileUpdated    = "file.updated"      // FileView
+	EventFileRemoved    = "file.removed"      // {id, packageId}
+	EventState          = "queue.state"       // State
+	EventProgress       = "progress"          // ProgressEvent
+	EventReordered      = "queue.reordered"   // {}: package order changed, reload the queue
+	EventPackageStored  = "package.stored"    // {id}: the package left the dock for the warehouse
+	EventCleaned        = "warehouse.cleaned" // {count}: old packages left the register, reload it
 )
 
 // Reasons a transfer stops, passed through context.Cause.
@@ -62,6 +63,7 @@ type Options struct {
 	Client      *transfer.Client
 	Resolver    Resolver // plugins and accounts; direct links if nil
 	DownloadDir string   // warehouse root
+	Notifier    Notifier // told when a shipment is over; nobody if nil
 
 	MinSegmentSize   int64         // minimum segment size (default 8 MiB)
 	MaxAttempts      int64         // attempts before giving up (default 5)
@@ -94,8 +96,10 @@ type Manager struct {
 	settings       Settings
 	effective      Effective // settings once the dock hours are applied
 	unpackSettings UnpackSettings
+	aisles         AisleSettings
 	jobs           map[int64]*job
 	reserved       map[string]int64 // final paths reserved by a running transfer
+	busy           map[int64]int    // packages with an unpacking or a deletion under way: not to be forgotten
 	stopping       bool
 	speed          int64
 }
@@ -154,14 +158,19 @@ func New(ctx context.Context, o Options) (*Manager, error) {
 	if us.Passwords == nil {
 		us.Passwords = []string{}
 	}
+	aisles := AisleSettings{Aisles: []Aisle{}}
+	if _, err := o.Store.LoadJSON(ctx, aislesKey, &aisles); err != nil {
+		return nil, err
+	}
 	m := &Manager{
 		opts: o, st: o.Store, bus: o.Bus, log: o.Log, root: root, resolver: o.Resolver,
-		unpackQueue: make(chan unpackRequest, 256), unpackSettings: us,
+		unpackQueue: make(chan unpackRequest, 256), unpackSettings: us, aisles: aisles,
 		limiter:  rate.NewLimiter(rate.Inf, transfer.LimiterBurst),
 		wake:     make(chan struct{}, 1),
 		settings: s,
 		jobs:     make(map[int64]*job),
 		reserved: make(map[string]int64),
+		busy:     make(map[int64]int),
 	}
 	if m.resolver == nil {
 		m.resolver = directResolver{}
@@ -222,6 +231,7 @@ func (m *Manager) Run(ctx context.Context) error {
 	defer storing.Stop()
 
 	m.storeDue(ctx)
+	m.forgetDue(ctx)
 	m.schedule(ctx)
 	for {
 		select {
@@ -234,12 +244,14 @@ func (m *Manager) Run(ctx context.Context) error {
 			m.applySchedule()
 			m.releaseRetries(ctx)
 			m.schedule(ctx)
+			m.notifySettled(ctx)
 		case <-progress.C:
 			m.publishProgress()
 		case <-persist.C:
 			m.persistAll(ctx)
 		case <-storing.C:
 			m.storeDue(ctx)
+			m.forgetDue(ctx)
 		}
 	}
 }
@@ -257,7 +269,13 @@ func (m *Manager) recoverState(ctx context.Context) error {
 		switch core.Status(f.Status) {
 		case core.StatusVerifying, core.StatusExtracting:
 			if final, err := m.finalPath(ctx, f); err == nil && fileExists(final) {
-				m.forceStatus(ctx, f, core.StatusFinished, msg("recovered_delivered", "Delivered (inspection completed after restart)"))
+				saved := m.forceStatus(ctx, f, core.StatusFinished, msg("recovered_delivered", "Delivered (inspection completed after restart)"))
+				// A parcel being unpacked was already logged when it was delivered.
+				if saved && core.Status(f.Status) == core.StatusVerifying {
+					if err := logDelivery(ctx, m.st.Queries, f, m.now().Unix()); err != nil {
+						m.log.Error("logging a delivery", "file", f.ID, "err", err)
+					}
+				}
 				continue
 			}
 		}
@@ -270,15 +288,17 @@ func (m *Manager) recoverState(ctx context.Context) error {
 }
 
 // forceStatus writes a status without checking the transition: reserved for startup recovery.
-func (m *Manager) forceStatus(ctx context.Context, f db.File, to core.Status, ev Msg) {
+// It returns false if the status could not be saved.
+func (m *Manager) forceStatus(ctx context.Context, f db.File, to core.Status, ev Msg) bool {
 	now := m.now().Unix()
 	if err := m.st.SetFileStatus(ctx, db.SetFileStatusParams{
 		Status: string(to), Error: "", Attempts: f.Attempts, WaitUntil: 0, UpdatedAt: now, ID: f.ID,
 	}); err != nil {
 		m.log.Error("recovering a file", "file", f.ID, "err", err)
-		return
+		return false
 	}
 	_ = m.st.AddFileEvent(ctx, db.AddFileEventParams{FileID: f.ID, Status: string(to), Message: ev.Text, Code: ev.Code, Args: ev.argsJSON(), CreatedAt: now})
+	return true
 }
 
 // schedule sends queued files off while dock doors are free.
@@ -384,6 +404,7 @@ type update struct {
 	Error     string
 	Attempts  *int64
 	WaitUntil int64
+	Delivered bool // the parcel has just arrived: it goes into the delivery log
 }
 
 // transition changes a file's status if the state machine allows it, records the step in
@@ -412,6 +433,17 @@ func (m *Manager) transition(ctx context.Context, id int64, to core.Status, ev M
 			Status: string(to), Error: u.Error, Attempts: attempts, WaitUntil: u.WaitUntil, UpdatedAt: now, ID: id,
 		}); err != nil {
 			return err
+		}
+		if to == core.StatusQueued && settled(f) {
+			// Sent back to the dock: how it ends this time is news.
+			if err := q.SetPackageNotify(ctx, db.SetPackageNotifyParams{Notify: 1, ID: f.PackageID}); err != nil {
+				return err
+			}
+		}
+		if u.Delivered {
+			if err := logDelivery(ctx, q, f, now); err != nil {
+				return err
+			}
 		}
 		return q.AddFileEvent(ctx, db.AddFileEventParams{FileID: id, Status: string(to), Message: ev.Text, Code: ev.Code, Args: ev.argsJSON(), CreatedAt: now})
 	})
@@ -555,6 +587,9 @@ func (m *Manager) finalPath(ctx context.Context, f db.File) (string, error) {
 	p, err := m.st.GetPackage(ctx, f.PackageID)
 	if err != nil {
 		return "", err
+	}
+	if p.AutoAisle == 1 {
+		return "", errors.New("aisle not chosen yet")
 	}
 	path := filepath.Join(m.root, filepath.FromSlash(p.DestDir), filepath.FromSlash(f.Subdir), f.Name)
 	if !within(m.root, path) {

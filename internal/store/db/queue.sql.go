@@ -10,6 +10,29 @@ import (
 	"strings"
 )
 
+const addDelivery = `-- name: AddDelivery :exec
+
+INSERT INTO deliveries (delivered_at, hoster, debrid, bytes) VALUES (?, ?, ?, ?)
+`
+
+type AddDeliveryParams struct {
+	DeliveredAt int64
+	Hoster      string
+	Debrid      string
+	Bytes       int64
+}
+
+// ---------- Delivery log ----------
+func (q *Queries) AddDelivery(ctx context.Context, arg AddDeliveryParams) error {
+	_, err := q.db.ExecContext(ctx, addDelivery,
+		arg.DeliveredAt,
+		arg.Hoster,
+		arg.Debrid,
+		arg.Bytes,
+	)
+	return err
+}
+
 const addFileEvent = `-- name: AddFileEvent :exec
 
 INSERT INTO file_events (file_id, status, message, code, args, created_at) VALUES (?, ?, ?, ?, ?, ?)
@@ -153,14 +176,15 @@ func (q *Queries) CreateFile(ctx context.Context, arg CreateFileParams) (File, e
 
 const createPackage = `-- name: CreatePackage :one
 
-INSERT INTO packages (name, dest_dir, priority, password, held, source, position, created_at)
-VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
-RETURNING id, name, dest_dir, priority, password, position, created_at, held, source, stored_at
+INSERT INTO packages (name, dest_dir, auto_aisle, priority, password, held, source, notify, position, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, 1, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
+RETURNING id, name, dest_dir, priority, password, position, created_at, held, source, stored_at, auto_aisle, notify
 `
 
 type CreatePackageParams struct {
 	Name      string
 	DestDir   string
+	AutoAisle int64
 	Priority  string
 	Password  string
 	Held      int64
@@ -174,6 +198,7 @@ func (q *Queries) CreatePackage(ctx context.Context, arg CreatePackageParams) (P
 	row := q.db.QueryRowContext(ctx, createPackage,
 		arg.Name,
 		arg.DestDir,
+		arg.AutoAisle,
 		arg.Priority,
 		arg.Password,
 		arg.Held,
@@ -192,6 +217,8 @@ func (q *Queries) CreatePackage(ctx context.Context, arg CreatePackageParams) (P
 		&i.Held,
 		&i.Source,
 		&i.StoredAt,
+		&i.AutoAisle,
+		&i.Notify,
 	)
 	return i, err
 }
@@ -225,11 +252,9 @@ func (q *Queries) DeleteSegments(ctx context.Context, fileID int64) error {
 
 const deliveredSince = `-- name: DeliveredSince :one
 SELECT
-  CAST(COUNT(DISTINCT f.id) AS INTEGER) AS parcels,
-  CAST(COALESCE(SUM(CASE WHEN f.size > 0 THEN f.size ELSE 0 END), 0) AS INTEGER) AS bytes
-FROM files f
-WHERE f.status = 'finished' AND EXISTS (
-  SELECT 1 FROM file_events e WHERE e.file_id = f.id AND e.code = 'delivered' AND e.created_at >= ?)
+  CAST(COUNT(*) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+FROM deliveries WHERE delivered_at >= ?
 `
 
 type DeliveredSinceRow struct {
@@ -237,12 +262,125 @@ type DeliveredSinceRow struct {
 	Bytes   int64
 }
 
-// Parcels delivered since a time (tracking event "delivered"), and their weight.
-func (q *Queries) DeliveredSince(ctx context.Context, createdAt int64) (DeliveredSinceRow, error) {
-	row := q.db.QueryRowContext(ctx, deliveredSince, createdAt)
+// Parcels delivered since a time, and their weight (from the delivery log).
+func (q *Queries) DeliveredSince(ctx context.Context, deliveredAt int64) (DeliveredSinceRow, error) {
+	row := q.db.QueryRowContext(ctx, deliveredSince, deliveredAt)
 	var i DeliveredSinceRow
 	err := row.Scan(&i.Parcels, &i.Bytes)
 	return i, err
+}
+
+const deliveriesByDebrid = `-- name: DeliveriesByDebrid :many
+SELECT debrid,
+  CAST(COUNT(*) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+FROM deliveries WHERE delivered_at >= ?
+GROUP BY debrid ORDER BY parcels DESC, bytes DESC, debrid
+`
+
+type DeliveriesByDebridRow struct {
+	Debrid  string
+	Parcels int64
+	Bytes   int64
+}
+
+func (q *Queries) DeliveriesByDebrid(ctx context.Context, deliveredAt int64) ([]DeliveriesByDebridRow, error) {
+	rows, err := q.db.QueryContext(ctx, deliveriesByDebrid, deliveredAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeliveriesByDebridRow{}
+	for rows.Next() {
+		var i DeliveriesByDebridRow
+		if err := rows.Scan(&i.Debrid, &i.Parcels, &i.Bytes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deliveriesByHoster = `-- name: DeliveriesByHoster :many
+SELECT hoster,
+  CAST(COUNT(*) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+FROM deliveries WHERE delivered_at >= ?
+GROUP BY hoster ORDER BY parcels DESC, bytes DESC, hoster
+`
+
+type DeliveriesByHosterRow struct {
+	Hoster  string
+	Parcels int64
+	Bytes   int64
+}
+
+func (q *Queries) DeliveriesByHoster(ctx context.Context, deliveredAt int64) ([]DeliveriesByHosterRow, error) {
+	rows, err := q.db.QueryContext(ctx, deliveriesByHoster, deliveredAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeliveriesByHosterRow{}
+	for rows.Next() {
+		var i DeliveriesByHosterRow
+		if err := rows.Scan(&i.Hoster, &i.Parcels, &i.Bytes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deliveriesByQuarter = `-- name: DeliveriesByQuarter :many
+SELECT CAST(delivered_at / 900 * 900 AS INTEGER) AS at,
+  CAST(COUNT(*) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+FROM deliveries WHERE delivered_at >= ?
+GROUP BY 1 ORDER BY 1
+`
+
+type DeliveriesByQuarterRow struct {
+	At      int64
+	Parcels int64
+	Bytes   int64
+}
+
+// Deliveries since a time, grouped by quarter of an hour: every time zone starts its days on one, so
+// the caller can add them up into its own days and months.
+func (q *Queries) DeliveriesByQuarter(ctx context.Context, deliveredAt int64) ([]DeliveriesByQuarterRow, error) {
+	rows, err := q.db.QueryContext(ctx, deliveriesByQuarter, deliveredAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeliveriesByQuarterRow{}
+	for rows.Next() {
+		var i DeliveriesByQuarterRow
+		if err := rows.Scan(&i.At, &i.Parcels, &i.Bytes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const findActiveFileByURL = `-- name: FindActiveFileByURL :one
@@ -257,6 +395,53 @@ func (q *Queries) FindActiveFileByURL(ctx context.Context, url string) (int64, e
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const firstDelivery = `-- name: FirstDelivery :one
+SELECT CAST(COALESCE(MIN(delivered_at), 0) AS INTEGER) FROM deliveries
+`
+
+// Time of the oldest delivery, 0 when there is none.
+func (q *Queries) FirstDelivery(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, firstDelivery)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const forgetStoredPackages = `-- name: ForgetStoredPackages :execrows
+DELETE FROM packages
+WHERE stored_at > 0 AND stored_at <= ?1
+  AND packages.id NOT IN (/*SLICE:keep*/?)
+  AND NOT EXISTS (
+    SELECT 1 FROM files f WHERE f.package_id = packages.id
+      AND (f.status NOT IN ('finished', 'duplicate') OR f.unpack_error != ''))
+`
+
+type ForgetStoredPackagesParams struct {
+	Until int64
+	Keep  []int64
+}
+
+// Removes from the register the packages stored until a time, except those kept and those with a file
+// not delivered or whose unpacking failed.
+func (q *Queries) ForgetStoredPackages(ctx context.Context, arg ForgetStoredPackagesParams) (int64, error) {
+	query := forgetStoredPackages
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Until)
+	if len(arg.Keep) > 0 {
+		for _, v := range arg.Keep {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:keep*/?", strings.Repeat(",?", len(arg.Keep))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:keep*/?", "NULL", 1)
+	}
+	result, err := q.db.ExecContext(ctx, query, queryParams...)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const getFile = `-- name: GetFile :one
@@ -294,7 +479,7 @@ func (q *Queries) GetFile(ctx context.Context, id int64) (File, error) {
 }
 
 const getPackage = `-- name: GetPackage :one
-SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at FROM packages WHERE id = ?
+SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at, auto_aisle, notify FROM packages WHERE id = ?
 `
 
 func (q *Queries) GetPackage(ctx context.Context, id int64) (Package, error) {
@@ -311,6 +496,8 @@ func (q *Queries) GetPackage(ctx context.Context, id int64) (Package, error) {
 		&i.Held,
 		&i.Source,
 		&i.StoredAt,
+		&i.AutoAisle,
+		&i.Notify,
 	)
 	return i, err
 }
@@ -391,7 +578,7 @@ func (q *Queries) ListDockFiles(ctx context.Context) ([]File, error) {
 }
 
 const listDockPackages = `-- name: ListDockPackages :many
-SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at FROM packages WHERE stored_at = 0 ORDER BY position, id
+SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at, auto_aisle, notify FROM packages WHERE stored_at = 0 ORDER BY position, id
 `
 
 // Packages on the dock (not stored in the warehouse).
@@ -415,6 +602,8 @@ func (q *Queries) ListDockPackages(ctx context.Context) ([]Package, error) {
 			&i.Held,
 			&i.Source,
 			&i.StoredAt,
+			&i.AutoAisle,
+			&i.Notify,
 		); err != nil {
 			return nil, err
 		}
@@ -650,7 +839,7 @@ func (q *Queries) ListStorable(ctx context.Context) ([]ListStorableRow, error) {
 }
 
 const listStoredPackages = `-- name: ListStoredPackages :many
-SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at FROM packages p
+SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at, auto_aisle, notify FROM packages p
 WHERE p.stored_at > 0
   AND p.stored_at >= ?1
   AND (?2 = '' OR instr(lower(p.name), ?2) > 0 OR EXISTS (
@@ -701,6 +890,8 @@ func (q *Queries) ListStoredPackages(ctx context.Context, arg ListStoredPackages
 			&i.Held,
 			&i.Source,
 			&i.StoredAt,
+			&i.AutoAisle,
+			&i.Notify,
 		); err != nil {
 			return nil, err
 		}
@@ -959,6 +1150,21 @@ func (q *Queries) SetFileUnpack(ctx context.Context, arg SetFileUnpackParams) er
 		arg.UpdatedAt,
 		arg.ID,
 	)
+	return err
+}
+
+const setPackageDir = `-- name: SetPackageDir :exec
+UPDATE packages SET dest_dir = ?, auto_aisle = 0 WHERE id = ?
+`
+
+type SetPackageDirParams struct {
+	DestDir string
+	ID      int64
+}
+
+// Folder chosen by the rules of the aisles, once for all.
+func (q *Queries) SetPackageDir(ctx context.Context, arg SetPackageDirParams) error {
+	_, err := q.db.ExecContext(ctx, setPackageDir, arg.DestDir, arg.ID)
 	return err
 }
 

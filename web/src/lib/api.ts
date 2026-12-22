@@ -89,6 +89,7 @@ export interface QueueSettings {
 	segments: number;
 	schedule: ScheduleWindow[];
 	storeAfter: number; // hours before a delivered shipment is stored, 0 = never
+	forgetAfter: number; // days before a stored shipment leaves the register, 0 = never
 }
 
 export interface EffectiveState {
@@ -131,6 +132,7 @@ export interface PackageView {
 	id: number;
 	name: string;
 	dir: string;
+	autoAisle: boolean; // the rules of the aisles choose the folder at departure
 	priority: Priority;
 	position: number;
 	held: boolean;
@@ -230,6 +232,26 @@ export interface UnpackSettings {
 	passwords: string[];
 }
 
+export interface Aisle {
+	name: string;
+	dir: string;
+	extensions: string[];
+	carriers: string[]; // carrier identifiers, or domains of direct links
+	words: string[];
+}
+
+export interface AisleSettings {
+	aisles: Aisle[]; // in the order they are tried
+}
+
+export type NotificationTarget = 'ntfy' | 'webhook';
+
+export interface NotificationSettings {
+	lang: string; // language of the messages
+	ntfy: { server: string; topic: string; hasToken: boolean }; // no topic: off
+	webhook: { url: string; hasToken: boolean }; // no address: off
+}
+
 export interface CollectSettings {
 	enabled: boolean;
 	confirm: boolean;
@@ -255,6 +277,31 @@ export interface Stock {
 	stored: StockCount;
 	week: StockCount;
 	dirs: { dir: string; shipments: number; bytes: number }[];
+}
+
+export type StatsPeriod = '30d' | '1y' | 'all';
+
+export interface StatsBucket {
+	start: string; // first day, YYYY-MM-DD, in the server's time zone
+	parcels: number;
+	bytes: number;
+}
+
+export interface DeliveryCount {
+	name: string;
+	parcels: number;
+	bytes: number;
+}
+
+export interface Statistics {
+	period: StatsPeriod;
+	unit: 'day' | 'month' | 'year';
+	parcels: number;
+	bytes: number;
+	first: string | null; // first delivery ever, null when there is none
+	buckets: StatsBucket[]; // oldest first, empty ones included
+	carriers: DeliveryCount[];
+	forwarders: DeliveryCount[]; // name '' = without a forwarder
 }
 
 /** A shipment can be stored when every parcel is delivered (or already in the warehouse). */

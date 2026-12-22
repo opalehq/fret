@@ -190,3 +190,90 @@ func TestDeletePackageFiles(t *testing.T) {
 		t.Error("the shipment is still registered")
 	}
 }
+
+func TestForgetOldShipments(t *testing.T) {
+	ctx := context.Background()
+	o := newOrigin(t, 3000)
+	h := newHarness(t, nil, "")
+	h.setStoreAfter(0)
+
+	old := h.add("films", o.url("old.bin"))
+	recent := h.add("", o.url("recent.bin"))
+	moving := h.add("", o.url("moving.bin"))
+	failed := h.add("", o.url("failed.bin"))
+	waiting := h.add("", o.url("waiting.bin"))
+	dock := h.add("", o.url("dock.bin"))
+	all := []PackageView{old, recent, moving, failed, waiting, dock}
+	for _, p := range all {
+		h.waitStatus(p.Files[0].ID, core.StatusFinished)
+	}
+	for _, p := range all[:5] {
+		if err := h.m.StorePackage(ctx, p.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := h.st.DB.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`UPDATE packages SET stored_at = stored_at - 31 * 86400 WHERE id IN (?, ?, ?, ?)`, old.ID, moving.ID, failed.ID, waiting.ID)
+	exec(`UPDATE packages SET created_at = created_at - 90 * 86400 WHERE id = ?`, dock.ID)
+	exec(`UPDATE files SET status = 'extracting' WHERE id = ?`, moving.Files[0].ID)
+	exec(`UPDATE files SET unpack_error = 'wrong password' WHERE id = ?`, failed.Files[0].ID)
+	h.m.hold(waiting.ID) // as while a request waits for the unpacker
+
+	known := func(p PackageView) bool {
+		_, err := h.st.GetPackage(ctx, p.ID)
+		return err == nil
+	}
+	// Never, the default: nothing leaves the register.
+	h.m.forgetDue(ctx)
+	if !known(old) {
+		t.Fatal("forgotten although the delay is 0 (never)")
+	}
+
+	events := h.bus.Subscribe(64)
+	defer events.Close()
+	s := h.m.Settings()
+	s.ForgetAfter = 30
+	if _, err := h.m.UpdateSettings(ctx, s); err != nil {
+		t.Fatal(err)
+	}
+	h.m.forgetDue(ctx)
+	if known(old) {
+		t.Error("still in the register after the delay")
+	}
+	for name, p := range map[string]PackageView{"recent": recent, "being unpacked": moving, "failed to unpack": failed, "waiting for the unpacker": waiting, "on the dock": dock} {
+		if !known(p) {
+			t.Errorf("%s shipment forgotten", name)
+		}
+	}
+	assertFile(t, filepath.Join(h.root, "films", "old.bin"), o.data)
+	if s, err := h.m.Statistics(ctx, StatsMonth); err != nil || s.Parcels != 6 {
+		t.Errorf("the statistics changed: %+v, %v", s, err)
+	}
+	cleaned := 0
+	for len(events.C) > 0 {
+		if ev := <-events.C; ev.Type == EventCleaned {
+			cleaned++
+		}
+	}
+	if cleaned != 1 {
+		t.Errorf("%d warehouse.cleaned events, want 1", cleaned)
+	}
+
+	// Once unpacked, it leaves like the others.
+	h.m.release(waiting.ID)
+	h.m.forgetDue(ctx)
+	if known(waiting) {
+		t.Error("still in the register once released")
+	}
+
+	s.ForgetAfter = -1
+	var bad *SettingsError
+	if _, err := h.m.UpdateSettings(ctx, s); !errors.As(err, &bad) {
+		t.Errorf("negative delay: %v", err)
+	}
+}

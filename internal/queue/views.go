@@ -34,7 +34,8 @@ type FileView struct {
 type PackageView struct {
 	ID        int64         `json:"id"`
 	Name      string        `json:"name"`
-	Dir       string        `json:"dir"` // warehouse subfolder, "" = root
+	Dir       string        `json:"dir"`       // warehouse subfolder, "" = root
+	AutoAisle bool          `json:"autoAisle"` // the rules choose the folder when the first parcel leaves
 	Priority  core.Priority `json:"priority"`
 	Position  int64         `json:"position"`
 	Held      bool          `json:"held"`   // collected, awaiting confirmation
@@ -115,7 +116,7 @@ func fileView(f db.File) FileView {
 
 func packageView(p db.Package) PackageView {
 	v := PackageView{
-		ID: p.ID, Name: p.Name, Dir: p.DestDir, Priority: core.Priority(p.Priority),
+		ID: p.ID, Name: p.Name, Dir: p.DestDir, AutoAisle: p.AutoAisle == 1 && p.StoredAt == 0, Priority: core.Priority(p.Priority),
 		Position: p.Position, Held: p.Held == 1, Source: p.Source, CreatedAt: unix(p.CreatedAt), Files: []FileView{},
 	}
 	if p.StoredAt > 0 {

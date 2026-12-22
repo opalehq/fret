@@ -47,7 +47,7 @@ internal/
   store/               SQLite: connection, migrations, sqlc queries (store/db)
   core/                domain types: statuses and their state machine, priorities, parcel numbers
   queue/               the dock: scheduler, workers, priorities, gauge, dock hours, consignments,
-                       duplicates, unpacking, warehouse
+                       duplicates, unpacking, warehouse, aisles
   transfer/            HTTP downloader: probe, segments, resume, speed limit
   plugin/              plugin interfaces, registry, HTTP and HTML helpers
     alldebrid/ realdebrid/                         forwarders
@@ -58,6 +58,7 @@ internal/
   accounts/            encrypted accounts, periodic checks, forwarder host lists
   clicknload/          collection server (Click'n'Load)
   unpack/              archive detection and safe extraction
+  notify/              notifications: settings, texts, sending to ntfy and a webhook
   disk/                free and total space of the warehouse disk
   auth/                password, sessions, API tokens
   secret/              data/secret.key and AES-256-GCM encryption
@@ -73,15 +74,17 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
   name, dest_dir, priority,           url, name, subdir, size,           idx, start, end,
   password, position, held,           received, hoster, debrid,          received
   source, created_at,                 status, error, attempts,
-  stored_at                           wait_until, unpacked,
+  stored_at, auto_aisle, notify       wait_until, unpacked,
                                       unpack_error, checksum,
                                       etag, last_modified
       │                                     │
       1 ── n  unpacked_items                1 ── n   file_events (tracking history)
               path                                   status, code, args, message, created_at
 
+deliveries    delivered_at, hoster, debrid, bytes (delivery log, tied to no shipment)
+notifications target, body, attempts, next_at, created_at (messages waiting to be sent)
 accounts      kind, plugin, label, encrypted credentials, status, premium, expiry
-settings      JSON values by key: queue.settings, unpack.settings, collect.settings, auth…
+settings      JSON values by key: queue.settings, unpack.settings, aisles.settings, collect.settings, notify.settings (encrypted), auth…
 sessions      token hash, expiry
 api_tokens    name, token hash, prefix, last use
 ```
@@ -90,6 +93,11 @@ api_tokens    name, token hash, prefix, last use
 - The tracking history is stored, not rebuilt. Each step has a stable `code` and `args`; the interface
   translates them, and `message` keeps an English fallback text.
 - `stored_at` is `0` while a shipment is on the dock, and the storing time once it is in the warehouse.
+- `auto_aisle` is `1` while the rules of the aisles have not chosen `dest_dir` yet. The worker of the first
+  parcel to know its final name does it (`sortPackage`), in a transaction that reads the flag again since
+  several doors run at once. No path is computed before that.
+- `deliveries` gets one row when a parcel is delivered, in the transaction that changes its status. It
+  has no foreign key: the statistics outlive the shipments removed from the register.
 - `unpacked_items` records the top-level paths placed by each unpacking, for **Delete the files**.
 
 ## The life of a parcel
@@ -110,8 +118,9 @@ planned. The labels are in [Statuses](../reference/statuses.md).
 `queue.Manager` owns the dock. A single loop:
 
 - every second, releases the parcels whose retry delay or customs wait is over, applies the dock hours,
-  and fills the free doors;
-- every minute, stores the delivered shipments whose delay has passed.
+  fills the free doors, then reports the shipments that are over (see [Notifications](#notifications));
+- every minute, stores the delivered shipments whose delay has passed, then cleans the register up
+  (`ForgetAfter`, off by default): one query, one `warehouse.cleaned` event for all of them.
 
 **Choosing departures**: `NextQueuedFiles` orders the waiting parcels by shipment priority (Express,
 Standard, Overnight), then shipment position, then position within the shipment. Overnight parcels are
@@ -122,10 +131,10 @@ account or forwarder covers only get that many doors; their other parcels are sk
 final path (duplicate detection), plan or resume the segments, download into `name.fret`, check the
 size, rename, then signal the unpacker. Failures are classified (see below).
 
-**Failures**: network errors, `5xx`, `408` and `429` are retried after 10 s, doubled at each attempt up
-to 10 minutes; after 5 attempts the parcel is held. `404`, `410` and other `4xx` are returns to sender.
-Plugin errors carry their kind (`plugin.ErrorKind`), which maps to customs, held, return to sender or
-retry.
+**Failures**: network errors, `5xx`, `408` and `429` are retried after 10 s, doubled at each attempt (10,
+20, 40, 80 s), or later if the service asks for it; after 5 attempts the parcel is held. `404`, `410` and
+other `4xx` are returns to sender. Plugin errors carry their kind (`plugin.ErrorKind`), which maps to
+customs, held, return to sender or retry.
 
 **Restart**: at startup, parcels left in `resolving`, `waiting` or `downloading` go back to `queued`
 and resume from their saved segments. A parcel interrupted during inspection or unpacking is marked
@@ -191,6 +200,18 @@ startup and when automatic unpacking is turned on. Archives are detected by name
 unpacked when all its volumes are delivered, into a temporary folder, then moved into place without
 overwriting. Paths that escape the folder make the archive refused; symbolic links are skipped.
 
+## Notifications
+
+`packages.notify` is `1` while a shipment owes a message: from its creation, and again when a parcel that
+had ended goes back to the dock or an unpacking is asked again. Every second, the loop reads the shipments
+that owe one and where nothing moves (`notifySettled`). It skips those with a worker still running or an
+unpacking under way or waiting (`busy`), then clears the flag and stores the messages in one transaction.
+
+`internal/notify` sends them from the `notifications` table: each is removed on a `2xx` answer, tried again
+later otherwise (30 s, doubled up to an hour, given up after a day). A crash between the answer and the
+removal sends a message twice, hence the `id` of the webhook. The texts of ntfy are in
+`internal/notify/texts.go`, in the eight languages: nobody has the interface open when they leave.
+
 ## The warehouse
 
 A shipment is storable when every parcel is `finished` or `duplicate`. The dock queries only see
@@ -199,6 +220,10 @@ lower-cased names and links, or by parcel number. **Delete the files** removes t
 and the recorded unpacked items (never a `duplicate`, whose file belongs to another shipment), then
 prunes the folders left empty up to the warehouse root. Disk space comes from `internal/disk`
 (`statfs` on Linux and macOS, `GetDiskFreeSpaceExW` on Windows).
+
+**Statistics** are read from `deliveries`. SQLite groups the rows by quarter of an hour, and Go adds
+them up into the days and months of the server's time zone (every zone starts its days on a quarter),
+so the result does not depend on time zone data in SQLite.
 
 ## The API
 
@@ -217,8 +242,8 @@ See [Security](../operate/security.md).
 
 ## Interface
 
-- One SPA: SvelteKit pages for the dock, new shipment, parcel, warehouse, carriers and settings, plus
-  the sign-in and first-run pages.
+- One SPA: SvelteKit pages for the dock, new shipment, parcel, warehouse (register and statistics),
+  carriers and settings, plus the sign-in and first-run pages.
 - A single store (`queue.svelte.ts`) loads `/queue`, then applies the SSE events; on every reconnection
   it reloads the whole state.
 - i18n: eight dictionaries (`en`, `fr`, `de`, `es`, `it`, `pl`, `pt` for Portugal, `ru`). `en.ts` is

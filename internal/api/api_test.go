@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"github.com/opalehq/fret/internal/carriers"
 	"github.com/opalehq/fret/internal/config"
 	"github.com/opalehq/fret/internal/events"
+	"github.com/opalehq/fret/internal/notify"
 	"github.com/opalehq/fret/internal/plugin"
 	"github.com/opalehq/fret/internal/queue"
 	"github.com/opalehq/fret/internal/secret"
@@ -56,7 +58,12 @@ func newEnv(t *testing.T, mode config.AuthMode) *env {
 	reg := plugin.NewRegistry(nil, nil)
 	discard := slog.New(slog.NewTextHandler(io.Discard, nil))
 	accs := accounts.New(st, box, reg, discard)
+	notifier, err := notify.New(context.Background(), st, box, discard, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
 	s := New(Deps{
+		Notify:   notifier,
 		Accounts: accs, Carriers: carriers.New(reg, accs, transfer.NewClient("test"), discard),
 		Auth: auth.New(st), AuthMode: mode, Bus: bus, Version: "test", Queue: q,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Web: web,
@@ -394,6 +401,59 @@ func TestWarehouseAPI(t *testing.T) {
 	var stock queue.Stock
 	if code := e.do("GET", "/api/v1/warehouse/stock", "", &stock); code != 200 || stock.Stored.Parcels != 0 || stock.Dirs == nil {
 		t.Errorf("stock = %d %+v", code, stock)
+	}
+	// The aisles: an empty list, then an edited one, and a refused one.
+	var aisles queue.AisleSettings
+	if code := e.do("GET", "/api/v1/settings/aisles", "", &aisles); code != 200 || aisles.Aisles == nil || len(aisles.Aisles) != 0 {
+		t.Errorf("aisles = %d %+v", code, aisles)
+	}
+	if code := e.do("PUT", "/api/v1/settings/aisles", `{"aisles":[{"name":"Films","dir":"films","extensions":[".MKV"]}]}`, &aisles); code != 200 || aisles.Aisles[0].Extensions[0] != "mkv" || aisles.Aisles[0].Words == nil {
+		t.Errorf("edited aisles = %d %+v", code, aisles)
+	}
+	if code := e.do("PUT", "/api/v1/settings/aisles", `{"aisles":[{"name":"Films","dir":"../films"}]}`, nil); code != 400 {
+		t.Errorf("aisle outside the warehouse = %d", code)
+	}
+	if code := e.do("PUT", "/api/v1/settings/aisles", `{}`, nil); code != 400 {
+		t.Errorf("missing list of aisles = %d", code)
+	}
+	if code := e.do("GET", "/api/v1/settings/aisles", "", &aisles); code != 200 || len(aisles.Aisles) != 1 {
+		t.Errorf("aisles after a refused edit = %d %+v", code, aisles)
+	}
+	if code := e.do("PUT", "/api/v1/settings/aisles", `{"aisles":[]}`, nil); code != 200 {
+		t.Errorf("no aisle = %d", code)
+	}
+
+	// The notifications: off at first, the token never comes back, a test tells the answer.
+	var notif notify.Settings
+	if code := e.do("GET", "/api/v1/settings/notifications", "", &notif); code != 200 || notif.Ntfy.Topic != "" || notif.Webhook.URL != "" {
+		t.Errorf("notifications = %d %+v", code, notif)
+	}
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) }))
+	defer hook.Close()
+	var raw map[string]any
+	if code := e.do("PUT", "/api/v1/settings/notifications", `{"lang":"fr","webhook":{"url":"`+hook.URL+`","token":"s3cret"}}`, &raw); code != 200 || strings.Contains(fmt.Sprint(raw), "s3cret") {
+		t.Errorf("edited notifications = %d %v", code, raw)
+	}
+	var tested struct {
+		Received bool
+		Error    string
+	}
+	if code := e.do("POST", "/api/v1/settings/notifications/test", `{"target":"webhook"}`, &tested); code != 200 || tested.Received || tested.Error != "HTTP 418" {
+		t.Errorf("test = %d %+v", code, tested)
+	}
+	if code := e.do("POST", "/api/v1/settings/notifications/test", `{"target":"ntfy"}`, nil); code != 400 {
+		t.Errorf("test of a service not set up = %d", code)
+	}
+	if code := e.do("PUT", "/api/v1/settings/notifications", `{"webhook":{"url":"ftp://x"}}`, nil); code != 400 {
+		t.Errorf("bad address = %d", code)
+	}
+
+	var stats queue.Statistics
+	if code := e.do("GET", "/api/v1/warehouse/statistics", "", &stats); code != 200 || stats.Period != "30d" || len(stats.Buckets) != 30 || stats.Carriers == nil {
+		t.Errorf("statistics = %d %+v", code, stats)
+	}
+	if code := e.do("GET", "/api/v1/warehouse/statistics?period=2w", "", nil); code != 400 {
+		t.Errorf("statistics of an unknown period = %d", code)
 	}
 
 	// A shipment still at the dock cannot be stored; an unknown one is not found.

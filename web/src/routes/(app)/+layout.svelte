@@ -17,6 +17,7 @@
 	let { data, children }: LayoutProps = $props();
 
 	const dockHref = resolve('/(app)');
+	const warehouseHref = resolve('/(app)/warehouse');
 	const settingsHref = resolve('/(app)/settings');
 	// The words of the navigation, each with its count in superscript, as in S.O.K: the parcels on
 	// the dock, the shipments in stock, the carriers ready to deliver.
@@ -31,13 +32,17 @@
 	}
 	const nav = $derived([
 		{ href: dockHref, label: t('nav.dock'), count: queue.loaded ? queue.files.length : null },
-		{ href: resolve('/(app)/warehouse'), label: t('nav.warehouse'), count: stored },
+		{ href: warehouseHref, label: t('nav.warehouse'), count: stored },
 		{ href: resolve('/(app)/carriers'), label: t('nav.carriers'), count: readyCarriers() }
 	]);
 
-	// A parcel page belongs to the dock.
+	// A parcel page belongs to the dock, the statistics to the warehouse.
 	const current = $derived(
-		page.route.id?.startsWith('/(app)/parcels') ? dockHref : page.url.pathname
+		page.route.id?.startsWith('/(app)/parcels')
+			? dockHref
+			: page.route.id?.startsWith('/(app)/warehouse')
+				? warehouseHref
+				: page.url.pathname
 	);
 
 	const linkLabel = $derived(t(`link.${live.state}`));
@@ -49,7 +54,8 @@
 		live.connect();
 		const stops = [
 			live.on('package.stored', () => void loadStored()),
-			live.on('package.removed', () => void loadStored())
+			live.on('package.removed', () => void loadStored()),
+			live.on('warehouse.cleaned', () => void loadStored())
 		];
 		return () => {
 			stops.forEach((stop) => stop());

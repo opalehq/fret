@@ -38,6 +38,15 @@ See [Dock hours](dock-hours.md).
 the [warehouse](warehouse.md) register: 1 hour, 6 hours, 1 day (default), 3 days, 7 days, or **Never**
 (only when you click **Store**).
 
+**Forget stored shipments**: how long a stored shipment stays in the register: **Never** (default),
+30 days, 90 days or 1 year. Its files stay in the warehouse. See
+[Register cleanup](warehouse.md#register-cleanup).
+
+## Aisles
+
+Named folders of the warehouse, with the rules that sort shipments into them: see
+[Aisles](warehouse.md#aisles). Changes apply once you click **Save the aisles**.
+
 ## Collection and unpacking
 
 - **Collection (Click'n'Load)**: receive links from websites and browser extensions. The address Fret
@@ -48,6 +57,10 @@ the [warehouse](warehouse.md) register: 1 hour, 6 hours, 1 day (default), 3 days
 - **Discard the boxes**: delete the archives after a successful unpacking (off by default).
 - **Saved passwords**: one per line, up to 50; tried in order after the password of the shipment. See
   [Unpacking](unpacking.md#passwords).
+
+## Notifications
+
+One message when a shipment is over, through ntfy or a webhook: see [Notifications](notifications.md).
 
 ## Appearance
 

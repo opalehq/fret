@@ -107,8 +107,8 @@ registry := plugin.NewRegistry(
 
 The **Carriers** screen shows it right away. To give it its colour, initials and help text, add it to
 `brand` in `web/src/routes/(app)/carriers/+page.svelte`, and its `carrier.help.<name>` text to
-`web/src/lib/i18n/en.ts` and `fr.ts` (or reuse `carrier.help.public` for public links). Mark it
-`noFree` when it has no usable free mode, `customs` when its free mode imposes waits.
+`web/src/lib/i18n/en.ts` and the seven other dictionaries (or reuse `carrier.help.public` for public
+links). Mark it `noFree` when it has no usable free mode, `customs` when its free mode imposes waits.
 
 ## Testing it
 
@@ -127,5 +127,5 @@ For a one-off check against the real service, use a demo key when the service pu
 
 ## Documenting it
 
-Add the service to [Supported services](../reference/services.md), to the tables of
-[Carriers and forwarders](../use/carriers.md) when it takes an account, and to `CHANGELOG.md`.
+Add the service to [Supported services](../reference/services.md) and to the tables of
+[Carriers and forwarders](../use/carriers.md) when it takes an account.

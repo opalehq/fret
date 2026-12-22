@@ -20,7 +20,7 @@
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 	import ParcelScene from '#lib/components/ParcelScene.svelte';
 	import { stampsOf } from '#lib/stamps.ts';
-	import { shipmentName } from '#lib/shipments.ts';
+	import { shipmentDir, shipmentName } from '#lib/shipments.ts';
 	import type { FileView } from '#lib/api.ts';
 
 	const MAX_PER_STAGE = 30;
@@ -226,7 +226,11 @@
 			<div class="landing">
 				{selected.status === 'finished' ? t('scene.landed') : t('scene.willLand')}
 				<span class="mono"
-					>{t('shipment.warehousePrefix')}{[selectedPkg?.dir, selected.subdir, selected.name]
+					>{t('shipment.warehousePrefix')}{[
+						shipmentDir(selectedPkg),
+						selected.subdir,
+						selected.name
+					]
 						.filter(Boolean)
 						.join('/')}</span
 				>
