@@ -40,7 +40,7 @@ will leave: its folder, its total weight, its carriers, its priority.
 | --- | --- |
 | **Shipment name** | Up to 120 characters. Empty: the file name for a single link, otherwise "Shipment of N parcels", written in the language of whoever looks at it. |
 | **Password** | Password of protected links (1fichier, MediaFire, WeTransfer, or through a forwarder) and of archives to unpack. Up to 200 characters. |
-| **Warehouse** | Subfolder of the warehouse where the files go, such as `series/doc`. Empty: the warehouse root. |
+| **Warehouse** | Subfolder of the warehouse where the files go, such as `series/doc`. Empty: the warehouse root. Once you have created [aisles](warehouse.md#aisles), choose **Automatic** (their rules decide when the first parcel leaves), one of them, or **Another folder**. |
 | **Priority** | **Standard**, **Express** or **Overnight**, see below. |
 
 The warehouse folder is always **inside** your download folder: `..` and absolute paths are refused.

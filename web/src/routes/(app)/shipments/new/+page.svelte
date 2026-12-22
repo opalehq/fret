@@ -1,9 +1,19 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { api, ApiError, type CheckResult, type FileView, type PackageView } from '#lib/api.ts';
+	import {
+		api,
+		ApiError,
+		type Aisle,
+		type AisleSettings,
+		type CheckResult,
+		type FileView,
+		type PackageView
+	} from '#lib/api.ts';
 	import { bytes, NONE } from '#lib/format.ts';
 	import { useScene } from '#lib/scene.svelte.ts';
+	import { shipmentDir } from '#lib/shipments.ts';
 	import { priorityHint, priorityIds, priorityLabel, type Priority } from '#lib/statuses.ts';
 	import { errorMessage } from '#lib/errors.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
@@ -18,6 +28,20 @@
 	let password = $state('');
 	let busy = $state(false);
 	let error = $state('');
+
+	// Where the shipment goes: the rules of the aisles, one aisle (its place in the list), or a folder
+	// typed in. Without any aisle there is only the folder.
+	let aisles = $state<Aisle[]>([]);
+	let place = $state<'auto' | 'other' | number>('other');
+	const aisle = $derived(typeof place === 'number' ? aisles[place] : undefined);
+	const auto = $derived(place === 'auto');
+	const target = $derived(aisle ? aisle.dir : auto ? '' : dir.trim());
+	onMount(async () => {
+		const res = await api.get<AisleSettings>('/settings/aisles').catch(() => null);
+		if (!res?.aisles.length) return;
+		aisles = res.aisles;
+		if (!dir.trim()) place = 'auto';
+	});
 
 	interface Parsed {
 		url: string;
@@ -115,7 +139,9 @@
 		try {
 			await api.post<PackageView>('/packages', {
 				name,
-				dir,
+				// "." is the root chosen by hand: an empty folder leaves the choice to the aisles.
+				dir: aisle || auto ? '' : target || (aisles.length ? '.' : ''),
+				aisle: aisle?.name ?? '',
 				priority,
 				password,
 				links: sendable.map((l) => l.url)
@@ -144,10 +170,12 @@
 	const previewPkg = $derived({
 		id: 0,
 		name: name || defaultName,
-		dir: dir.trim(),
+		dir: target,
+		autoAisle: auto,
 		priority,
 		files: Array.from({ length: Math.max(1, count) }, (_, i) => ({ id: i + 1 }))
 	} as unknown as PackageView);
+	const landing = $derived(shipmentDir(previewPkg));
 	const previewFile = $derived({
 		id: 1,
 		number: 'FR-····',
@@ -208,7 +236,7 @@
 		</dl>
 		<div class="landing">
 			{t('scene.willLand')}
-			<span class="mono">{t('shipment.warehousePrefix')}{dir.trim() ? `${dir.trim()}/` : ''}</span>
+			<span class="mono">{t('shipment.warehousePrefix')}{landing ? `${landing}/` : ''}</span>
 		</div>
 	</ParcelScene>
 {/snippet}
@@ -299,18 +327,36 @@
 			<input id="name" class="input" bind:value={name} maxlength="120" placeholder={defaultName} />
 		</div>
 		<div class="field">
-			<label for="dir">{t('label.warehouse')}</label>
-			<div class="dir">
-				<span class="mono">{t('shipment.warehousePrefix')}</span>
-				<input
-					id="dir"
-					class="input"
-					bind:value={dir}
-					placeholder={t('shipment.dirPlaceholder')}
-					aria-describedby="dir-hint"
-				/>
-			</div>
-			<span class="hint" id="dir-hint">{t('shipment.dirHint')}</span>
+			<label for={aisles.length ? 'aisle' : 'dir'}>{t('label.warehouse')}</label>
+			{#if aisles.length}
+				<select id="aisle" class="input" bind:value={place} aria-describedby="dir-hint">
+					<option value="auto">{t('aisle.auto')}</option>
+					{#each aisles as a, i (a.name)}
+						<option value={i}>{a.name}</option>
+					{/each}
+					<option value="other">{t('aisle.other')}</option>
+				</select>
+			{/if}
+			{#if place === 'other'}
+				<div class="dir">
+					<span class="mono">{t('shipment.warehousePrefix')}</span>
+					<input
+						id="dir"
+						class="input"
+						bind:value={dir}
+						placeholder={t('shipment.dirPlaceholder')}
+						aria-label={aisles.length ? t('aisle.dir') : undefined}
+						aria-describedby="dir-hint"
+					/>
+				</div>
+			{/if}
+			<span class="hint" id="dir-hint"
+				>{aisle
+					? `${t('shipment.warehousePrefix')}${aisle.dir}/`
+					: auto
+						? t('aisle.autoHint')
+						: t('shipment.dirHint')}</span
+			>
 		</div>
 		<div class="field">
 			<label for="password">{t('common.password')}</label>

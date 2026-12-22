@@ -95,6 +95,7 @@ type Manager struct {
 	settings       Settings
 	effective      Effective // settings once the dock hours are applied
 	unpackSettings UnpackSettings
+	aisles         AisleSettings
 	jobs           map[int64]*job
 	reserved       map[string]int64 // final paths reserved by a running transfer
 	busy           map[int64]int    // packages with an unpacking or a deletion under way: not to be forgotten
@@ -156,9 +157,13 @@ func New(ctx context.Context, o Options) (*Manager, error) {
 	if us.Passwords == nil {
 		us.Passwords = []string{}
 	}
+	aisles := AisleSettings{Aisles: []Aisle{}}
+	if _, err := o.Store.LoadJSON(ctx, aislesKey, &aisles); err != nil {
+		return nil, err
+	}
 	m := &Manager{
 		opts: o, st: o.Store, bus: o.Bus, log: o.Log, root: root, resolver: o.Resolver,
-		unpackQueue: make(chan unpackRequest, 256), unpackSettings: us,
+		unpackQueue: make(chan unpackRequest, 256), unpackSettings: us, aisles: aisles,
 		limiter:  rate.NewLimiter(rate.Inf, transfer.LimiterBurst),
 		wake:     make(chan struct{}, 1),
 		settings: s,
@@ -574,6 +579,9 @@ func (m *Manager) finalPath(ctx context.Context, f db.File) (string, error) {
 	p, err := m.st.GetPackage(ctx, f.PackageID)
 	if err != nil {
 		return "", err
+	}
+	if p.AutoAisle == 1 {
+		return "", errors.New("aisle not chosen yet")
 	}
 	path := filepath.Join(m.root, filepath.FromSlash(p.DestDir), filepath.FromSlash(f.Subdir), f.Name)
 	if !within(m.root, path) {

@@ -14,13 +14,34 @@ The dock keeps what is moving; the warehouse keeps what has arrived.
 ## Where files go
 
 Each shipment is delivered into its **warehouse folder**, chosen in [New shipment](new-shipment.md)
-(`series/doc` gives `/downloads/series/doc/`), or at the root of the warehouse. A
+(`series/doc` gives `/downloads/series/doc/`), or at the root of the warehouse, unless an
+[aisle](#aisles) takes it. A
 [folder link](new-shipment.md#folder-links-consignments) rebuilds its own tree inside it.
 
 File names are cleaned before writing: path separators, control characters and names reserved by
 Windows are replaced, and very long names are shortened. A file being downloaded carries the
 `.fret` extension until it is delivered, then takes its final name. An existing file is **never
 overwritten**: the parcel is marked **Already in the warehouse** instead.
+
+### Aisles
+
+An **aisle** is a named folder of the warehouse, such as **Films** for `video/films`, created in
+**Settings › Aisles**. Its rules sort the shipments sent without a folder:
+
+| Rule | Matches |
+| --- | --- |
+| **Extensions** | The end of the file name: `mkv, mp4`. A volume counts as its archive: `film.7z.001` is a `7z`, `film.r00` a `rar`. |
+| **Carriers** | The carrier of the parcel, by its name in Fret (`Google Drive`), or the domain of a direct link (`example.com`). |
+| **Words in the name** | Text found in the name of the file or of the shipment, in any case: `s01`. |
+
+- One matching rule on one parcel is enough, and the **first** matching aisle wins: order them with the
+  arrows. An aisle without rules is only used when you choose it.
+- The choice is made **once, for the whole shipment**, when its first parcel leaves: the real name
+  of that parcel is known by then, and the volumes of an archive stay together. Without a match, the
+  shipment goes to the root of the warehouse. Until then its folder shows as `…`.
+- An aisle or a folder chosen in [New shipment](new-shipment.md) always wins over the rules.
+- [Collected](collection.md) shipments are sorted too.
+- Nothing is moved afterwards, even if you edit or delete the aisle.
 
 ## Storing shipments
 

@@ -2,12 +2,16 @@
 -- ---------- Packages (shipments) ----------
 
 -- name: CreatePackage :one
-INSERT INTO packages (name, dest_dir, priority, password, held, source, position, created_at)
-VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
+INSERT INTO packages (name, dest_dir, auto_aisle, priority, password, held, source, position, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
 RETURNING *;
 
 -- name: SetPackageHeld :exec
 UPDATE packages SET held = ? WHERE id = ?;
+
+-- name: SetPackageDir :exec
+-- Folder chosen by the rules of the aisles, once for all.
+UPDATE packages SET dest_dir = ?, auto_aisle = 0 WHERE id = ?;
 
 -- name: SetPackagePassword :exec
 UPDATE packages SET password = ? WHERE id = ?;

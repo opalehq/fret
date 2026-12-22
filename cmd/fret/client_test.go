@@ -92,3 +92,20 @@ func TestAddWording(t *testing.T) {
 		})
 	}
 }
+
+func TestAddAisle(t *testing.T) {
+	var got queue.NewPackage
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_ = json.NewEncoder(w).Encode(queue.PackageView{})
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("FRET_URL", srv.URL)
+	var out, errs bytes.Buffer
+	if code := cmdAdd([]string{"-aisle", "Films", "https://example.com/a.mkv"}, strings.NewReader(""), &out, &errs); code != 0 {
+		t.Fatalf("code %d: %s", code, errs.String())
+	}
+	if got.Aisle != "Films" || got.Dir != "" || len(got.Links) != 1 {
+		t.Errorf("sent %+v", got)
+	}
+}

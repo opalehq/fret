@@ -90,6 +90,12 @@ func (m *Manager) work(ctx context.Context, j *job) {
 		name = "parcel-" + core.ParcelNumber(f.ID)
 	}
 	f.Name = name
+	if pkg.AutoAisle == 1 {
+		if err := m.sortPackage(ctx, f); err != nil {
+			fail(err)
+			return
+		}
+	}
 	final, err = m.finalPath(ctx, f)
 	if err != nil {
 		fail(transferPermanent(err))

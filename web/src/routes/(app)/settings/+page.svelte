@@ -21,6 +21,7 @@
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 	import Line from '#lib/components/settings/Line.svelte';
 	import Choice from '#lib/components/settings/Choice.svelte';
+	import Aisles from '#lib/components/settings/Aisles.svelte';
 	import Switch from '#lib/components/settings/Switch.svelte';
 	import { useScene } from '#lib/scene.svelte.ts';
 	import HoursWeek from '#lib/components/HoursWeek.svelte';
@@ -575,6 +576,12 @@
 			</div>
 		</section>
 	{/if}
+
+	<!-- Aisles -->
+	<section aria-labelledby="s-aisles">
+		{@render head('s-aisles', t('aisle.title'), t('aisle.sub'), 'aisles')}
+		<Aisles onsaved={() => flash('aisles')} />
+	</section>
 
 	<!-- Collection and unpacking -->
 	{#if collect && unpackSet}

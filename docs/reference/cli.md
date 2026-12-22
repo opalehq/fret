@@ -42,7 +42,8 @@ fret add [options] -
 | Option | Default | Value |
 | --- | --- | --- |
 | `-name` | from the links | Shipment name |
-| `-dir` | warehouse root | Warehouse subfolder, such as `series/doc` |
+| `-dir` | the [aisles](../use/warehouse.md#aisles) decide, or the warehouse root | Warehouse subfolder, such as `series/doc`, or `.` for the root |
+| `-aisle` | none | Aisle, by its name; not with `-dir` |
 | `-priority` | `standard` | `express`, `standard` or `night` (Overnight) |
 
 Options come **before** the links. With `-` as the only link, the links are read from the standard
