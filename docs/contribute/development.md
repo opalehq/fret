@@ -35,6 +35,7 @@ Open <http://localhost:5173>: the development server sends the API calls to the 
 | `make dev-api` | Runs the API in development (debug logs) |
 | `make dev-web` | Runs the interface with hot reload on `:5173` |
 | `make test` | Runs the Go tests with the race detector |
+| `make bench` | Measures the transfer engine against slow, limited and unstable servers (`internal/transfer/testserver`) |
 | `make lint` | golangci-lint, svelte-check, ESLint and Prettier |
 | `make fmt` | Formats the Go code and the interface |
 | `make sqlc` | Regenerates the database code from `internal/store/queries` |
