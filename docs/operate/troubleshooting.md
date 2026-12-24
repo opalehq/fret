@@ -59,7 +59,9 @@ Five wrong passwords in a minute from the same address. Wait a minute.
 - Check the **gauge** on the dock band, and the dock hours that may lower it.
 - Free modes are limited by the hosters (one connection, imposed waits, quotas). A forwarder or a
   premium account lifts these limits.
-- More **segments per parcel** help with servers that limit each connection.
+- More **segments per parcel** help with servers that limit the speed of each connection. They
+  change nothing for a service that refuses extra connections: Fret keeps to what it accepts for 24 hours,
+  or until it restarts.
 
 ### "Permission denied" when delivering
 
