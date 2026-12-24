@@ -16,7 +16,13 @@
 	let ntfyToken = $state('');
 	let url = $state('');
 	let hookToken = $state('');
-	let forget = $state<Record<NotificationTarget, boolean>>({ ntfy: false, webhook: false });
+	let sokUrl = $state('');
+	let sokKey = $state('');
+	let forget = $state<Record<NotificationTarget, boolean>>({
+		ntfy: false,
+		webhook: false,
+		sok: false
+	});
 	let busy = $state(false);
 	let error = $state('');
 	let testing = $state<NotificationTarget | null>(null);
@@ -30,6 +36,9 @@
 				url.trim() !== saved.webhook.url ||
 				ntfyToken !== '' ||
 				hookToken !== '' ||
+				sokUrl.trim() !== saved.sok.url ||
+				sokKey !== '' ||
+				forget.sok ||
 				forget.ntfy ||
 				forget.webhook)
 	);
@@ -42,8 +51,9 @@
 		server = s.ntfy.server;
 		topic = s.ntfy.topic;
 		url = s.webhook.url;
-		ntfyToken = hookToken = '';
-		forget = { ntfy: false, webhook: false };
+		sokUrl = s.sok.url;
+		ntfyToken = hookToken = sokKey = '';
+		forget = { ntfy: false, webhook: false, sok: false };
 	}
 
 	onMount(async () => {
@@ -77,6 +87,16 @@
 	const keepsHook = $derived(
 		!!saved?.webhook.hasToken && !forget.webhook && origin(url) === origin(saved.webhook.url)
 	);
+	const keepsSok = $derived(
+		!!saved?.sok.hasKey && !forget.sok && origin(sokUrl) === origin(saved.sok.url)
+	);
+
+	// What S.O.K answers, in words.
+	function reason(code: string): string {
+		if (code === 'wrong_key') return t('notify.sokWrongKey');
+		if (code === 'auto_sort_off') return t('notify.sokSortOff');
+		return t('notify.testFailed', { error: code });
+	}
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
@@ -88,7 +108,8 @@
 				await api.put<NotificationSettings>('/settings/notifications', {
 					lang,
 					ntfy: { server, topic, token: token(ntfyToken, 'ntfy') },
-					webhook: { url, token: token(hookToken, 'webhook') }
+					webhook: { url, token: token(hookToken, 'webhook') },
+					sok: { url: sokUrl, key: token(sokKey, 'sok') }
 				})
 			);
 			onsaved();
@@ -109,7 +130,7 @@
 			);
 			results[target] = {
 				ok: r.received,
-				text: r.received ? t('notify.testOk') : t('notify.testFailed', { error: r.error })
+				text: r.received ? t('notify.testOk') : reason(r.error)
 			};
 		} catch (err) {
 			results[target] = { ok: false, text: message(err) };
@@ -132,7 +153,7 @@
 			{/if}
 			{#if keeps}
 				<button class="btn btn-sm btn-ghost" type="button" onclick={() => (forget[target] = true)}
-					>{t('notify.removeToken')}</button
+					>{t(target === 'sok' ? 'notify.sokRemoveKey' : 'notify.removeToken')}</button
 				>
 			{/if}
 			{#if results[target]}
@@ -218,6 +239,36 @@
 			</div>
 			<p class="hint" id="n-url-hint">{t('notify.webhookHint')}</p>
 			{@render testRow('webhook', saved.webhook.url !== '', keepsHook)}
+
+			<h3>S.O.K Server</h3>
+			<div class="grid hook">
+				<div class="field">
+					<label for="n-sok-url">{t('notify.url')}</label>
+					<input
+						id="n-sok-url"
+						class="input"
+						type="url"
+						spellcheck="false"
+						autocomplete="off"
+						placeholder="http://sok:8080"
+						aria-describedby="n-sok-hint"
+						bind:value={sokUrl}
+					/>
+				</div>
+				<div class="field">
+					<label for="n-sok-key">{t('notify.sokKey')}</label>
+					<input
+						id="n-sok-key"
+						class="input"
+						type="password"
+						autocomplete="off"
+						placeholder={keepsSok ? t('notify.sokKeySaved') : ''}
+						bind:value={sokKey}
+					/>
+				</div>
+			</div>
+			<p class="hint" id="n-sok-hint">{t('notify.sokHint')}</p>
+			{@render testRow('sok', saved.sok.url !== '', keepsSok)}
 
 			<div class="lang">
 				<Line label={t('notify.lang')}>

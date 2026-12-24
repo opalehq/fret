@@ -1210,21 +1210,6 @@ func (q *Queries) SetPackagePosition(ctx context.Context, arg SetPackagePosition
 	return err
 }
 
-const setSegmentReceived = `-- name: SetSegmentReceived :exec
-UPDATE segments SET received = ? WHERE file_id = ? AND idx = ?
-`
-
-type SetSegmentReceivedParams struct {
-	Received int64
-	FileID   int64
-	Idx      int64
-}
-
-func (q *Queries) SetSegmentReceived(ctx context.Context, arg SetSegmentReceivedParams) error {
-	_, err := q.db.ExecContext(ctx, setSegmentReceived, arg.Received, arg.FileID, arg.Idx)
-	return err
-}
-
 const storePackage = `-- name: StorePackage :execrows
 UPDATE packages SET stored_at = ? WHERE id = ? AND stored_at = 0
 `

@@ -155,6 +155,13 @@ export const fr = {
 	'notify.webhook': 'Webhook',
 	'notify.url': 'Adresse',
 	'notify.webhookHint': 'Fret y envoie le résultat en JSON. Vide : pas de webhook.',
+	'notify.sokKey': 'Clé de tri',
+	'notify.sokKeySaved': 'enregistrée',
+	'notify.sokRemoveKey': 'Retirer la clé',
+	'notify.sokHint':
+		'Prévient S.O.K Server de ce qui est livré, et il le trie aussitôt. Crée la clé dans S.O.K, sous « Tri automatique ». Vide : S.O.K n’est pas prévenu.',
+	'notify.sokWrongKey': 'S.O.K refuse cette clé',
+	'notify.sokSortOff': 'Le tri automatique est désactivé dans S.O.K',
 	'notify.lang': 'Langue des messages',
 	'notify.test': 'Envoyer un test',
 	'notify.testOk': 'Reçu',
@@ -332,7 +339,7 @@ export const fr = {
 	'parcel.removeConfirm':
 		'Supprimer {number} ? Le transfert en cours et son fichier partiel seront effacés.',
 	'parcel.segments': 'Segments',
-	'parcel.segment': 'Segment {n}',
+	'parcel.connections': '{n} {n|connexion|connexions}',
 	'parcel.history': 'Historique de suivi',
 	'parcel.origin': "Lien d'origine :",
 	'package.title': 'Envoi',

@@ -189,7 +189,7 @@ func TestDownloadResume(t *testing.T) {
 	if err := os.WriteFile(path, append(append([]byte{}, data[:50_000]...), make([]byte, 150_000)...), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	segs := []*Segment{NewSegment(0, 99_999, 50_000), NewSegment(100_000, 199_999, 0)}
+	segs := []Segment{NewSegment(0, 99_999, 50_000), NewSegment(100_000, 199_999, 0)}
 	job := &Job{URL: srv.URL, Path: path, Size: 200_000, Segments: segs}
 	if err := NewClient("").Download(context.Background(), job); err != nil {
 		t.Fatal(err)
@@ -216,7 +216,11 @@ func TestDownloadCutThenResume(t *testing.T) {
 	var cut atomic.Bool
 	cut.Store(true)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if cut.Load() && r.Header.Get("Range") == "" {
+		if cut.Load() {
+			if r.Header.Get("Range") != "" {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
 			// Announces the whole file but cuts the connection after 80,000 bytes.
 			w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 			w.WriteHeader(http.StatusOK)
@@ -229,7 +233,9 @@ func TestDownloadCutThenResume(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "c.fret")
 	job := &Job{URL: srv.URL, Path: path, Size: 200_000, Segments: Plan(200_000, true, 1, 1)}
-	err := NewClient("").Download(context.Background(), job)
+	c := NewClient("")
+	c.RetryBase = time.Millisecond
+	err := c.Download(context.Background(), job)
 	if err == nil || KindOf(err) != KindTemporary {
 		t.Fatalf("cut: error %v", err)
 	}
@@ -238,7 +244,7 @@ func TestDownloadCutThenResume(t *testing.T) {
 	}
 
 	cut.Store(false)
-	if err := NewClient("").Download(context.Background(), job); err != nil {
+	if err := c.Download(context.Background(), job); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(readFile(t, path), data) {
@@ -249,7 +255,7 @@ func TestDownloadCutThenResume(t *testing.T) {
 func TestDownloadRangeIgnored(t *testing.T) {
 	data := payload(t, 100_000)
 	path := filepath.Join(t.TempDir(), "r.fret")
-	job := &Job{URL: plainServer(t, data).URL, Path: path, Size: 100_000, Segments: []*Segment{NewSegment(0, 99_999, 10_000)}}
+	job := &Job{URL: plainServer(t, data).URL, Path: path, Size: 100_000, Segments: []Segment{NewSegment(0, 99_999, 10_000)}}
 	err := NewClient("").Download(context.Background(), job)
 	if KindOf(err) != KindRange {
 		t.Fatalf("server without ranges during a resume: %v", err)
@@ -270,7 +276,7 @@ func TestDownloadStall(t *testing.T) {
 
 	c := NewClient("")
 	c.StallTimeout = 200 * time.Millisecond
-	job := &Job{URL: srv.URL, Path: filepath.Join(t.TempDir(), "x.fret"), Size: 1000, Segments: Plan(1000, true, 1, 1)}
+	job := &Job{URL: srv.URL, Path: filepath.Join(t.TempDir(), "x.fret"), Size: 1000, Segments: Plan(1000, true, 1, 1), NoRanges: true}
 	start := time.Now()
 	err := c.Download(context.Background(), job)
 	if KindOf(err) != KindTemporary || time.Since(start) > 5*time.Second {
@@ -426,9 +432,9 @@ func TestProbeAndDownloadEmptyFile(t *testing.T) {
 }
 
 func TestCheckpointBeforeDownload(t *testing.T) {
-	job := &Job{Segments: []*Segment{NewSegment(0, 99, 40), NewSegment(100, 199, 0)}}
+	job := &Job{Segments: []Segment{NewSegment(0, 99, 40), NewSegment(100, 199, 0)}}
 	got, err := job.Checkpoint()
-	if err != nil || len(got) != 2 || got[0] != 40 || got[1] != 0 {
+	if err != nil || len(got) != 2 || got[0].Received != 40 || got[1].Received != 0 {
 		t.Fatalf("checkpoint = %v, %v", got, err)
 	}
 }
@@ -454,7 +460,7 @@ func TestCheckpointDuringDownload(t *testing.T) {
 				t.Fatal("no checkpoint taken during the download")
 			}
 			got, err := job.Checkpoint()
-			if err != nil || got[0]+got[1] != 400_000 {
+			if err != nil || got[0].Received+got[1].Received != 400_000 {
 				t.Fatalf("checkpoint after the end = %v, %v", got, err)
 			}
 			return
@@ -467,9 +473,9 @@ func TestCheckpointDuringDownload(t *testing.T) {
 		taken++
 		// Every byte counted is already in the file, at its place.
 		file := readFile(t, path)
-		for i, s := range job.Segments {
-			if !bytes.Equal(file[s.Start:s.Start+got[i]], data[s.Start:s.Start+got[i]]) {
-				t.Fatalf("segment %d: %d bytes counted but not all written", i, got[i])
+		for i, s := range got {
+			if !bytes.Equal(file[s.Start:s.Start+s.Received], data[s.Start:s.Start+s.Received]) {
+				t.Fatalf("segment %d: %d bytes counted but not all written", i, s.Received)
 			}
 		}
 	}
@@ -486,13 +492,13 @@ func TestCheckpointAfterFailedDownload(t *testing.T) {
 	defer srv.Close()
 
 	path := filepath.Join(t.TempDir(), "f.fret")
-	job := &Job{URL: srv.URL, Path: path, Size: 100_000, Segments: Plan(100_000, true, 1, 1)}
+	job := &Job{URL: srv.URL, Path: path, Size: 100_000, Segments: Plan(100_000, true, 1, 1), NoRanges: true}
 	if err := NewClient("").Download(context.Background(), job); KindOf(err) != KindTemporary {
 		t.Fatalf("cut: error %v", err)
 	}
 	// The file was flushed and closed when the download stopped: the progress can be saved.
 	got, err := job.Checkpoint()
-	if err != nil || got[0] != 30_000 {
+	if err != nil || got[0].Received != 30_000 {
 		t.Fatalf("checkpoint after the cut = %v, %v", got, err)
 	}
 	if !bytes.Equal(readFile(t, path)[:30_000], data[:30_000]) {
@@ -523,7 +529,7 @@ func TestDownloadIfRange(t *testing.T) {
 	if err := os.WriteFile(path, data[:40_000], 0o600); err != nil {
 		t.Fatal(err)
 	}
-	job := &Job{URL: srv.URL, Path: path, Size: 100_000, Segments: []*Segment{NewSegment(0, 99_999, 40_000)}, IfRange: info.Validator()}
+	job := &Job{URL: srv.URL, Path: path, Size: 100_000, Segments: []Segment{NewSegment(0, 99_999, 40_000)}, IfRange: info.Validator()}
 	if err := NewClient("").Download(context.Background(), job); err != nil {
 		t.Fatal(err)
 	}
@@ -533,7 +539,7 @@ func TestDownloadIfRange(t *testing.T) {
 
 	// The file changed since the probe: the server sends the whole file, the resume stops.
 	etag.Store(`"v2"`)
-	job = &Job{URL: srv.URL, Path: path, Size: 100_000, Segments: []*Segment{NewSegment(0, 99_999, 40_000)}, IfRange: info.Validator()}
+	job = &Job{URL: srv.URL, Path: path, Size: 100_000, Segments: []Segment{NewSegment(0, 99_999, 40_000)}, IfRange: info.Validator()}
 	if err := NewClient("").Download(context.Background(), job); KindOf(err) != KindRange {
 		t.Fatalf("file changed: error %v, want KindRange", err)
 	}

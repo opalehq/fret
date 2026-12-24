@@ -213,6 +213,23 @@
 		return t(key, args);
 	}
 	const history = $derived(detail ? [...detail.history].reverse() : []);
+	const connections = $derived(
+		file?.status === 'downloading' ? (detail?.segments.filter((s) => s.active).length ?? 0) : 0
+	);
+	// Received parts of the file, in percent of its size. Without a size there is nothing to place.
+	const pieces = $derived.by(() => {
+		const segments = detail?.segments ?? [];
+		const size = (segments.at(-1)?.end ?? -1) + 1;
+		if (size <= 0) return [];
+		return segments
+			.filter((s) => s.received > 0)
+			.map((s) => ({
+				start: s.start,
+				active: s.active && connections > 0,
+				left: (s.start / size) * 100,
+				width: (s.received / size) * 100
+			}));
+	});
 	const toneClass = (ev: EventView) => toneOf(ev.status);
 
 	useScene(() => (detail && file ? stage : null));
@@ -322,17 +339,17 @@
 			{#if detail.segments.length > 1 || (detail.segments.length && file.status === 'downloading')}
 				<section aria-labelledby="segs-title">
 					<h2 class="caps head" id="segs-title">
-						<span>{t('parcel.segments')}</span><span class="mono">{detail.segments.length}</span>
+						<span>{t('parcel.segments')}</span>
+						<span class="mono"
+							>{connections ? t('parcel.connections', { n: connections }) : pct(p)}</span
+						>
 					</h2>
-					{#each detail.segments as s (s.index)}
-						{@const len = s.end >= 0 ? s.end - s.start + 1 : -1}
-						{@const sp = len > 0 ? percent(s.received, len) : 0}
-						<div class="seg">
-							<span>{t('parcel.segment', { n: s.index + 1 })}</span>
-							<span class="track"><i style:width="{sp}%"></i></span>
-							<span class="mono">{len > 0 ? pct(sp) : bytes(s.received)}</span>
-						</div>
-					{/each}
+					<!-- The file from its first byte to its last: each piece fills up where it is received. -->
+					<div class="map" role="img" aria-label="{t('parcel.received')} {pct(p)}">
+						{#each pieces as s (s.start)}
+							<i class:active={s.active} style:left="{s.left}%" style:width="{s.width}%"></i>
+						{/each}
+					</div>
 				</section>
 			{/if}
 
@@ -528,35 +545,28 @@
 	.sub {
 		margin: 16px 0 10px;
 	}
-	.seg {
-		display: flex;
-		align-items: center;
-		gap: 16px;
-		padding: 10px 0;
-		border-bottom: 1px solid var(--line);
-		font-size: 13px;
-		color: var(--text-2);
-	}
-	.seg > span:first-child {
-		width: 84px;
-	}
-	.track {
-		flex: 1;
-		height: 2px;
-		border-radius: 2px;
+	.map {
+		position: relative;
+		height: 12px;
+		margin-top: 14px;
+		overflow: hidden;
+		border-radius: 3px;
 		background: var(--track);
 	}
-	.track i {
-		display: block;
-		height: 2px;
-		border-radius: 2px;
+	.map i {
+		position: absolute;
+		inset-block: 0;
 		background: var(--accent);
+		transition: width 1s linear;
 	}
-	.seg .mono {
-		width: 44px;
-		text-align: right;
-		font-size: 12px;
-		color: var(--text);
+	/* Where a connection is writing now. */
+	.map .active {
+		border-right: 2px solid var(--text);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.map i {
+			transition: none;
+		}
 	}
 	.prio {
 		display: flex;

@@ -12,7 +12,8 @@ Every file is a **parcel** with a number (`FR-0042`) that never changes, and eve
   and when it was registered; under it, what has been received and the expected time of arrival.
 - **Reason**: when the parcel is held or failed, the message of the service or of Fret that explains
   why.
-- **Segments**: the parts of the file downloaded in parallel, each with its own progress.
+- **Segments**: the file from its first byte to its last, filled where it is received, with the number of
+  connections at work. A connection that has finished its part takes half of the largest one left.
 - **Tracking history**: every step with its time, from "Registered at the dock" to "Delivered to the
   warehouse" and "Unpacked".
 - **Original link**: the link the parcel came from.

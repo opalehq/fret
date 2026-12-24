@@ -20,6 +20,10 @@ const (
 	chunkSize = 64 << 10 // read size, and unit taken from the gauge
 	// LimiterBurst is the minimum burst of a limiter passed to Download (at least one read chunk).
 	LimiterBurst = 4 * chunkSize
+
+	retryMax   = 30 * time.Second // longest wait between two tries of a segment
+	maxStrikes = 4                // failures in a row, with no other connection left, before giving up
+	minSplit   = 256 << 10        // smallest range given to an idle connection
 )
 
 // Client downloads over HTTP.
@@ -28,6 +32,11 @@ type Client struct {
 	userAgent string
 	// StallTimeout interrupts a segment that receives nothing for this long.
 	StallTimeout time.Duration
+	// RetryBase is the delay before a failed segment is tried again, doubled while nothing comes.
+	RetryBase time.Duration
+	// WidenAfter is the delay before a download whose extra connections were refused tries one more,
+	// doubled each time it is refused again.
+	WidenAfter time.Duration
 }
 
 // NewClient creates a client with timeouts suited to large files: no global limit,
@@ -41,6 +50,8 @@ func NewClient(userAgent string) *Client {
 		http:         &http.Client{Transport: tr},
 		userAgent:    userAgent,
 		StallTimeout: 60 * time.Second,
+		RetryBase:    time.Second,
+		WidenAfter:   10 * time.Second,
 	}
 }
 
@@ -62,69 +73,19 @@ func (c *Client) newRequest(ctx context.Context, rawURL string, header http.Head
 	return req, nil
 }
 
-// Segment is a byte range [Start, End] (End inclusive) of which Received bytes are already written.
-// End is -1 for a stream of unknown size, downloaded in one piece.
-type Segment struct {
-	Start, End int64
-	received   atomic.Int64
-}
-
-// NewSegment creates a segment with its initial progress.
-func NewSegment(start, end, received int64) *Segment {
-	s := &Segment{Start: start, End: end}
-	s.received.Store(received)
-	return s
-}
-
-// Received returns the number of bytes written for this segment.
-func (s *Segment) Received() int64 { return s.received.Load() }
-
-// Len returns the segment size, or -1 if it is unknown.
-func (s *Segment) Len() int64 {
-	if s.End < 0 {
-		return -1
-	}
-	return s.End - s.Start + 1
-}
-
-// Done reports whether the segment is complete.
-func (s *Segment) Done() bool {
-	return s.End >= 0 && s.Received() >= s.Len()
-}
-
-// Plan splits a file into segments. Without range support or without a size, a single stream.
-// Small files are not split: below minSegment bytes per segment it does not help.
-func Plan(size int64, acceptRanges bool, maxSegments int, minSegment int64) []*Segment {
-	if size < 0 {
-		return []*Segment{NewSegment(0, -1, 0)}
-	}
-	if size == 0 {
-		return []*Segment{NewSegment(0, -1, 0)}
-	}
-	n := int64(1)
-	if acceptRanges && maxSegments > 1 && minSegment > 0 {
-		n = min(int64(maxSegments), size/minSegment)
-		n = max(n, 1)
-	}
-	segs := make([]*Segment, 0, n)
-	part := size / n
-	for i := range n {
-		start := i * part
-		end := start + part - 1
-		if i == n-1 {
-			end = size - 1
-		}
-		segs = append(segs, NewSegment(start, end, 0))
-	}
-	return segs
-}
-
 // Job describes a download into path.
 type Job struct {
 	URL      string
 	Path     string // working file (.fret), created or resumed
 	Size     int64  // -1 if unknown
-	Segments []*Segment
+	Segments []Segment
+	// Connections is how many connections may fetch the file at once (see Connections). 0 is one per
+	// segment to fetch.
+	Connections int
+	// MinSplit is the smallest range given to a connection that has nothing left to do (default 256 KiB).
+	MinSplit int64
+	// NoRanges tells that the server only sends whole files: a failure cannot be resumed.
+	NoRanges bool
 	Limiter  *rate.Limiter // shared gauge, burst ≥ LimiterBurst; nil = no limit
 	Header   http.Header   // headers expected by the server (cookie, authorisation…), or nil
 	// IfRange, when set, is sent as If-Range with every range request (Info.Validator): a server
@@ -137,29 +98,45 @@ type Job struct {
 	mu      sync.Mutex
 	file    *os.File // working file while Download runs, nil otherwise
 	syncErr error    // the last download could not flush the file to disk
+
+	once    sync.Once
+	tab     *table
+	learned atomic.Int64
 }
+
+// table is made from Segments the first time it is needed.
+func (j *Job) table() *table {
+	j.once.Do(func() { j.tab = newTable(j.Segments) })
+	return j.tab
+}
+
+// Snapshot returns the segments as they are now, in the order they were made. Their number grows
+// during the download.
+func (j *Job) Snapshot() []Segment { return j.table().snapshot() }
 
 // Received returns the total number of bytes written.
 func (j *Job) Received() int64 {
 	var n int64
-	for _, s := range j.Segments {
-		n += s.Received()
+	for _, s := range j.Snapshot() {
+		n += s.Received
 	}
 	return n
 }
 
-// Checkpoint returns the progress of each segment that is safely on disk, to be saved.
-// It reads the counts first, then flushes the working file: every byte counted was written
+// Limit returns the number of connections the server accepted when it kept refusing more of them,
+// 0 if it did not.
+func (j *Job) Limit() int { return int(j.learned.Load()) }
+
+// Checkpoint returns the segments with the progress that is safely on disk, to be saved together:
+// a split changes two of them.
+// It reads the segments first, then flushes the working file: every byte counted was written
 // before the flush, so the saved state never gets ahead of the data after a power cut.
-// Outside Download the file was flushed when the download ended, and the counts are returned
+// Outside Download the file was flushed when the download ended, and the segments are returned
 // as they are, unless that flush failed.
-func (j *Job) Checkpoint() ([]int64, error) {
+func (j *Job) Checkpoint() ([]Segment, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	counts := make([]int64, len(j.Segments))
-	for i, s := range j.Segments {
-		counts[i] = s.Received()
-	}
+	segs := j.Snapshot()
 	switch {
 	case j.file != nil:
 		if err := j.file.Sync(); err != nil {
@@ -168,7 +145,7 @@ func (j *Job) Checkpoint() ([]int64, error) {
 	case j.syncErr != nil:
 		return nil, j.syncErr
 	}
-	return counts, nil
+	return segs, nil
 }
 
 // attach makes f the working file that Checkpoint flushes.
@@ -195,6 +172,12 @@ func (j *Job) detach() error {
 }
 
 // Download fetches the unfinished segments in parallel and writes each at its place in Path.
+//
+// Every connection stays busy until the last byte: one that has nothing left takes half of the
+// largest remaining range. A segment that fails is tried again on its own while the others go on.
+// When the server refuses an extra connection, the download goes on with the ones that work.
+// It fails when no connection makes progress any more.
+//
 // On error, segments keep their progress: a new call resumes where they were
 // (except streams of unknown size, which start over).
 func (c *Client) Download(ctx context.Context, job *Job) (err error) {
@@ -217,45 +200,159 @@ func (c *Client) Download(ctx context.Context, job *Job) (err error) {
 			}
 		}
 	}
-
-	ctx, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
-
-	var wg sync.WaitGroup
-	for _, seg := range job.Segments {
-		if seg.Done() {
-			continue
-		}
+	tab := job.table()
+	for i, seg := range tab.snapshot() {
 		if seg.End < 0 {
 			// Stream without ranges: cannot resume, start over.
-			seg.received.Store(0)
+			tab.reset(i)
 			if err := f.Truncate(0); err != nil {
 				return permanent(fmt.Errorf("resetting the file: %w", err))
 			}
-		}
-		wg.Go(func() {
-			if err := c.fetchSegment(ctx, job, f, seg); err != nil {
-				cancel(err) // a failing segment stops the others
-			}
-		})
-	}
-	wg.Wait()
-
-	if err := context.Cause(ctx); err != nil && !errors.Is(err, context.Canceled) {
-		return err
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	for _, s := range job.Segments {
-		if s.End >= 0 && !s.Done() {
-			return temporary(errors.New("incomplete transfer"))
+			return c.fetchSegment(ctx, job, f, i).err
 		}
 	}
-	return nil
+	return c.fetchAll(ctx, job, f)
 }
 
-func (c *Client) fetchSegment(ctx context.Context, job *Job, f *os.File, seg *Segment) error {
+// outcome is how a connection ended.
+type outcome struct {
+	seg      int
+	received int64
+	err      error
+}
+
+// fetchAll shares the segments between the connections until the file is complete.
+func (c *Client) fetchAll(ctx context.Context, job *Job, f *os.File) error {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+
+	tab := job.table()
+	conns := job.Connections
+	if conns <= 0 {
+		for _, s := range tab.snapshot() {
+			if !s.Done() {
+				conns++
+			}
+		}
+	}
+	conns = max(conns, 1)
+	if job.NoRanges {
+		conns = 1
+	}
+	split := job.MinSplit
+	if split <= 0 {
+		split = minSplit
+	}
+
+	var (
+		results = make(chan outcome)
+		active  int
+		allowed = conns // lowered when the server refuses connections
+		refused bool    // the server itself turned a connection away
+		widened bool    // the last connection added was one more than what worked
+		strikes int
+		widenIn = c.WidenAfter
+		widenAt time.Time
+	)
+	defer func() {
+		// Fewer connections than asked ever received something: that is what the server accepts.
+		if n := tab.mostReceiving(); refused && n > 0 && n < conns {
+			job.learned.Store(int64(n))
+		}
+	}()
+	stop := func(err error) error {
+		cancel(err)
+		for ; active > 0; active-- {
+			tab.release((<-results).seg)
+		}
+		return err
+	}
+
+	for {
+		now := time.Now()
+		if allowed < conns && !now.Before(widenAt) {
+			allowed++
+			widened = true
+			widenAt = now.Add(widenIn)
+		}
+		for active < allowed {
+			i, ok := tab.claim(now, split)
+			if !ok {
+				break
+			}
+			active++
+			go func() { results <- c.fetchSegment(ctx, job, f, i) }()
+		}
+		if active == 0 && tab.done() {
+			return nil
+		}
+
+		// Wake up for the next retry if a connection is free for it, or to try one more connection.
+		var timer <-chan time.Time
+		if active < allowed {
+			if d, ok := tab.wait(now); ok {
+				timer = time.After(d)
+			}
+		} else if allowed < conns {
+			timer = time.After(widenAt.Sub(now))
+		}
+
+		select {
+		case <-ctx.Done():
+			return stop(context.Cause(ctx))
+		case <-timer:
+			continue
+		case r := <-results:
+			active--
+			if r.received > 0 {
+				strikes = 0
+			}
+			if r.err == nil {
+				tab.release(r.seg)
+				continue
+			}
+			if ctx.Err() != nil {
+				tab.release(r.seg)
+				return stop(context.Cause(ctx))
+			}
+			if k := KindOf(r.err); k == KindRange || k == KindPermanent || job.NoRanges {
+				tab.release(r.seg)
+				return stop(r.err)
+			}
+			tab.postpone(r.seg, time.Now(), c.RetryBase, r.received > 0)
+			if active == 0 {
+				if strikes++; strikes >= maxStrikes {
+					return r.err
+				}
+			}
+			if r.received == 0 && conns > 1 {
+				// Refused while others may work: go on with those, and try one more later.
+				if widened {
+					widenIn = min(2*widenIn, 30*c.WidenAfter)
+				}
+				widened = false
+				// A network that is down says nothing about the server.
+				var op *net.OpError
+				if !errors.As(r.err, &op) || op.Op != "dial" {
+					refused = true
+				}
+				allowed = max(active, 1)
+				widenAt = time.Now().Add(widenIn)
+			}
+		}
+	}
+}
+
+// fetchSegment runs one connection, until the end of its segment. The end may come closer meanwhile.
+func (c *Client) fetchSegment(ctx context.Context, job *Job, f *os.File, i int) outcome {
+	before := job.table().get(i).Received
+	err := c.receive(ctx, job, f, i)
+	return outcome{seg: i, received: job.table().get(i).Received - before, err: err}
+}
+
+func (c *Client) receive(ctx context.Context, job *Job, f *os.File, i int) error {
+	tab := job.table()
+	seg := tab.get(i)
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
@@ -263,7 +360,7 @@ func (c *Client) fetchSegment(ctx context.Context, job *Job, f *os.File, seg *Se
 	if err != nil {
 		return err
 	}
-	from := seg.Start + seg.Received()
+	from := seg.Start + seg.Received
 	ranged := seg.End >= 0 && (from > 0 || seg.End < job.Size-1)
 	if ranged {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", from, seg.End))
@@ -279,8 +376,15 @@ func (c *Client) fetchSegment(ctx context.Context, job *Job, f *os.File, seg *Se
 		}
 		return temporary(fmt.Errorf("connection: %w", err))
 	}
-	defer drainClose(resp)
+	// Not drained: a silent server would block the wait, and a segment read to its end leaves
+	// the connection reusable anyway.
+	defer func() { _ = resp.Body.Close() }()
 	if err := statusError(resp); err != nil {
+		if KindOf(err) == KindOffline {
+			// The file was there a moment ago: this connection is one too many, or the link has
+			// expired. The next attempt asks for a new link, and its probe tells a dead one.
+			return temporary(err)
+		}
 		return err
 	}
 
@@ -312,7 +416,7 @@ func (c *Client) fetchSegment(ctx context.Context, job *Job, f *os.File, seg *Se
 	off := from
 	for {
 		want := len(buf)
-		if seg.End >= 0 {
+		if seg = tab.get(i); seg.End >= 0 {
 			left := seg.End - off + 1
 			if left <= 0 {
 				return nil
@@ -336,11 +440,15 @@ func (c *Client) fetchSegment(ctx context.Context, job *Job, f *os.File, seg *Se
 			if _, err := f.WriteAt(buf[:n], off); err != nil {
 				return permanent(fmt.Errorf("writing to disk: %w", err))
 			}
+			if off == from {
+				tab.receiving(1)
+				defer tab.receiving(-1)
+			}
 			off += int64(n)
-			seg.received.Add(int64(n))
+			tab.add(i, int64(n))
 		}
 		if errors.Is(rerr, io.EOF) {
-			if seg.End >= 0 && off <= seg.End {
+			if seg = tab.get(i); seg.End >= 0 && off <= seg.End {
 				return temporary(errors.New("connection cut before the end of the segment"))
 			}
 			return nil

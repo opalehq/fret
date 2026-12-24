@@ -126,7 +126,12 @@ func (m *Manager) work(ctx context.Context, j *job) {
 
 	// 4. Segments: resume if the saved state still matches the remote file.
 	work := final + workSuffix
-	segs, err := m.prepareSegments(ctx, f, info, work, res.MaxSegments)
+	service := f.Hoster
+	if res.Via != "" {
+		service = res.Via
+	}
+	conns := m.connections(info, res.MaxSegments, service)
+	segs, err := m.prepareSegments(ctx, f, info, work, conns)
 	if err != nil {
 		fail(err)
 		return
@@ -140,11 +145,15 @@ func (m *Manager) work(ctx context.Context, j *job) {
 	status = core.StatusDownloading
 	dl := &transfer.Job{
 		URL: info.URL, Path: work, Size: info.Size, Segments: segs, Limiter: m.limiter,
-		Header: res.Header, Decrypt: res.Decrypt, IfRange: info.Validator(),
+		Connections: conns, NoRanges: !info.AcceptRanges, Header: res.Header, Decrypt: res.Decrypt, IfRange: info.Validator(),
 	}
 	j.dl.Store(dl)
 	err = m.opts.Client.Download(ctx, dl)
-	m.persist(context.WithoutCancel(ctx), j)
+	m.persist(context.WithoutCancel(ctx), j, true)
+	if n := dl.Limit(); n > 0 {
+		m.limits.learn(service, n, m.now())
+		m.log.Info("connection limit learned", "service", service, "connections", n)
+	}
 	if err != nil {
 		if transfer.KindOf(err) == transfer.KindRange && context.Cause(ctx) == nil {
 			// The server no longer allows resuming, or the file changed since the probe: start over from zero.
@@ -201,15 +210,30 @@ func (m *Manager) reserve(path string, id int64) int64 {
 	return 0
 }
 
+// connections returns how many connections may carry a file: the setting, the limit announced by
+// the service, the one learned from it, and what the size deserves.
+func (m *Manager) connections(info transfer.Info, maxByService int, service string) int {
+	m.mu.Lock()
+	n := m.settings.Segments
+	m.mu.Unlock()
+	if maxByService > 0 {
+		n = min(n, maxByService)
+	}
+	if learned := m.limits.get(service, m.now()); learned > 0 {
+		n = min(n, learned)
+	}
+	return transfer.Connections(info.Size, info.AcceptRanges, n, m.opts.MinSegmentSize)
+}
+
 // prepareSegments resumes the saved segments if they are still valid, otherwise creates new ones.
-func (m *Manager) prepareSegments(ctx context.Context, f db.File, info transfer.Info, work string, maxByService int) ([]*transfer.Segment, error) {
+func (m *Manager) prepareSegments(ctx context.Context, f db.File, info transfer.Info, work string, conns int) ([]transfer.Segment, error) {
 	saved, err := m.st.ListSegments(ctx, f.ID)
 	if err != nil {
 		return nil, err
 	}
 	if len(saved) > 0 && info.AcceptRanges && f.Size == info.Size && fileExists(work) {
 		if !versionChanged(f, info) {
-			segs := make([]*transfer.Segment, len(saved))
+			segs := make([]transfer.Segment, len(saved))
 			for i, s := range saved {
 				segs[i] = transfer.NewSegment(s.Start, s.End, s.Received)
 			}
@@ -223,22 +247,11 @@ func (m *Manager) prepareSegments(ctx context.Context, f db.File, info transfer.
 		m.log.Info("remote file changed, starting over", "file", core.ParcelNumber(f.ID))
 	}
 
-	m.mu.Lock()
-	maxSegs := m.settings.Segments
-	m.mu.Unlock()
-	if maxByService > 0 {
-		maxSegs = min(maxSegs, maxByService)
-	}
-	segs := transfer.Plan(info.Size, info.AcceptRanges, maxSegs, m.opts.MinSegmentSize)
+	segs := transfer.Plan(info.Size, info.AcceptRanges, conns, m.opts.MinSegmentSize)
 	_ = os.Remove(work)
 	err = m.st.Tx(ctx, func(q *db.Queries) error {
-		if err := q.DeleteSegments(ctx, f.ID); err != nil {
+		if err := saveSegments(ctx, q, f.ID, segs); err != nil {
 			return err
-		}
-		for i, s := range segs {
-			if err := q.InsertSegment(ctx, db.InsertSegmentParams{FileID: f.ID, Idx: int64(i), Start: s.Start, End: s.End}); err != nil {
-				return err
-			}
 		}
 		return q.SetFileReceived(ctx, db.SetFileReceivedParams{Received: 0, UpdatedAt: m.now().Unix(), ID: f.ID})
 	})

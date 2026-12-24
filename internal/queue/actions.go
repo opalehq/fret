@@ -1,6 +1,7 @@
 package queue
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -8,6 +9,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/opalehq/fret/internal/core"
@@ -274,21 +276,21 @@ func (m *Manager) Detail(ctx context.Context, id int64) (FileDetail, error) {
 	}
 	d := FileDetail{File: m.liveFileView(f), Package: pkg, Segments: []SegmentView{}, History: []EventView{}}
 
-	// Segment progress: in memory while the file is in transit, otherwise as saved.
-	var live []*transfer.Segment
+	// Segments in the order of the file: in memory while it is in transit, otherwise as saved.
+	parts := make([]transfer.Segment, 0, len(segs))
+	for _, s := range segs {
+		parts = append(parts, transfer.NewSegment(s.Start, s.End, s.Received))
+	}
 	m.mu.Lock()
 	if j, ok := m.jobs[id]; ok {
 		if dl := j.dl.Load(); dl != nil {
-			live = dl.Segments
+			parts = dl.Snapshot()
 		}
 	}
 	m.mu.Unlock()
-	for i, s := range segs {
-		received := s.Received
-		if i < len(live) {
-			received = live[i].Received()
-		}
-		d.Segments = append(d.Segments, SegmentView{Index: s.Idx, Start: s.Start, End: s.End, Received: received})
+	slices.SortFunc(parts, func(a, b transfer.Segment) int { return cmp.Compare(a.Start, b.Start) })
+	for i, s := range parts {
+		d.Segments = append(d.Segments, SegmentView{Index: int64(i), Start: s.Start, End: s.End, Received: s.Received, Active: s.Active})
 	}
 	for _, e := range evs {
 		ev := EventView{Status: core.Status(e.Status), Code: e.Code, Message: e.Message, At: unix(e.CreatedAt), Args: map[string]string{}}
