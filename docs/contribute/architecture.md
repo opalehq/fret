@@ -58,7 +58,7 @@ internal/
   accounts/            encrypted accounts, periodic checks, forwarder host lists
   clicknload/          collection server (Click'n'Load)
   unpack/              archive detection and safe extraction
-  notify/              notifications: settings, texts, sending to ntfy and a webhook
+  notify/              notifications: settings, texts, sending to ntfy, a webhook and S.O.K Server
   disk/                free and total space of the warehouse disk
   auth/                password, sessions, API tokens
   secret/              data/secret.key and AES-256-GCM encryption
@@ -133,7 +133,8 @@ size, rename, then signal the unpacker. Failures are classified (see below).
 
 **Failures**: network errors, `5xx`, `408` and `429` are retried after 10 s, doubled at each attempt (10,
 20, 40, 80 s), or later if the service asks for it; after 5 attempts the parcel is held. `404`, `410` and
-other `4xx` are returns to sender. Plugin errors carry their kind (`plugin.ErrorKind`), which maps to
+other `4xx` are returns to sender when the probe gets them (see [The downloader](#the-downloader) for a
+transfer under way). Plugin errors carry their kind (`plugin.ErrorKind`), which maps to
 customs, held, return to sender or retry.
 
 **Restart**: at startup, parcels left in `resolving`, `waiting` or `downloading` go back to `queued`
@@ -156,12 +157,13 @@ progress is grouped and published 4 times per second. The SSE handler forwards t
 - **A segment that fails is tried again on its own**, after 1 s, doubled up to 30 s while nothing
   comes, and the others go on. The parcel fails when its last connection fails four times in a row
   with nothing received. A `403` or `404` during the transfer is a temporary failure: the link worked
-  a moment ago, so the next attempt asks for a new one, and its probe tells a dead link.
+  a moment ago, so the next attempt asks for a new one, and its probe tells a dead link. A server
+  without ranges, or one that refuses a range, fails the parcel at once: there is nothing to resume.
 - **Refused connections.** One that ends before any byte (`429`, `503`, `403`, a reset) lowers the
   download to the connections that work. One more is tried after 10 s, less and less often. If the
   server never served as many as asked, `Job.Limit` says how many it did, and the queue starts the
-  next parcels of that carrier or forwarder below it for 24 hours (`hostLimits`, in memory only). A
-  network that is down teaches nothing.
+  next parcels of that carrier or forwarder with no more than that for 24 hours (`hostLimits`, in
+  memory only). A connection that cannot be opened at all teaches nothing: the network may be down.
 - The `.fret` file is created at its final size; each segment writes at its own offset. Progress is
   saved every 3 seconds, so a crash loses at most a few seconds.
 - Saved progress never gets ahead of the disk: each save reads the segment counts, flushes the file

@@ -51,9 +51,9 @@ speed and the time left.
 ## 5. Follow a parcel
 
 Click a parcel: its label shows on the right, stamped at each step. **Open the parcel** opens its page:
-its segments being downloaded side by side, and its **tracking history**, step by step.
+its segments filling up in one bar, and its **tracking history**, step by step.
 
-![Parcel detail: four live segments, the tracking history and the stamped label](../screenshots/parcel-dark.png)
+![Parcel detail: its segments filling up in one bar, the tracking history and the stamped label](../screenshots/parcel-dark.png)
 
 When the parcel arrives, it is checked (**Inspection on arrival**), then **Delivered** to the
 warehouse. If it was an archive, it is **unpacked** as soon as all of its volumes are in.

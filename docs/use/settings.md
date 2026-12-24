@@ -23,7 +23,7 @@ The **gauge** is the maximum total speed of the dock, shared by every transfer. 
 - **Segments per parcel**: how many parallel connections a large parcel may use, 1 to 16. Default: 4.
   A service may allow fewer (free 1fichier and free Pixeldrain accept a single one; Real-Debrid states
   its own maximum),
-  and small files use fewer segments (each segment is at least 8 MiB). When a service refuses some of the
+  and small files use fewer connections (one per 8 MiB). When a service refuses some of the
   connections, Fret goes on with the others and starts its next parcels with as many, for 24 hours or
   until it restarts.
 - **Dock open**: when off, no parcel leaves and the parcels in transit go back to the dock with their
@@ -62,7 +62,8 @@ Named folders of the warehouse, with the rules that sort shipments into them: se
 
 ## Notifications
 
-One message when a shipment is over, through ntfy or a webhook: see [Notifications](notifications.md).
+One message when a shipment is over, through ntfy or a webhook, and S.O.K Server told what to
+sort: see [Notifications](notifications.md).
 
 ## Appearance
 
