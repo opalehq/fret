@@ -324,7 +324,7 @@ export const es = {
 		'¿Quitar {number} del muelle? El archivo entregado se queda en el almacén.',
 	'parcel.removeConfirm': '¿Eliminar {number}? La transferencia y su archivo parcial se borrarán.',
 	'parcel.segments': 'Segmentos',
-	'parcel.segment': 'Segmento {n}',
+	'parcel.connections': '{n} {n|conexión|conexiones}',
 	'parcel.history': 'Historial de seguimiento',
 	'parcel.origin': 'Enlace de origen:',
 	'package.title': 'Envío',

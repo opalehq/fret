@@ -326,7 +326,7 @@ export const pl = {
 	'parcel.removeDelivered': 'Zdjąć {number} z rampy? Doręczony plik zostanie w magazynie.',
 	'parcel.removeConfirm': 'Usunąć {number}? Transfer i jego niepełny plik zostaną skasowane.',
 	'parcel.segments': 'Segmenty',
-	'parcel.segment': 'Segment {n}',
+	'parcel.connections': '{n} {n|połączenie|połączenia|połączeń}',
 	'parcel.history': 'Historia przesyłki',
 	'parcel.origin': 'Oryginalny link:',
 	'package.title': 'Przesyłka',

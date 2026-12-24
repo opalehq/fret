@@ -326,7 +326,7 @@ export const it = {
 	'parcel.removeConfirm':
 		'Eliminare {number}? Il trasferimento e il suo file parziale verranno cancellati.',
 	'parcel.segments': 'Segmenti',
-	'parcel.segment': 'Segmento {n}',
+	'parcel.connections': '{n} {n|connessione|connessioni}',
 	'parcel.history': 'Storico del tracciamento',
 	'parcel.origin': 'Link originale:',
 	'package.title': 'Spedizione',

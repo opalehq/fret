@@ -332,7 +332,7 @@ export const fr = {
 	'parcel.removeConfirm':
 		'Supprimer {number} ? Le transfert en cours et son fichier partiel seront effacés.',
 	'parcel.segments': 'Segments',
-	'parcel.segment': 'Segment {n}',
+	'parcel.connections': '{n} {n|connexion|connexions}',
 	'parcel.history': 'Historique de suivi',
 	'parcel.origin': "Lien d'origine :",
 	'package.title': 'Envoi',

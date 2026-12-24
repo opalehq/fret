@@ -326,7 +326,7 @@ export const ru = {
 	'parcel.removeDelivered': 'Убрать {number} с рампы? Доставленный файл останется на складе.',
 	'parcel.removeConfirm': 'Удалить {number}? Передача и её неполный файл будут стёрты.',
 	'parcel.segments': 'Сегменты',
-	'parcel.segment': 'Сегмент {n}',
+	'parcel.connections': '{n} {n|соединение|соединения|соединений}',
 	'parcel.history': 'История отслеживания',
 	'parcel.origin': 'Исходная ссылка:',
 	'package.title': 'Отправление',

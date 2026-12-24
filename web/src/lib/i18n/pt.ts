@@ -326,7 +326,7 @@ export const pt = {
 	'parcel.removeConfirm':
 		'Eliminar {number}? A transferência e o seu ficheiro parcial vão ser apagados.',
 	'parcel.segments': 'Segmentos',
-	'parcel.segment': 'Segmento {n}',
+	'parcel.connections': '{n} {n|ligação|ligações}',
 	'parcel.history': 'Histórico de seguimento',
 	'parcel.origin': 'Ligação original:',
 	'package.title': 'Envio',

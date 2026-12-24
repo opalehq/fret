@@ -325,7 +325,7 @@ export const de = {
 	'parcel.removeDelivered': '{number} von der Rampe nehmen? Die zugestellte Datei bleibt im Lager.',
 	'parcel.removeConfirm': '{number} löschen? Die Übertragung und ihre Teildatei werden entfernt.',
 	'parcel.segments': 'Segmente',
-	'parcel.segment': 'Segment {n}',
+	'parcel.connections': '{n} {n|Verbindung|Verbindungen}',
 	'parcel.history': 'Sendungsverlauf',
 	'parcel.origin': 'Ursprünglicher Link:',
 	'package.title': 'Sendung',

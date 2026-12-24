@@ -152,6 +152,7 @@ export interface SegmentView {
 	start: number;
 	end: number;
 	received: number;
+	active: boolean; // a connection is fetching it now
 }
 
 export interface EventView {

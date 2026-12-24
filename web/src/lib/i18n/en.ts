@@ -324,7 +324,7 @@ export const en = {
 		'Remove {number} from the dock? The delivered file stays in the warehouse.',
 	'parcel.removeConfirm': 'Delete {number}? The transfer and its partial file will be erased.',
 	'parcel.segments': 'Segments',
-	'parcel.segment': 'Segment {n}',
+	'parcel.connections': '{n} {n|connection|connections}',
 	'parcel.history': 'Tracking history',
 	'parcel.origin': 'Original link:',
 	'package.title': 'Shipment',
