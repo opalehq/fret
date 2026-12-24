@@ -226,6 +226,11 @@ later otherwise (30 s, doubled up to an hour, given up after a day). A crash bet
 removal sends a message twice, hence the `id` of the webhook. The texts of ntfy are in
 `internal/notify/texts.go`, in the eight languages: nobody has the interface open when they leave.
 
+**S.O.K Server** is a third target (`sok.go`): one message holds the first-level names the shipment placed
+in its folder (`placed`), and each becomes a `POST /api/sort-now`. Names, not the folder: S.O.K may watch
+that very folder, and only finds what is inside its sources. `not_found` counts as received (S.O.K may have
+sorted the file itself meanwhile), `auto_sort_off` drops the message, the rest is tried again.
+
 ## The warehouse
 
 A shipment is storable when every parcel is `finished` or `duplicate`. The dock queries only see

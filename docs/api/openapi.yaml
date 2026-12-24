@@ -697,6 +697,12 @@ paths:
                   properties:
                     url: { type: string, description: "Empty: off" }
                     token: { type: [string, "null"], writeOnly: true, description: "Sent as a Bearer token. Null keeps the saved one if the server is the same; empty removes it" }
+                sok:
+                  type: object
+                  description: S.O.K Server, told what to sort
+                  properties:
+                    url: { type: string, description: "Address of the server. Empty: off" }
+                    key: { type: [string, "null"], writeOnly: true, description: "Its sort key. Null keeps the saved one if the server is the same; empty removes it" }
       responses:
         "200": { $ref: "#/components/responses/NotificationSettings" }
         "400": { $ref: "#/components/responses/Error" }
@@ -714,7 +720,7 @@ paths:
               type: object
               required: [target]
               properties:
-                target: { type: string, enum: [ntfy, webhook] }
+                target: { type: string, enum: [ntfy, webhook, sok] }
       responses:
         "200":
           description: How the service answered
@@ -724,7 +730,7 @@ paths:
                 type: object
                 properties:
                   received: { type: boolean }
-                  error: { type: string, description: "Empty when received" }
+                  error: { type: string, description: "Empty when received. S.O.K Server: wrong_key, auto_sort_off or another text" }
         "400": { $ref: "#/components/responses/Error" }
 
   /settings/collect:
@@ -980,13 +986,13 @@ components:
               start: { type: integer }
               end: { type: integer }
               received: { type: integer }
+              active: { type: boolean, description: "A connection is fetching it now" }
         history:
           type: array
           items:
             type: object
             properties:
               status: { $ref: "#/components/schemas/Status" }
-              active: { type: boolean, description: "A connection is fetching it now" }
               code: { type: string, description: "Translation key (`history.<code>`)" }
               args: { type: object, additionalProperties: { type: string } }
               message: { type: string, description: "English fallback text" }
@@ -1134,6 +1140,11 @@ components:
           properties:
             url: { type: string, description: "Empty: off" }
             hasToken: { type: boolean }
+        sok:
+          type: object
+          properties:
+            url: { type: string, description: "Empty: off" }
+            hasKey: { type: boolean }
 
     CollectSettings:
       type: object

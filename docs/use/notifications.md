@@ -1,7 +1,8 @@
 # Notifications
 
 Fret can tell you when a shipment is over, through [ntfy](https://ntfy.sh) (a phone or desktop
-notification) or a **webhook** (a request to a program of yours). Both are off until you fill them in, in
+notification) or a **webhook** (a request to a program of yours). It can also tell
+[S.O.K Server](#sok-server) to sort what was delivered. All are off until you fill them in, in
 **Settings › Notifications**.
 
 ## When a message leaves
@@ -83,10 +84,26 @@ the parcel has the details.
 **Language of the messages** sets the language of the ntfy texts, one of the eight of the interface. The
 webhook does not depend on it.
 
+## S.O.K Server
+
+[S.O.K Server](https://github.com/opalehq/S.O.K) (1.8 or later) sorts films, series and music into your
+library. When a shipment is over, Fret tells it what was delivered, and S.O.K sorts it at once instead of
+waiting for its next check.
+
+1. In S.O.K, add the warehouse of Fret, or one of its folders, to the source folders. In Docker, both
+   containers mount the same folder; the paths may differ.
+2. In S.O.K, turn on **Automatic sorting** and create a key under **Sort as soon as a torrent ends**.
+3. In Fret, enter the **address** of S.O.K, such as `http://sok:8080`, and the **sort key**.
+
+Fret sends the names of the files and folders it placed in the warehouse, one request each
+(`POST /api/sort-now`): the delivered parcels, and what came out of their archives. A shipment with
+failures still sends what was delivered. If S.O.K does not answer, Fret tries again as for the other
+messages. If its automatic sorting is off, the message is dropped.
+
 ## Trying it
 
 Save, then **Send a test**: Fret sends a message at once and shows the answer of the service.
 
 The addresses and tokens are encrypted in the database, and a saved token is never shown again. Leave its
 field empty to keep it, or click **Remove the token**. If you change the ntfy server or the host of the
-webhook, enter the token again: Fret does not send it elsewhere.
+webhook or of S.O.K, enter the token or the key again: Fret does not send it elsewhere.

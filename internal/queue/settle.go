@@ -4,6 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"path"
+	"slices"
+	"strings"
 
 	"github.com/opalehq/fret/internal/core"
 	"github.com/opalehq/fret/internal/notify"
@@ -69,6 +72,11 @@ func (m *Manager) settle(ctx context.Context, id int64) (bool, error) {
 		return false, nil
 	}
 	r := reportOf(p, files)
+	unpacked, err := m.st.ListUnpackedItems(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	r.Items = placed(p, files, unpacked)
 	// Links that were all in the warehouse already are no news.
 	news := r.Delivered+r.Failed > 0
 	err = m.st.Tx(ctx, func(q *db.Queries) error {
@@ -85,6 +93,29 @@ func (m *Manager) settle(ctx context.Context, id int64) (bool, error) {
 func settled(f db.File) bool {
 	s := core.Status(f.Status)
 	return s.Terminal() || s == core.StatusPaused && f.Error != ""
+}
+
+// placed returns the files and folders a package has put in its warehouse folder, first level only:
+// delivered parcels, and what came out of the archives instead of the archives themselves.
+func placed(p db.Package, files []db.File, unpacked []string) []string {
+	var out []string
+	add := func(rel string) {
+		if top, _, _ := strings.Cut(rel, "/"); top != "" && !slices.Contains(out, top) {
+			out = append(out, top)
+		}
+	}
+	for _, f := range files {
+		if core.Status(f.Status) == core.StatusFinished && f.Unpacked == 0 {
+			add(path.Join(f.Subdir, f.Name))
+		}
+	}
+	for _, it := range unpacked {
+		if p.DestDir != "" {
+			it = strings.TrimPrefix(it, p.DestDir+"/")
+		}
+		add(it)
+	}
+	return out
 }
 
 func reportOf(p db.Package, files []db.File) notify.Report {

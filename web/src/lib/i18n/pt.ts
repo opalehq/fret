@@ -153,6 +153,13 @@ export const pt = {
 	'notify.webhook': 'Webhook',
 	'notify.url': 'Endereço',
 	'notify.webhookHint': 'O Fret envia para lá o resultado em JSON. Vazio: sem webhook.',
+	'notify.sokKey': 'Chave de organização',
+	'notify.sokKeySaved': 'guardada',
+	'notify.sokRemoveKey': 'Remover a chave',
+	'notify.sokHint':
+		'Avisa o S.O.K Server do que foi entregue, e ele organiza-o logo. Cria a chave no S.O.K, em «Organização automática». Vazio: o S.O.K não é avisado.',
+	'notify.sokWrongKey': 'O S.O.K recusa esta chave',
+	'notify.sokSortOff': 'A organização automática está desativada no S.O.K',
 	'notify.lang': 'Idioma das mensagens',
 	'notify.test': 'Enviar um teste',
 	'notify.testOk': 'Recebido',

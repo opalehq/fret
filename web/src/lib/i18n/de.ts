@@ -153,6 +153,13 @@ export const de = {
 	'notify.webhook': 'Webhook',
 	'notify.url': 'Adresse',
 	'notify.webhookHint': 'Fret sendet das Ergebnis als JSON dorthin. Leer: kein Webhook.',
+	'notify.sokKey': 'Sortierschlüssel',
+	'notify.sokKeySaved': 'gespeichert',
+	'notify.sokRemoveKey': 'Schlüssel entfernen',
+	'notify.sokHint':
+		'Meldet S.O.K Server, was geliefert wurde, und er sortiert es sofort. Erstelle den Schlüssel in S.O.K unter „Automatische Sortierung“. Leer: keine Meldung an S.O.K.',
+	'notify.sokWrongKey': 'S.O.K lehnt diesen Schlüssel ab',
+	'notify.sokSortOff': 'Die automatische Sortierung ist in S.O.K ausgeschaltet',
 	'notify.lang': 'Sprache der Nachrichten',
 	'notify.test': 'Test senden',
 	'notify.testOk': 'Angekommen',

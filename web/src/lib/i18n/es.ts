@@ -152,6 +152,13 @@ export const es = {
 	'notify.webhook': 'Webhook',
 	'notify.url': 'Dirección',
 	'notify.webhookHint': 'Fret le envía el resultado en JSON. Vacío: sin webhook.',
+	'notify.sokKey': 'Clave de clasificación',
+	'notify.sokKeySaved': 'guardada',
+	'notify.sokRemoveKey': 'Eliminar la clave',
+	'notify.sokHint':
+		'Avisa a S.O.K Server de lo entregado y lo clasifica enseguida. Crea la clave en S.O.K, en «Clasificación automática». Vacío: no se avisa a S.O.K.',
+	'notify.sokWrongKey': 'S.O.K rechaza esta clave',
+	'notify.sokSortOff': 'La clasificación automática está desactivada en S.O.K',
 	'notify.lang': 'Idioma de los mensajes',
 	'notify.test': 'Enviar una prueba',
 	'notify.testOk': 'Recibido',

@@ -2,6 +2,7 @@ package queue
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -94,4 +95,23 @@ func TestOneMessagePerShipment(t *testing.T) {
 		t.Errorf("not unpacked = %+v", r)
 	}
 	h.waitStatus(p.Files[0].ID, core.StatusFinished)
+}
+
+func TestPlaced(t *testing.T) {
+	p := db.Package{DestDir: "series/show"}
+	files := []db.File{
+		{Name: "a.mkv", Status: "finished"},
+		{Name: "b.mkv", Status: "offline"},
+		{Name: "c.mkv", Subdir: "Season 1/x", Status: "finished"},
+		{Name: "d.mkv", Subdir: "Season 1", Status: "finished"},
+		{Name: "e.rar", Status: "finished", Unpacked: 1},
+		{Name: "f.rar", Status: "finished", UnpackError: "missing password"},
+	}
+	got := placed(p, files, []string{"series/show/e", "series/show/Season 1/g"})
+	if want := []string{"a.mkv", "Season 1", "f.rar", "e"}; !slices.Equal(got, want) {
+		t.Errorf("placed = %v, want %v", got, want)
+	}
+	if got := placed(db.Package{}, nil, []string{"film"}); !slices.Equal(got, []string{"film"}) {
+		t.Errorf("at the root: %v", got)
+	}
 }
