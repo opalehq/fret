@@ -43,10 +43,13 @@ The credentials of your carriers and forwarders are **encrypted** in the databas
 using the key `secret.key` created in the data folder on the first start. The API never returns them:
 only the last four characters of a key are shown.
 
-The addresses and tokens of the [notifications](../use/notifications.md) are encrypted the same way; the
-API returns the addresses, never the tokens.
+The addresses, tokens and sort key of the [notifications](../use/notifications.md) are encrypted the
+same way; the API returns the addresses, never the tokens nor the key.
 
-Without `secret.key`, all of these cannot be read; you then only have to enter them again.
+The passwords of shipments and the saved archive passwords are **not** encrypted: they are kept as they are
+in the database. Protect the data folder and its backups.
+
+Without `secret.key`, the encrypted ones cannot be read; you then only have to enter them again.
 
 ## Files
 
