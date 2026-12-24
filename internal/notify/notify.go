@@ -1,4 +1,5 @@
-// Package notify tells the user about their shipments through ntfy and a webhook. Messages wait in the
+// Package notify tells the user about their shipments through ntfy and a webhook, and S.O.K Server about
+// the files to sort. Messages wait in the
 // database until the service takes them, so they survive a restart.
 package notify
 
@@ -42,6 +43,7 @@ type Target string
 const (
 	Ntfy    Target = "ntfy"
 	Webhook Target = "webhook"
+	SOK     Target = "sok" // S.O.K Server, which sorts what was delivered
 )
 
 // config is what the database keeps, encrypted as a whole: a webhook address can be a secret too.
@@ -49,6 +51,7 @@ type config struct {
 	Lang    string `json:"lang"`
 	Ntfy    ntfy   `json:"ntfy"`
 	Webhook hook   `json:"webhook"`
+	SOK     hook   `json:"sok"` // the address of the server, and its sort key as the token
 }
 
 type ntfy struct {
@@ -67,6 +70,7 @@ type Settings struct {
 	Lang    string          `json:"lang"` // language of the messages
 	Ntfy    NtfySettings    `json:"ntfy"`
 	Webhook WebhookSettings `json:"webhook"`
+	SOK     SOKSettings     `json:"sok"`
 }
 
 type NtfySettings struct {
@@ -78,6 +82,11 @@ type NtfySettings struct {
 type WebhookSettings struct {
 	URL      string `json:"url"`
 	HasToken bool   `json:"hasToken"`
+}
+
+type SOKSettings struct {
+	URL    string `json:"url"`
+	HasKey bool   `json:"hasKey"`
 }
 
 // Input edits the settings. A nil token keeps the saved one, as long as the server stays the same.
@@ -92,6 +101,10 @@ type Input struct {
 		URL   string  `json:"url"`
 		Token *string `json:"token"`
 	} `json:"webhook"`
+	SOK struct {
+		URL string  `json:"url"`
+		Key *string `json:"key"`
+	} `json:"sok"`
 }
 
 // InputError is a refused setting.
@@ -162,6 +175,7 @@ func (s *Service) Settings() Settings {
 		Lang:    c.Lang,
 		Ntfy:    NtfySettings{Server: c.Ntfy.Server, Topic: c.Ntfy.Topic, HasToken: c.Ntfy.Token != ""},
 		Webhook: WebhookSettings{URL: c.Webhook.URL, HasToken: c.Webhook.Token != ""},
+		SOK:     SOKSettings{URL: c.SOK.URL, HasKey: c.SOK.Token != ""},
 	}
 }
 
@@ -197,11 +211,21 @@ func (s *Service) Update(ctx context.Context, in Input) (Settings, error) {
 			return Settings{}, err
 		}
 	}
+	c.SOK.URL = strings.TrimRight(strings.TrimSpace(in.SOK.URL), "/")
+	if c.SOK.URL != "" {
+		if err := checkURL(c.SOK.URL); err != nil {
+			return Settings{}, err
+		}
+	}
 	var err error
 	if c.Ntfy.Token, err = token(in.Ntfy.Token, old.Ntfy.Token, c.Ntfy.Server, old.Ntfy.Server); err != nil {
 		return Settings{}, err
 	}
 	if c.Webhook.Token, err = token(in.Webhook.Token, old.Webhook.Token, c.Webhook.URL, old.Webhook.URL); err != nil {
+		return Settings{}, err
+	}
+
+	if c.SOK.Token, err = token(in.SOK.Key, old.SOK.Token, c.SOK.URL, old.SOK.URL); err != nil {
 		return Settings{}, err
 	}
 
@@ -266,6 +290,7 @@ type Report struct {
 	Duplicates  int       `json:"duplicates"`  // already in the warehouse
 	Bytes       int64     `json:"bytes"`       // weight of the delivered parcels
 	Problems    []Problem `json:"problems"`    // the first 50
+	Items       []string  `json:"-"`           // files and folders placed in Dir, for S.O.K Server
 }
 
 // Problem is a parcel that needs the user. The error text stays in Fret: it may quote a link.
@@ -296,8 +321,8 @@ type ntfyBody struct {
 // Enqueue stores the messages of a shipment, in the transaction that settles it. Wake sends them.
 func (s *Service) Enqueue(ctx context.Context, q *db.Queries, r Report) error {
 	c := s.config()
-	for _, t := range []Target{Ntfy, Webhook} {
-		if !c.enabled(t) {
+	for _, t := range []Target{Ntfy, Webhook, SOK} {
+		if !c.enabled(t) || t == SOK && len(r.Items) == 0 {
 			continue
 		}
 		body, err := s.body(c, t, &r)
@@ -318,6 +343,8 @@ func (c config) enabled(t Target) bool {
 		return c.Ntfy.Topic != ""
 	case Webhook:
 		return c.Webhook.URL != ""
+	case SOK:
+		return c.SOK.URL != ""
 	}
 	return false
 }
@@ -330,6 +357,13 @@ func (s *Service) body(c config, t Target, r *Report) ([]byte, error) {
 			title, message = wording(c.Lang, *r)
 		}
 		return json.Marshal(ntfyBody{Title: title, Message: message})
+	}
+	if t == SOK {
+		b := sokBody{Names: []string{sokTestName}}
+		if r != nil {
+			b.Names = r.Items
+		}
+		return json.Marshal(b)
 	}
 	event := "test"
 	if r != nil {
@@ -357,6 +391,9 @@ func (s *Service) Test(ctx context.Context, t Target) error {
 }
 
 func (s *Service) send(ctx context.Context, c config, t Target, body []byte) error {
+	if t == SOK {
+		return s.sendSOK(ctx, c.SOK, body)
+	}
 	target, tok := c.Webhook.URL, c.Webhook.Token
 	if t == Ntfy {
 		target, tok = c.Ntfy.Server, c.Ntfy.Token
@@ -371,9 +408,18 @@ func (s *Service) send(ctx context.Context, c config, t Target, body []byte) err
 			return err
 		}
 	}
+	status, _, err := s.post(ctx, target, tok, body)
+	if err == nil && (status < 200 || status > 299) {
+		err = fmt.Errorf("HTTP %d", status)
+	}
+	return err
+}
+
+// post sends a JSON body and returns the answer, its first 64 KiB.
+func (s *Service) post(ctx context.Context, target, tok string, body []byte) (int, []byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
 	if err != nil {
-		return withoutURL(err)
+		return 0, nil, withoutURL(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", s.userAgent)
@@ -382,14 +428,11 @@ func (s *Service) send(ctx context.Context, c config, t Target, body []byte) err
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return withoutURL(err)
+		return 0, nil, withoutURL(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-	return nil
+	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	return resp.StatusCode, answer, nil
 }
 
 // withoutURL drops the address from an error: it can hold a secret.
@@ -443,6 +486,11 @@ func (s *Service) sendDue(ctx context.Context) {
 			err := s.send(ctx, c, t, []byte(n.Body))
 			if ctx.Err() != nil {
 				return // stopping: it leaves at the next start
+			}
+			if errors.Is(err, errSortingOff) {
+				// The user's choice: S.O.K would refuse the message until it is too old to matter.
+				s.log.Warn("S.O.K Server does not sort by itself, message dropped")
+				err = nil
 			}
 			if err != nil {
 				down = append(down, t)

@@ -58,7 +58,7 @@ internal/
   accounts/            encrypted accounts, periodic checks, forwarder host lists
   clicknload/          collection server (Click'n'Load)
   unpack/              archive detection and safe extraction
-  notify/              notifications: settings, texts, sending to ntfy and a webhook
+  notify/              notifications: settings, texts, sending to ntfy, a webhook and S.O.K Server
   disk/                free and total space of the warehouse disk
   auth/                password, sessions, API tokens
   secret/              data/secret.key and AES-256-GCM encryption
@@ -133,7 +133,8 @@ size, rename, then signal the unpacker. Failures are classified (see below).
 
 **Failures**: network errors, `5xx`, `408` and `429` are retried after 10 s, doubled at each attempt (10,
 20, 40, 80 s), or later if the service asks for it; after 5 attempts the parcel is held. `404`, `410` and
-other `4xx` are returns to sender. Plugin errors carry their kind (`plugin.ErrorKind`), which maps to
+other `4xx` are returns to sender when the probe gets them (see [The downloader](#the-downloader) for a
+transfer under way). Plugin errors carry their kind (`plugin.ErrorKind`), which maps to
 customs, held, return to sender or retry.
 
 **Restart**: at startup, parcels left in `resolving`, `waiting` or `downloading` go back to `queued`
@@ -147,8 +148,22 @@ progress is grouped and published 4 times per second. The SSE handler forwards t
 ## The downloader
 
 - A first request with `Range: bytes=0-0` gives the size, the suggested name and range support.
-- With ranges, the file is cut into up to *segments per parcel* parts of at least 8 MiB; without,
-  a single stream.
+- With ranges, the file is cut into up to *segments per parcel* parts of at least 8 MiB, one per
+  connection; without, a single stream.
+- **Every connection stays busy.** One that has finished takes the segments nobody fetches, otherwise
+  the second half of the largest remaining range (`table.claim`), as long as both halves keep 256 KiB.
+  The list of segments grows, always covers the whole file, and is saved as a whole: a split changes
+  two of them. The connection that lost its second half stops at its new end.
+- **A segment that fails is tried again on its own**, after 1 s, doubled up to 30 s while nothing
+  comes, and the others go on. The parcel fails when its last connection fails four times in a row
+  with nothing received. A `403` or `404` during the transfer is a temporary failure: the link worked
+  a moment ago, so the next attempt asks for a new one, and its probe tells a dead link. A server
+  without ranges, or one that refuses a range, fails the parcel at once: there is nothing to resume.
+- **Refused connections.** One that ends before any byte (`429`, `503`, `403`, a reset) lowers the
+  download to the connections that work. One more is tried after 10 s, less and less often. If the
+  server never served as many as asked, `Job.Limit` says how many it did, and the queue starts the
+  next parcels of that carrier or forwarder with no more than that for 24 hours (`hostLimits`, in
+  memory only). A connection that cannot be opened at all teaches nothing: the network may be down.
 - The `.fret` file is created at its final size; each segment writes at its own offset. Progress is
   saved every 3 seconds, so a crash loses at most a few seconds.
 - Saved progress never gets ahead of the disk: each save reads the segment counts, flushes the file
@@ -156,6 +171,7 @@ progress is grouped and published 4 times per second. The SSE handler forwards t
   flushed whenever a download stops. Otherwise, after a power cut, a range counted as received could
   hold zeros that the resume would never fetch again. This order comes from
   [Prism](https://github.com/FortoGraphy/prism-download-manager) (MIT).
+- The splits, the retries by segment and the learned limits are ideas of Prism too, without its code.
 - A segment silent for 60 seconds is cut and restarted. A server that ignores the range on resume makes
   the parcel start over rather than corrupt the file.
 - A resume checks that the remote file is the same version. The probe reads its `ETag` (a weak one is
@@ -211,6 +227,11 @@ unpacking under way or waiting (`busy`), then clears the flag and stores the mes
 later otherwise (30 s, doubled up to an hour, given up after a day). A crash between the answer and the
 removal sends a message twice, hence the `id` of the webhook. The texts of ntfy are in
 `internal/notify/texts.go`, in the eight languages: nobody has the interface open when they leave.
+
+**S.O.K Server** is a third target (`sok.go`): one message holds the first-level names the shipment placed
+in its folder (`placed`), and each becomes a `POST /api/sort-now`. Names, not the folder: S.O.K may watch
+that very folder, and only finds what is inside its sources. `not_found` counts as received (S.O.K may have
+sorted the file itself meanwhile), `auto_sort_off` drops the message, the rest is tried again.
 
 ## The warehouse
 

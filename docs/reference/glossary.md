@@ -12,7 +12,7 @@ technical words.
 | **New shipment** | Nouvel envoi | Add links | `POST /packages` |
 | **Dock door** | Porte de quai | Simultaneous download slot | `slots` |
 | **Gauge** | Gabarit | Speed limit | `speedLimit` |
-| **Segment** | Segment | Parallel connection of one file | `segments` |
+| **Segment** | Segment | Part of a file, fetched by one connection | `segments` |
 | **Dock hours** | Horaires du quai | Schedule | `schedule` |
 | **Night slot** | Créneau de nuit | Night window | `night` |
 | **Carrier** | Transporteur | File hoster (1fichier, MEGA…) | `hoster` |

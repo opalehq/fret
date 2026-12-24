@@ -42,7 +42,7 @@ nav:
   - { label: Reference, link: /reference/cli/ }
   - { label: API, link: /api/ }
   - { label: Contribute, link: /contribute/development/ }
-  - label: "1.1"
+  - label: "1.2"
     items:
       - { label: Changelog, link: /project/changelog/ }
       - { label: Roadmap, link: /project/roadmap/ }

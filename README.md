@@ -57,7 +57,7 @@ babysit.
   </tr>
   <tr>
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/new-shipment-dark.png"><img src="docs/screenshots/new-shipment-light.png" alt="New shipment: pasted links are recognised, weighed and checked before departure, with a preview of the label"></picture></td>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/parcel-dark.png"><img src="docs/screenshots/parcel-light.png" alt="Parcel detail: four live segments, the tracking history and the stamped label"></picture></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/parcel-dark.png"><img src="docs/screenshots/parcel-light.png" alt="Parcel detail: its segments filling up in one bar, the tracking history and the stamped label"></picture></td>
   </tr>
   <tr>
     <td align="center"><sub>New shipment: links recognised, weighed and checked before departure</sub></td>
@@ -78,7 +78,10 @@ babysit.
 
 ### 🚚 Downloads that survive anything
 
-- **Segmented**: up to 16 parallel segments per file.
+- **Segmented**: up to 16 connections per file, all busy until the last byte: one
+  that has finished helps the slowest.
+- **Adapts to each host**: when one refuses extra connections, Fret goes on with
+  those it accepts, and remembers it.
 - **Exact resume** after a network cut, a restart or a crash.
 - **Checked on arrival**: the size is verified, and a file is never
   overwritten.
@@ -115,6 +118,8 @@ babysit.
   carrier or name.
 - **Statistics** of the deliveries: over time, by carrier and by forwarder.
 - **Notifications** through ntfy or a webhook when a shipment is over.
+- **[S.O.K Server](https://github.com/opalehq/S.O.K)** told what was delivered,
+  so that it sorts it into your media library at once.
 
 ### 🎨 And everywhere
 
@@ -243,7 +248,7 @@ The code is organised in layers:
 - `internal/plugin`: one plugin per carrier and forwarder.
 - `internal/transfer`: segmented downloads with exact resume.
 - `internal/unpack` and `internal/clicknload`: unpacking and collection.
-- `internal/notify`: notifications, through ntfy and a webhook.
+- `internal/notify`: notifications, through ntfy and a webhook, and S.O.K Server.
 - `internal/api` and `web/`: the REST API and its SvelteKit interface.
 
 The [developer documentation](https://opalehq.github.io/fret/contribute/development)
@@ -272,6 +277,8 @@ too.
 
 - The dock: doors, priorities, gauge, dock hours, segmented downloads with
   exact resume
+- The transfer engine: every connection busy until the last byte, connection
+  limits learned for each host
 - Two forwarders (AllDebrid, Real-Debrid) and eight carriers, with folder
   links for four of them
 - Collection (Click'n'Load) and unpacking (ZIP, RAR, 7z)
@@ -279,19 +286,9 @@ too.
   of the disk, statistics of the deliveries and an optional cleanup
 - Aisles: named warehouse folders with sorting rules
 - Notifications when a shipment is over: ntfy, webhook
+- S.O.K Server told what was delivered, so that it sorts it at once
 - Interface in eight languages, REST API with OpenAPI, command line, Docker
   image and binaries
-
-**➡️ Next: the transfer engine**
-
-- A test bench to measure every change to the engine
-- Dynamic segmentation: every connection stays busy until the last byte
-- Connection limits learned for each host
-
-**With [S.O.K Server](https://github.com/opalehq/S.O.K)**
-
-- Fret tells it when a shipment is delivered, so that it sorts the files into
-  your media library at once
 
 **🔭 Later**
 

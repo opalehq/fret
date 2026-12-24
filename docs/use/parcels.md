@@ -3,7 +3,7 @@
 Every file is a **parcel** with a number (`FR-0042`) that never changes, and every parcel belongs to a
 **shipment**. Click a parcel on the dock to open its page.
 
-![Parcel detail: four live segments, the tracking history and the stamped label](../screenshots/parcel-dark.png)
+![Parcel detail: its segments filling up in one bar, the tracking history and the stamped label](../screenshots/parcel-dark.png)
 
 ## The parcel page
 
@@ -12,7 +12,8 @@ Every file is a **parcel** with a number (`FR-0042`) that never changes, and eve
   and when it was registered; under it, what has been received and the expected time of arrival.
 - **Reason**: when the parcel is held or failed, the message of the service or of Fret that explains
   why.
-- **Segments**: the parts of the file downloaded in parallel, each with its own progress.
+- **Segments**: the file from its first byte to its last, filled where it is received, with the number of
+  connections at work. A connection that has finished its part takes half of the largest one left.
 - **Tracking history**: every step with its time, from "Registered at the dock" to "Delivered to the
   warehouse" and "Unpacked".
 - **Original link**: the link the parcel came from.
@@ -58,13 +59,17 @@ Once the shipment is stored, the page says so and links to it in the warehouse.
 
 ## When something goes wrong
 
-Fret classifies every failure and reacts on its own:
+During a transfer, a segment that fails is tried again on its own while the others go on, and a refused
+extra connection is given up. The parcel itself fails only when no connection makes progress. If its link
+stops working on the way, Fret asks for a new one.
+
+Fret classifies every failure of a parcel and reacts on its own:
 
 | What happened | Status | What Fret does |
 | --- | --- | --- |
 | Network cut, server error (5xx), timeout (408), too many requests (429) | **Missed delivery** | New attempt after 10 s, then 20, 40 and 80 s, or later if the service asks for it. After 5 attempts, the parcel is held. |
 | The hoster imposes a wait (free mode) | **Held at customs** | Waits until the given time (at least 30 s), then leaves again on its own. |
-| Dead link or access refused (404, 410, 403 and other 4xx, file removed by the hoster) | **Return to sender** | Stops. **Send back to the dock** if the link comes back. |
+| Dead link or access refused when Fret asks for the file (404, 410, 403 and other 4xx, file removed by the hoster) | **Return to sender** | Stops. **Send back to the dock** if the link comes back. |
 | Password missing or wrong | **Held at the dock** | Waits for you: give the password, then release the parcel. |
 | File for subscribers only | **Held at the dock** | Waits for a premium account or a forwarder, then for you to release it. |
 | Key refused, quota spent, unsupported link | **Held at the dock** | The reason says what to do; Fret first tries every other route. |

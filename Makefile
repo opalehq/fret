@@ -38,6 +38,10 @@ dev-web: web/node_modules ## Runs the interface with hot reload on :5173
 test: ## Runs the Go tests
 	go test -race ./cmd/... ./internal/...
 
+.PHONY: bench
+bench: ## Measures the transfer engine against slow, limited and unstable servers
+	go test -run '^$$' -bench Download -benchtime 3x ./internal/transfer
+
 .PHONY: lint
 lint: web/node_modules ## Checks the Go code and the interface
 	golangci-lint run

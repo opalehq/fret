@@ -153,6 +153,13 @@ export const it = {
 	'notify.webhook': 'Webhook',
 	'notify.url': 'Indirizzo',
 	'notify.webhookHint': 'Fret vi invia il risultato in JSON. Vuoto: nessun webhook.',
+	'notify.sokKey': 'Chiave di ordinamento',
+	'notify.sokKeySaved': 'salvata',
+	'notify.sokRemoveKey': 'Elimina la chiave',
+	'notify.sokHint':
+		'Avvisa S.O.K Server di ciò che è stato consegnato, e lui lo ordina subito. Crea la chiave in S.O.K, in “Ordinamento automatico”. Vuoto: S.O.K non viene avvisato.',
+	'notify.sokWrongKey': 'S.O.K rifiuta questa chiave',
+	'notify.sokSortOff': 'L’ordinamento automatico è disattivato in S.O.K',
 	'notify.lang': 'Lingua dei messaggi',
 	'notify.test': 'Invia una prova',
 	'notify.testOk': 'Ricevuto',
@@ -326,7 +333,7 @@ export const it = {
 	'parcel.removeConfirm':
 		'Eliminare {number}? Il trasferimento e il suo file parziale verranno cancellati.',
 	'parcel.segments': 'Segmenti',
-	'parcel.segment': 'Segmento {n}',
+	'parcel.connections': '{n} {n|connessione|connessioni}',
 	'parcel.history': 'Storico del tracciamento',
 	'parcel.origin': 'Link originale:',
 	'package.title': 'Spedizione',

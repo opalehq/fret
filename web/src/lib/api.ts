@@ -152,6 +152,7 @@ export interface SegmentView {
 	start: number;
 	end: number;
 	received: number;
+	active: boolean; // a connection is fetching it now
 }
 
 export interface EventView {
@@ -244,12 +245,13 @@ export interface AisleSettings {
 	aisles: Aisle[]; // in the order they are tried
 }
 
-export type NotificationTarget = 'ntfy' | 'webhook';
+export type NotificationTarget = 'ntfy' | 'webhook' | 'sok';
 
 export interface NotificationSettings {
 	lang: string; // language of the messages
 	ntfy: { server: string; topic: string; hasToken: boolean }; // no topic: off
 	webhook: { url: string; hasToken: boolean }; // no address: off
+	sok: { url: string; hasKey: boolean }; // S.O.K Server; no address: off
 }
 
 export interface CollectSettings {

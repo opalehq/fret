@@ -59,12 +59,13 @@ type Snapshot struct {
 	Packages []PackageView `json:"packages"`
 }
 
-// SegmentView is a segment of a file.
+// SegmentView is a segment of a file. A file gets more of them as it travels.
 type SegmentView struct {
 	Index    int64 `json:"index"`
 	Start    int64 `json:"start"`
 	End      int64 `json:"end"`
 	Received int64 `json:"received"`
+	Active   bool  `json:"active"` // a connection is fetching it now
 }
 
 // EventView is a step of the tracking history.
