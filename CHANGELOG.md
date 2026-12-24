@@ -1,5 +1,13 @@
 # Changelog
 
+# [1.2.0](https://github.com/opalehq/fret/compare/v1.1.0...v1.2.0) (2026-12-24)
+
+### Features
+
+* **api:** tell S.O.K Server what was delivered ([fc8d381](https://github.com/opalehq/fret/commit/fc8d381a6481232495604349cee13d789de95686)), closes [#11](https://github.com/opalehq/fret/issues/11)
+* **transfer:** keep every connection busy and learn the limit of each host ([d32920d](https://github.com/opalehq/fret/commit/d32920d5cfa84d8e4b43861cfbadbe4046654618)), closes [#23](https://github.com/opalehq/fret/issues/23) [#24](https://github.com/opalehq/fret/issues/24)
+* **ui:** show the segments of a parcel as one bar ([3e90ea1](https://github.com/opalehq/fret/commit/3e90ea13bd1f970ec6e1648c3f60f37bb42970ce)), references [#23](https://github.com/opalehq/fret/issues/23)
+
 # [1.1.0](https://github.com/opalehq/fret/compare/v1.0.1...v1.1.0) (2026-12-22)
 
 ### Bug Fixes
