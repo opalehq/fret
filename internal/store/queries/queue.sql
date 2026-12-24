@@ -103,9 +103,6 @@ DELETE FROM segments WHERE file_id = ?;
 -- name: InsertSegment :exec
 INSERT INTO segments (file_id, idx, start, end, received) VALUES (?, ?, ?, ?, ?);
 
--- name: SetSegmentReceived :exec
-UPDATE segments SET received = ? WHERE file_id = ? AND idx = ?;
-
 -- ---------- Tracking history ----------
 
 -- name: AddFileEvent :exec

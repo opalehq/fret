@@ -37,7 +37,7 @@ func BenchmarkDownload(b *testing.B) {
 			for b.Loop() {
 				srv := testserver.New(b, data, bc.cfg)
 				path := filepath.Join(b.TempDir(), "bench.fret")
-				job := &Job{URL: srv.URL, Path: path, Size: size, Segments: Plan(size, true, 4, 8*mb)}
+				job := &Job{URL: srv.URL, Path: path, Size: size, Segments: Plan(size, true, 4, 8*mb), Connections: 4}
 				if err := NewClient("").Download(context.Background(), job); err != nil {
 					b.Fatal(err)
 				}

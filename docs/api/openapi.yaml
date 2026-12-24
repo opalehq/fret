@@ -986,6 +986,7 @@ components:
             type: object
             properties:
               status: { $ref: "#/components/schemas/Status" }
+              active: { type: boolean, description: "A connection is fetching it now" }
               code: { type: string, description: "Translation key (`history.<code>`)" }
               args: { type: object, additionalProperties: { type: string } }
               message: { type: string, description: "English fallback text" }

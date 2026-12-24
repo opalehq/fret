@@ -102,6 +102,8 @@ type Manager struct {
 	busy           map[int64]int    // packages with an unpacking or a deletion under way: not to be forgotten
 	stopping       bool
 	speed          int64
+
+	limits hostLimits
 }
 
 // job is a file occupying a dock door.
@@ -111,6 +113,9 @@ type job struct {
 	cancel context.CancelCauseFunc
 	done   chan struct{}
 	dl     atomic.Pointer[transfer.Job]
+
+	saveMu sync.Mutex // one save of the segments at a time
+	saved  bool       // the transfer is over and saved: the segments in the database are the worker's
 
 	// progress, updated by the main loop only
 	lastReceived int64
@@ -545,38 +550,57 @@ func (m *Manager) persistAll(ctx context.Context) {
 	}
 	m.mu.Unlock()
 	for _, j := range jobs {
-		m.persist(ctx, j)
+		m.persist(ctx, j, false)
 	}
 }
 
-func (m *Manager) persist(ctx context.Context, j *job) {
+// persist saves the segments of a transfer, all at once: a split changes two of them. The worker
+// passes last when the transfer is over, and nothing is written after that.
+func (m *Manager) persist(ctx context.Context, j *job, last bool) {
+	j.saveMu.Lock()
+	defer j.saveMu.Unlock()
+	if j.saved {
+		return
+	}
+	j.saved = last
 	dl := j.dl.Load()
 	if dl == nil {
 		return
 	}
 	// Only what is on disk is saved: after a power cut, a saved count ahead of the data would
 	// leave a hole in the file that the resume never fills.
-	counts, err := dl.Checkpoint()
+	segs, err := dl.Checkpoint()
 	if err != nil {
 		m.log.Warn("flushing the file before saving progress", "file", j.fileID, "err", err)
 		return
 	}
 	var total int64
-	for _, n := range counts {
-		total += n
+	for _, s := range segs {
+		total += s.Received
 	}
 	now := m.now().Unix()
 	err = m.st.Tx(ctx, func(q *db.Queries) error {
-		for i, n := range counts {
-			if err := q.SetSegmentReceived(ctx, db.SetSegmentReceivedParams{Received: n, FileID: j.fileID, Idx: int64(i)}); err != nil {
-				return err
-			}
+		if err := saveSegments(ctx, q, j.fileID, segs); err != nil {
+			return err
 		}
 		return q.SetFileReceived(ctx, db.SetFileReceivedParams{Received: total, UpdatedAt: now, ID: j.fileID})
 	})
 	if err != nil && !errors.Is(err, context.Canceled) {
 		m.log.Warn("saving progress", "file", j.fileID, "err", err)
 	}
+}
+
+// saveSegments replaces the saved segments of a file.
+func saveSegments(ctx context.Context, q *db.Queries, id int64, segs []transfer.Segment) error {
+	if err := q.DeleteSegments(ctx, id); err != nil {
+		return err
+	}
+	for i, s := range segs {
+		if err := q.InsertSegment(ctx, db.InsertSegmentParams{FileID: id, Idx: int64(i), Start: s.Start, End: s.End, Received: s.Received}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // finalPath returns a file's delivery path in the warehouse.
