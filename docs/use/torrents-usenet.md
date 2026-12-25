@@ -7,18 +7,21 @@ it on the dock and stores the result in the warehouse.
 | Client | Version | Carries |
 | --- | --- | --- |
 | **qBittorrent** | 5.0 or later | Magnets and `.torrent` files |
+| **Transmission** | 4.0.1 or later | Magnets and `.torrent` files |
 | **SABnzbd** | 4.0 or later | `.nzb` files |
 
 Without a torrent client, [AllDebrid or Real-Debrid](#through-a-forwarder) can download a torrent for you.
 
 ## Connecting a client
 
-On the **Carriers** screen, under **Clients**, choose qBittorrent or SABnzbd, fill in its **Address** (such
-as `http://192.168.1.10:8080`) and its credentials, then click **Connect**. Fret checks them at once.
+On the **Carriers** screen, under **Clients**, choose your program, fill in its **Address** (such as
+`http://192.168.1.10:8080`) and its credentials, then click **Connect**. Fret checks them at once.
 
 - **qBittorrent**: turn its Web interface on, then give its user name and password, or an API key with an
   empty user name where your version has them. In Docker, keep the **same port inside and outside** the
   container: qBittorrent refuses an address whose port is not its own.
+- **Transmission**: turn its remote access on, then give its user name and password, if it has them. Use its
+  **IP address**: Transmission may refuse a name it does not know, and an address outside its whitelist.
 - **SABnzbd**: its API key is in its settings, under **General**.
 
 Credentials are encrypted like those of your accounts. Changing the address asks for them again, so that
@@ -30,7 +33,7 @@ To store a download, Fret has to **see the files of the client**. When both see 
 there is nothing to do. Otherwise, with Docker for example, add a line under **Matching folders**: the
 folder as the client names it, and the same folder as Fret sees it.
 
-| For qBittorrent | For Fret |
+| For the client | For Fret |
 | --- | --- |
 | `/downloads` | `/media/torrents` |
 
@@ -75,7 +78,8 @@ client has its own limits.
 ### Choosing the files of a torrent
 
 Turn on **Choose the files before departure**: the torrent waits at the dock until you open its parcel and
-pick what leaves. A magnet has to find its files first, which may take a moment.
+pick what leaves. A magnet has to find its files first, which may take a moment. Transmission cannot stop
+by itself at that point: Fret pauses it, and a little of the content may arrive before.
 
 You can still change your mind on the way, from the parcel: take a file out, or let it go first. The
 choice is closed once the parcel is stored. With SABnzbd, a file taken out cannot come back.
@@ -86,7 +90,7 @@ The parcel shows its progress like any other. **Hold at the dock** and **Release
 download in the client, and what you do in the client shows in Fret.
 
 The page of a torrent also has its **files**, its **trackers** (add, remove, announce again) and its
-**peers** (add, ban). Only the host of a tracker is shown: its address often holds a personal key.
+**peers** (add, ban). Transmission shows its peers, but lets no program add or ban one. Only the host of a tracker is shown: its address often holds a personal key.
 
 If the client stops answering, or Fret restarts, nothing is lost: the client goes on by itself and Fret
 catches up.

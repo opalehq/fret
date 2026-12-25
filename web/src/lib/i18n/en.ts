@@ -534,6 +534,8 @@ export const en = {
 		'Remove {name}? Its downloads stay in it, Fret only forgets its address and password.',
 	'client.help.qbittorrent':
 		'qBittorrent 5.0 or later, with its Web interface turned on. In Docker, keep the same port inside and outside.',
+	'client.help.transmission':
+		'Transmission 4.0.1 or later, with its remote access turned on. Use its IP address: it refuses the names it does not know.',
 	'client.help.sabnzbd':
 		'SABnzbd 4.0 or later. Its API key is in its settings, under General. Fret moves what it has finished into the warehouse.',
 	'client.titleHead': '{n} {n|download|downloads}',

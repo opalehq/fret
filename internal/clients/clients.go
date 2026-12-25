@@ -65,6 +65,10 @@ type View struct {
 	Version   string     `json:"version"`
 	Error     string     `json:"error"`
 	CheckedAt *time.Time `json:"checkedAt"`
+
+	// What the program offers inside a download.
+	Priorities []FilePriority `json:"priorities"` // those a wanted file can have
+	EditPeers  bool           `json:"editPeers"`  // peers can be added and banned
 }
 
 // Input creates or edits a client; nil fields are left unchanged.
@@ -205,6 +209,13 @@ func (l *link) view() View {
 	if l.driver != nil {
 		v.Kind, v.Title = l.driver.Kind(), l.driver.Title()
 	}
+	v.Priorities = []FilePriority{}
+	if p, ok := l.client.(prioritizer); ok {
+		v.Priorities = p.Priorities()
+	} else if _, ok := l.client.(FileChooser); ok {
+		v.Priorities = []FilePriority{FileNormal, FileHigh, FileMax}
+	}
+	_, v.EditPeers = l.client.(PeerEditor)
 	if v.Mappings == nil {
 		v.Mappings = []Mapping{}
 	}

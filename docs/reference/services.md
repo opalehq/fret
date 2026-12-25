@@ -6,6 +6,7 @@
 | [AllDebrid](#alldebrid) | Forwarder | API key | | Not usable |
 | [Real-Debrid](#real-debrid) | Forwarder | API token | | Not usable |
 | [qBittorrent](#qbittorrent) | Client | User name and password, or API key | | |
+| [Transmission](#transmission) | Client | User name and password, if it has them | | |
 | [SABnzbd](#sabnzbd) | Client | API key | | |
 | [1fichier](#1fichier) | Carrier | Optional API key | | 1 at a time, imposed wait, 1 segment |
 | [Rapidgator](#rapidgator) | Carrier | User name and password | | Not supported (captcha) |
@@ -49,6 +50,13 @@ Your own programs, driven by Fret: see [Torrents and usenet](../use/torrents-use
 
 - **Version**: 5.0 or later, with its Web interface turned on.
 - **Carries**: magnets and `.torrent` files.
+
+### Transmission
+
+- **Version**: 4.0.1 or later, with its remote access turned on. In 4.0.0, a magnet stops by itself once its
+  files are known.
+- **Carries**: magnets and `.torrent` files.
+- **Not offered by Transmission**: adding or banning a peer. Its files have two priorities, normal and high.
 
 ### SABnzbd
 

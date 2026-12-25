@@ -537,6 +537,8 @@ export const pt = {
 		'Remover {name}? As transferências ficam nele, o Fret só esquece o endereço e a palavra-passe.',
 	'client.help.qbittorrent':
 		'qBittorrent 5.0 ou mais recente, com a interface web ativada. Em Docker, usa a mesma porta dentro e fora.',
+	'client.help.transmission':
+		'Transmission 4.0.1 ou mais recente, com o acesso remoto ativado. Usa o endereço IP: recusa os nomes que não conhece.',
 	'client.help.sabnzbd':
 		'SABnzbd 4.0 ou mais recente. A chave API está nas definições dele, em Geral. O Fret move para o armazém o que ele terminou.',
 	'client.titleHead': '{n} {n|transferência|transferências}',

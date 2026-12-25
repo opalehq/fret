@@ -33,6 +33,9 @@ type FileChooser interface {
 	SetFiles(ctx context.Context, id string, files []int, p FilePriority) error
 }
 
+// prioritizer is a FileChooser that does not know every priority: it returns those a wanted file can have.
+type prioritizer interface{ Priorities() []FilePriority }
+
 // Swarm is a torrent client that shows who it shares with.
 type Swarm interface {
 	Trackers(ctx context.Context, id string) ([]Tracker, error)
@@ -41,6 +44,10 @@ type Swarm interface {
 	RemoveTracker(ctx context.Context, id, url string) error
 	Reannounce(ctx context.Context, id string) error
 	Peers(ctx context.Context, id string) ([]Peer, error)
+}
+
+// PeerEditor is a torrent client that also lets the peers be chosen.
+type PeerEditor interface {
 	// AddPeers returns how many of the peers the client accepted to try.
 	AddPeers(ctx context.Context, id string, peers []string) (int, error)
 	// BanPeer bans an IP address from every torrent of the client.
@@ -256,7 +263,7 @@ func (s *Service) AddPeers(ctx context.Context, id int64, remoteID string, peers
 	if len(clean) == 0 {
 		return 0, badInput("no peer to add")
 	}
-	return ask(ctx, s, id, func(ctx context.Context, c Swarm) (int, error) { return c.AddPeers(ctx, remoteID, clean) })
+	return ask(ctx, s, id, func(ctx context.Context, c PeerEditor) (int, error) { return c.AddPeers(ctx, remoteID, clean) })
 }
 
 // BanPeer bans an IP address from every torrent of a client.
@@ -265,5 +272,8 @@ func (s *Service) BanPeer(ctx context.Context, id int64, ip string) error {
 	if err != nil || a.Zone() != "" {
 		return badInput("this is not an IP address")
 	}
-	return s.swarm(ctx, id, func(ctx context.Context, c Swarm) error { return c.BanPeer(ctx, a.String()) })
+	_, err = ask(ctx, s, id, func(ctx context.Context, c PeerEditor) (struct{}, error) {
+		return struct{}{}, c.BanPeer(ctx, a.String())
+	})
+	return err
 }

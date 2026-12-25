@@ -545,6 +545,8 @@ export const fr = {
 		'Retirer {name} ? Ses téléchargements restent chez lui, Fret oublie seulement son adresse et son mot de passe.',
 	'client.help.qbittorrent':
 		'qBittorrent 5.0 ou plus récent, avec son interface Web activée. Avec Docker, garde le même port à l’intérieur et à l’extérieur.',
+	'client.help.transmission':
+		'Transmission 4.0.1 ou plus récent, avec son accès à distance activé. Utilise son adresse IP : il refuse les noms qu’il ne connaît pas.',
 	'client.help.sabnzbd':
 		'SABnzbd 4.0 ou plus récent. Sa clé d’API est dans ses réglages, page Général. Fret déplace dans l’entrepôt ce qu’il a terminé.',
 	'client.titleHead': '{n} {n|téléchargement|téléchargements}',
