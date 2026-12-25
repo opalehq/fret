@@ -22,6 +22,16 @@ func (s *Server) clientRoutes(private func(string, http.HandlerFunc)) {
 	private("POST /api/v1/clients/{id}/downloads/{download}/pause", s.handler(s.downloadAction(s.Clients.Pause)))
 	private("POST /api/v1/clients/{id}/downloads/{download}/resume", s.handler(s.downloadAction(s.Clients.Resume)))
 	private("POST /api/v1/clients/{id}/downloads/{download}/take", s.handler(s.takeDownload))
+	private("GET /api/v1/clients/{id}/downloads/{download}/files", s.handler(s.listDownloadFiles))
+	private("PATCH /api/v1/clients/{id}/downloads/{download}/files", s.handler(s.chooseDownloadFiles))
+	private("GET /api/v1/clients/{id}/downloads/{download}/trackers", s.handler(s.listTrackers))
+	private("POST /api/v1/clients/{id}/downloads/{download}/trackers", s.handler(s.addTrackers))
+	private("PATCH /api/v1/clients/{id}/downloads/{download}/trackers", s.handler(s.editTracker))
+	private("POST /api/v1/clients/{id}/downloads/{download}/trackers/remove", s.handler(s.removeTracker))
+	private("POST /api/v1/clients/{id}/downloads/{download}/reannounce", s.handler(s.downloadAction(s.Clients.Reannounce)))
+	private("GET /api/v1/clients/{id}/downloads/{download}/peers", s.handler(s.listPeers))
+	private("POST /api/v1/clients/{id}/downloads/{download}/peers", s.handler(s.addPeers))
+	private("POST /api/v1/clients/{id}/peers/ban", s.handler(s.banPeer))
 }
 
 // errShared: the client downloads straight into the warehouse.

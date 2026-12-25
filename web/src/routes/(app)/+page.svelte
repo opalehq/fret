@@ -519,6 +519,7 @@
 		margin-top: 18px;
 	}
 	.open {
+		flex: none;
 		margin-top: 20px;
 	}
 	@media (max-width: 760px) {

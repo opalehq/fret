@@ -35,6 +35,7 @@
 		if (file.status === 'waiting' && file.waitUntil)
 			return t('card.customsUntil', { time: clock(file.waitUntil) });
 		if (file.status === 'finished' && file.unpackError) return file.unpackError;
+		if (file.choosing) return t('card.choose');
 		if (file.error) return file.error;
 		if (file.status === 'finished') return clock(file.updatedAt);
 		return '';

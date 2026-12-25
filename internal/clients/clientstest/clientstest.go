@@ -29,6 +29,7 @@ type Client struct {
 	deleted   []string          // ids removed with their files
 	conn      clients.Conn
 	contents  map[string]clients.Content
+	deaf      bool
 }
 
 // past is a download as it was before its last change.
@@ -80,6 +81,14 @@ func (c *Client) SameAs(id string) { c.set(func() { c.same = id }) }
 
 // Lag shows the pauses and resumes in the list only after a delay, as real clients do.
 func (c *Client) Lag(d time.Duration) { c.set(func() { c.lag = d }) }
+
+// IgnoreHold makes the hand-overs leave at once even when asked to wait for a choice.
+func (c *Client) IgnoreHold() { c.set(func() { c.deaf = true }) }
+
+// SetContent gives its files to a download still on its way.
+func (c *Client) SetContent(id string, content clients.Content) {
+	c.set(func() { c.contents[id] = content })
+}
 
 // Hide answers with an empty list, as a client that is still loading.
 func (c *Client) Hide(hidden bool) { c.set(func() { c.hidden = hidden }) }
@@ -181,8 +190,12 @@ func (c *Client) Add(_ context.Context, it clients.Item) (string, error) {
 		c.adds++
 		id = fmt.Sprintf("id%d", c.adds)
 		c.keys[it.Key] = id
+		state := clients.StateDownloading
+		if it.Hold && !c.deaf {
+			state = clients.StatePaused
+		}
 		c.downloads[id] = clients.Download{
-			ID: id, Name: it.Name, Link: it.Link, Size: 1000, State: clients.StateDownloading, AddedAt: time.Now(),
+			ID: id, Name: it.Name, Link: it.Link, Size: 1000, State: state, AddedAt: time.Now(),
 		}
 	}
 	if c.loseAdd {
@@ -201,6 +214,23 @@ func (c *Client) Resume(_ context.Context, id string) error {
 		if d.State == clients.StatePaused {
 			d.State = clients.StateDownloading
 		}
+	})
+}
+
+// Files returns the files given with SetContent or Deliver.
+func (c *Client) Files(ctx context.Context, id string) ([]clients.File, error) {
+	content, err := c.Content(ctx, id)
+	return append([]clients.File(nil), content.Files...), err
+}
+
+// SetFiles changes the priority of files.
+func (c *Client) SetFiles(_ context.Context, id string, files []int, p clients.FilePriority) error {
+	return c.change(id, func(*clients.Download) {
+		list := append([]clients.File(nil), c.contents[id].Files...)
+		for _, i := range files {
+			list[i].Priority, list[i].Wanted = p, p != clients.FileSkip
+		}
+		c.contents[id] = clients.Content{Dir: c.contents[id].Dir, Files: list}
 	})
 }
 

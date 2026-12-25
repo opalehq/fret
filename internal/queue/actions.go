@@ -43,6 +43,7 @@ type NewPackage struct {
 	// when it is 0. Both are left out when empty, Fret 1.2 refuses them.
 	Client int64     `json:"client,omitempty"`
 	Files  []NewFile `json:"files,omitempty"`
+	Choose bool      `json:"choose,omitempty"` // their client holds them until their files are chosen
 }
 
 // NewFile is the content of a .torrent.
@@ -124,7 +125,7 @@ func (m *Manager) newFiles(links []string, in NewPackage) ([]newFile, error) {
 			if magnets++; carrier == 0 {
 				continue
 			}
-			nf.client, nf.name = carrier, t.Name
+			nf.client, nf.name, nf.choose = carrier, t.Name, in.Choose
 		}
 		out = append(out, nf)
 	}
@@ -139,7 +140,7 @@ func (m *Manager) newFiles(links []string, in NewPackage) ([]newFile, error) {
 		sum := sha256.Sum256(f.Data)
 		out = append(out, newFile{
 			link: payloadScheme + ":" + hex.EncodeToString(sum[:]), // recognises the same file sent twice
-			name: t.Name, size: -1, hold: in.Hold, ev: ev, client: carrier, payload: &f,
+			name: t.Name, size: -1, hold: in.Hold, ev: ev, client: carrier, payload: &f, choose: in.Choose,
 		})
 	}
 	for i := range out {
@@ -241,6 +242,7 @@ type newFile struct {
 	// Entrusted to a client instead of a dock door.
 	client  int64
 	payload *NewFile    // content of the .torrent, nil for a link
+	choose  bool        // held until its files are chosen
 	remote  string      // its id there, when the client already has it
 	status  core.Status // to start from, queued if empty
 }
@@ -293,6 +295,11 @@ func (m *Manager) createFile(ctx context.Context, q *db.Queries, nf newFile) (db
 	}
 	if nf.client > 0 {
 		if err := q.SetFileClient(ctx, db.SetFileClientParams{ClientID: nf.client, RemoteID: nf.remote, ID: f.ID}); err != nil {
+			return db.File{}, err
+		}
+	}
+	if nf.choose {
+		if err := q.SetFileChoose(ctx, db.SetFileChooseParams{Choose: chooseAsked, ID: f.ID}); err != nil {
 			return db.File{}, err
 		}
 	}

@@ -285,9 +285,9 @@ func (t *torrent) download(hash string) clients.Download {
 	return d
 }
 
-// find returns the hash qBittorrent gives to a torrent, "" when it does not have it.
-func (c *client) find(ctx context.Context, match func(hash string, t *torrent) bool) (string, *torrent, error) {
-	r, err := c.get(ctx, "torrents/info")
+// find returns the hash qBittorrent gives to a torrent, "" when it does not have it. query narrows the list.
+func (c *client) find(ctx context.Context, query string, match func(hash string, t *torrent) bool) (string, *torrent, error) {
+	r, err := c.get(ctx, "torrents/info"+query)
 	if err != nil {
 		return "", nil, err
 	}
@@ -324,7 +324,7 @@ func (c *client) Add(ctx context.Context, it clients.Item) (string, error) {
 		return want.V1 != "" && (hash == want.V1 || t.V1 == want.V1) ||
 			want.V2 != "" && (hash == want.V2[:40] || t.V2 == want.V2)
 	}
-	if hash, t, err := c.find(ctx, same); err != nil || hash != "" {
+	if hash, t, err := c.find(ctx, "", same); err != nil || hash != "" {
 		if err != nil {
 			return "", err
 		}
@@ -342,7 +342,14 @@ func (c *client) Add(ctx context.Context, it clients.Item) (string, error) {
 	} else {
 		_ = w.WriteField("urls", it.Link)
 	}
-	_ = w.WriteField("stopped", "false") // it leaves now, whatever the default of qBittorrent
+	// It leaves now, whatever the defaults of qBittorrent. To choose its files, a magnet has to start all the
+	// same: it stops once it has found them.
+	_ = w.WriteField("stopped", strconv.FormatBool(it.Hold && len(it.File) > 0))
+	stop := "None"
+	if it.Hold && len(it.File) == 0 {
+		stop = "MetadataReceived"
+	}
+	_ = w.WriteField("stopCondition", stop)
 	if err := w.Close(); err != nil {
 		return "", err
 	}
@@ -354,7 +361,7 @@ func (c *client) Add(ctx context.Context, it clients.Item) (string, error) {
 
 	// qBittorrent adds it a moment later.
 	for try := 0; ; try++ {
-		hash, t, err := c.find(ctx, same)
+		hash, t, err := c.find(ctx, "", same)
 		if err != nil {
 			return "", err
 		}
@@ -378,55 +385,29 @@ func (c *client) Add(ctx context.Context, it clients.Item) (string, error) {
 // act runs an action on one torrent. qBittorrent says nothing about one it does not have, so its hash is
 // looked up first.
 func (c *client) act(ctx context.Context, action, id string, form url.Values) error {
-	hash, _, err := c.find(ctx, func(h string, t *torrent) bool { return t.id(h) == id })
-	if err != nil {
-		return err
-	}
-	if hash == "" {
-		return clients.ErrNoDownload
-	}
-	form.Set("hashes", hash)
-	r, err := c.post(ctx, "torrents/"+action, form)
-	if err == nil && r.status >= 400 {
-		err = fmt.Errorf("%w: HTTP %d", clients.ErrRejected, r.status)
-	}
+	_, err := c.change(ctx, "torrents/"+action, id, form)
 	return err
 }
 
 // Content places the files from content_path, which is the file, the folder they share, or the folder of
 // every download when they share none.
 func (c *client) Content(ctx context.Context, id string) (clients.Content, error) {
-	hash, t, err := c.find(ctx, func(h string, t *torrent) bool { return t.id(h) == id })
+	hash, t, err := c.byID(ctx, id)
 	if err != nil {
 		return clients.Content{}, err
 	}
-	if hash == "" {
-		return clients.Content{}, clients.ErrNoDownload
-	}
-	r, err := c.get(ctx, "torrents/files?hash="+hash)
+	files, err := c.files(ctx, hash)
 	if err != nil {
 		return clients.Content{}, err
 	}
-	var files []struct {
-		Name     string  `json:"name"`
-		Size     int64   `json:"size"`
-		Progress float64 `json:"progress"`
-		Priority int     `json:"priority"`
-	}
-	if r.status != http.StatusOK || json.Unmarshal(r.body, &files) != nil {
-		return clients.Content{}, fmt.Errorf("%w: unreadable list of files", clients.ErrUnreachable)
-	}
-	out := clients.Content{Files: make([]clients.File, 0, len(files))}
-	for _, f := range files {
-		out.Files = append(out.Files, clients.File{Path: f.Name, Size: f.Size, Progress: f.Progress, Wanted: f.Priority > 0})
-	}
+	out := clients.Content{Files: files}
 	common := ""
 	if len(files) == 1 {
-		common = files[0].Name
+		common = files[0].Path
 	} else if len(files) > 1 {
-		root, _, nested := strings.Cut(files[0].Name, "/")
+		root, _, nested := strings.Cut(files[0].Path, "/")
 		for _, f := range files {
-			nested = nested && strings.HasPrefix(f.Name, root+"/")
+			nested = nested && strings.HasPrefix(f.Path, root+"/")
 		}
 		if nested {
 			common = root
