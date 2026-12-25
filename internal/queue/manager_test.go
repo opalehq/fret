@@ -868,3 +868,41 @@ func TestVersionChanged(t *testing.T) {
 		}
 	}
 }
+
+// A server that refuses partial requests still delivers, as long as the carrier says so; without it,
+// the page sent instead of the file never reaches the warehouse.
+func TestNoRangesAndPageInsteadOfFile(t *testing.T) {
+	data := bytes.Repeat([]byte("fret"), 5000)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") != "" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("<html>error</html>"))
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		_, _ = w.Write(data)
+	}))
+	defer srv.Close()
+	res := &fakeResolver{resolve: func(link string) (Resolution, error) {
+		name := link[strings.LastIndex(link, "/")+1:]
+		if strings.HasPrefix(name, "unlocked") { // by a forwarder that does not announce the weight
+			return Resolution{URL: srv.URL, Filename: name, Size: -1, Via: "Forwarder"}, nil
+		}
+		if strings.HasPrefix(name, "silent") { // by a carrier that does not announce the weight
+			return Resolution{URL: srv.URL, Filename: name, Size: -1}, nil
+		}
+		return Resolution{URL: srv.URL, Filename: name, Size: int64(len(data)), NoRanges: strings.Contains(link, "whole")}, nil
+	}}
+	root := t.TempDir()
+	h := newHarnessWith(t, nil, root, res)
+	p := h.add("", "https://h.example/whole.iso", "https://h.example/page.iso", "https://h.example/unlocked.iso", "https://h.example/silent.iso")
+	h.waitStatus(p.Files[0].ID, core.StatusFinished)
+	h.waitStatus(p.Files[1].ID, core.StatusRetrying)
+	h.waitStatus(p.Files[2].ID, core.StatusRetrying)
+	h.waitStatus(p.Files[3].ID, core.StatusRetrying)
+	for _, f := range p.Files[1:] {
+		if d, _ := h.m.Detail(context.Background(), f.ID); !strings.Contains(d.File.Error, "web page instead") {
+			t.Errorf("%s: reason = %q", f.Name, d.File.Error)
+		}
+	}
+}
