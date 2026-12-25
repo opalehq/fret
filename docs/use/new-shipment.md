@@ -3,7 +3,7 @@
 A **shipment** groups links that travel together: same folder, same priority, same password. Each link
 becomes a **parcel**. Open the screen with **New shipment**, under the lists of the dock, or press **N** from any screen.
 
-![New shipment: pasted links are recognised, weighed and checked before departure, with a preview of the label](../screenshots/new-shipment-dark.png)
+![New shipment: pasted links and magnets are recognised, weighed and checked before departure, with a preview of the label](../screenshots/new-shipment-dark.png)
 
 ## The waybill
 

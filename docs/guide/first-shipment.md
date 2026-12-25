@@ -20,7 +20,7 @@ to ship**. You can
 paste a whole block of text: Fret keeps the `http` and `https` links, one parcel per link, and ignores
 the rest.
 
-![New shipment: pasted links are recognised, weighed and checked before departure, with a preview of the label](../screenshots/new-shipment-dark.png)
+![New shipment: pasted links and magnets are recognised, weighed and checked before departure, with a preview of the label](../screenshots/new-shipment-dark.png)
 
 A moment later, every link is checked with its carrier. Each row shows the detected file name, the
 carrier, the weight and the availability:
