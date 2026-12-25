@@ -56,11 +56,11 @@ babysit.
     <td colspan="2" align="center"><sub>The dock: the doors, the parcels by step, and the label of the selected parcel</sub></td>
   </tr>
   <tr>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/new-shipment-dark.png"><img src="docs/screenshots/new-shipment-light.png" alt="New shipment: pasted links are recognised, weighed and checked before departure, with a preview of the label"></picture></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/new-shipment-dark.png"><img src="docs/screenshots/new-shipment-light.png" alt="New shipment: pasted links and magnets are recognised, weighed and checked before departure, with a preview of the label"></picture></td>
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/parcel-dark.png"><img src="docs/screenshots/parcel-light.png" alt="Parcel detail: its segments filling up in one bar, the tracking history and the stamped label"></picture></td>
   </tr>
   <tr>
-    <td align="center"><sub>New shipment: links recognised, weighed and checked before departure</sub></td>
+    <td align="center"><sub>New shipment: links and magnets recognised, weighed and checked before departure</sub></td>
     <td align="center"><sub>Parcel detail: label, live segments and tracking history</sub></td>
   </tr>
   <tr>
@@ -101,8 +101,8 @@ babysit.
 
 ### 🧲 Torrents and usenet
 
-- **The client you already run**: qBittorrent, Transmission,
-  SABnzbd and NZBGet, driven from the dock.
+- **The client you already run**: qBittorrent, Transmission, SABnzbd and
+  NZBGet, driven from the dock.
 - **One place for everything**: magnets, `.torrent` and `.nzb` files next to your
   links, with the choice of the files, trackers and peers.
 - **Stored while shared**: a finished torrent joins the warehouse without taking
@@ -256,6 +256,7 @@ The code is organised in layers:
 - `internal/queue`: the dock (doors, priorities, dock hours).
 - `internal/carriers`: picks the route of each parcel, with its fallbacks.
 - `internal/plugin`: one plugin per carrier and forwarder.
+- `internal/clients`: the torrent and usenet clients Fret drives.
 - `internal/transfer`: segmented downloads with exact resume.
 - `internal/unpack` and `internal/clicknload`: unpacking and collection.
 - `internal/notify`: notifications, through ntfy and a webhook, and S.O.K Server.
@@ -271,7 +272,7 @@ covers the architecture, every `make` target, writing a plugin and releasing.
 | | |
 | --- | --- |
 | [Getting started](https://opalehq.github.io/fret/guide/what-is-fret) | What Fret is, installation, your first shipment |
-| [Using Fret](https://opalehq.github.io/fret/use/dock) | The dock, shipments, carriers, warehouse, unpacking, notifications, collection, settings |
+| [Using Fret](https://opalehq.github.io/fret/use/dock) | The dock, shipments, carriers, torrents and usenet, warehouse, unpacking, notifications, collection, settings |
 | [Operating Fret](https://opalehq.github.io/fret/operate/configuration) | Configuration, reverse proxy, security, backups, upgrades, troubleshooting |
 | [Reference](https://opalehq.github.io/fret/reference/cli) | CLI, REST API, statuses, supported services, glossary |
 | [Contributing](https://opalehq.github.io/fret/contribute/development) | Development, architecture, writing a plugin, releasing |

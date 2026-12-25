@@ -57,6 +57,14 @@ type Debrid interface {
   itself (MEGA), or is a subfolder link with `Folder: true` when it does not (Google Drive, MediaFire):
   Fret then opens it in turn. Either way, the warehouse gets the same tree.
 
+- **Torrents**: a forwarder that downloads torrents itself implements `plugin.Torrents`
+  (`internal/plugin/torrents.go`): `AddTorrent`, `Torrent`, `SelectFiles`, `RemoveTorrent`, and `Domain`,
+  the one of the links it gives, which only it can unlock. `AddTorrent` must be safe to repeat after a
+  lost answer. See [Torrents at a forwarder](architecture.md#torrents-at-a-forwarder).
+
+Torrent and usenet programs are not plugins: they are drivers, in `internal/clients`. See
+[External clients](architecture.md#external-clients).
+
 ## Classifying errors
 
 The dock decides what happens from the error kind, created with `plugin.Errorf(kind, …)` or

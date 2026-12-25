@@ -95,7 +95,8 @@ The parcel shows its progress like any other. **Hold at the dock** and **Release
 download in the client, and what you do in the client shows in Fret.
 
 The page of a torrent also has its **files**, its **trackers** (add, remove, announce again) and its
-**peers** (add, ban). Transmission shows its peers, but lets no program add or ban one. Only the host of a tracker is shown: its address often holds a personal key.
+**peers** (add, ban). Transmission shows its peers, but lets no program add or ban
+one. Only the host of a tracker is shown: its address often holds a personal key.
 
 If the client stops answering, or Fret restarts, nothing is lost: the client goes on by itself and Fret
 catches up.

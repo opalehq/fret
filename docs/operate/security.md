@@ -1,6 +1,6 @@
 # Security
 
-Fret holds your accounts at paid services and writes onto your disk: it is worth protecting. This page
+Fret holds your accounts at paid services, drives your torrent and usenet clients, and writes onto your disk: it is worth protecting. This page
 describes what Fret does on its own and what is up to you.
 
 ## Recommendations
@@ -39,9 +39,10 @@ Scripts and the command line are not affected: they send no browser headers.
 
 ## Accounts
 
-The credentials of your carriers, forwarders and [clients](../use/torrents-usenet.md) are **encrypted** in the database with AES-256-GCM,
-using the key `secret.key` created in the data folder on the first start. The API never returns them:
-only the last four characters of a key are shown.
+The credentials of your carriers, forwarders and [clients](../use/torrents-usenet.md) are **encrypted**
+in the database with AES-256-GCM, using the key `secret.key` created in the data folder on the first
+start. The API never returns them: it only shows the last four characters of the key of an account, and
+whether a client has a password or a key.
 
 The addresses, tokens and sort key of the [notifications](../use/notifications.md) are encrypted the
 same way; the API returns the addresses, never the tokens nor the key.

@@ -70,3 +70,15 @@ A parcel in `paused` shows its reason in its tracking history:
 
 A disabled account shows **Disabled**, whatever its last status. See
 [Carriers and forwarders](../use/carriers.md#account-states).
+
+## Client statuses
+
+| API | Stamp | Meaning |
+| --- | --- | --- |
+| `unknown` | To check | Saved, not reached yet |
+| `ok` | Connected | The client answers |
+| `unreachable` | No answer | Stopped, or at another address; its parcels wait for it |
+| `refused` | Refused | The client rejects the credentials |
+| `unsupported` | Not supported | Too old, or another program |
+
+A disabled client shows **Disabled**. See [Torrents and usenet](../use/torrents-usenet.md).

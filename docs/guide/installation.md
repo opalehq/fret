@@ -77,8 +77,8 @@ services:
 | Tag | Content |
 | --- | --- |
 | `latest` | The latest stable release |
-| `1.2` | The latest `1.2.x` release |
-| `1.2.0` | Exactly this release |
+| `1.3` | The latest `1.3.x` release |
+| `1.3.0` | Exactly this release |
 
 The image is published for `linux/amd64` and `linux/arm64`.
 
@@ -102,7 +102,7 @@ servers). The archive holds the `fret` program, the license, the README, the cha
 `compose.yaml`. `checksums.txt` lists the SHA-256 of every archive.
 
 ```sh
-tar -xzf fret_1.2.0_linux_amd64.tar.gz
+tar -xzf fret_1.3.0_linux_amd64.tar.gz
 ./fret serve -data-dir /var/lib/fret -download-dir /srv/downloads
 ```
 
