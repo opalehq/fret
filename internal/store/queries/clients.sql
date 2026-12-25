@@ -48,3 +48,6 @@ UPDATE files SET placed = ? WHERE id = ?;
 
 -- name: LastFileEventCode :one
 SELECT code FROM file_events WHERE file_id = ? ORDER BY id DESC LIMIT 1;
+
+-- name: SetFileChoose :exec
+UPDATE files SET choose = ? WHERE id = ?;

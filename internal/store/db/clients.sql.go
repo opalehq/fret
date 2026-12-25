@@ -202,7 +202,7 @@ func (q *Queries) ListClients(ctx context.Context) ([]Client, error) {
 }
 
 const listEntrustedFiles = `-- name: ListEntrustedFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed FROM files
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose FROM files
 WHERE client_id > 0 AND status IN ('queued', 'resolving', 'downloading', 'paused')
 ORDER BY id
 `
@@ -243,6 +243,7 @@ func (q *Queries) ListEntrustedFiles(ctx context.Context) ([]File, error) {
 			&i.ClientID,
 			&i.RemoteID,
 			&i.Placed,
+			&i.Choose,
 		); err != nil {
 			return nil, err
 		}
@@ -255,6 +256,20 @@ func (q *Queries) ListEntrustedFiles(ctx context.Context) ([]File, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const setFileChoose = `-- name: SetFileChoose :exec
+UPDATE files SET choose = ? WHERE id = ?
+`
+
+type SetFileChooseParams struct {
+	Choose int64
+	ID     int64
+}
+
+func (q *Queries) SetFileChoose(ctx context.Context, arg SetFileChooseParams) error {
+	_, err := q.db.ExecContext(ctx, setFileChoose, arg.Choose, arg.ID)
+	return err
 }
 
 const setFileClient = `-- name: SetFileClient :exec

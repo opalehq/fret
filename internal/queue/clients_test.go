@@ -15,6 +15,7 @@ import (
 	"github.com/opalehq/fret/internal/events"
 	"github.com/opalehq/fret/internal/secret"
 	"github.com/opalehq/fret/internal/store"
+	"github.com/opalehq/fret/internal/store/db"
 )
 
 const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=debian"
@@ -459,5 +460,66 @@ func TestSameTorrentTwiceIsADuplicate(t *testing.T) {
 	}
 	if _, ok := c.fake.Get(c.file(f.ID).RemoteID); !ok {
 		t.Fatal("deleting the duplicate removed the torrent")
+	}
+}
+
+// A parcel whose files are to be chosen waits in its client, then leaves when released.
+func TestFilesChosenBeforeDeparture(t *testing.T) {
+	for name, deaf := range map[string]bool{"held by the client": false, "held by Fret": true} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			c := newClientHarness(t)
+			if deaf {
+				c.fake.IgnoreHold()
+			}
+			p, err := c.m.AddPackage(ctx, NewPackage{Client: c.id, Links: []string{magnet}, Choose: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			id := p.Files[0].ID
+			c.waitStatus(id, core.StatusPaused)
+			f := c.file(id)
+			if d, _ := c.fake.Get(f.RemoteID); !f.Choosing || d.State != clients.StatePaused {
+				t.Fatalf("not held for a choice: %+v, %+v", f, d)
+			}
+			c.restart()
+			c.fake.SetContent(f.RemoteID, clients.Content{Files: []clients.File{
+				{Index: 0, Path: "a", Priority: clients.FileNormal, Wanted: true}, {Index: 1, Path: "b", Priority: clients.FileNormal, Wanted: true},
+			}})
+			skip := func(files ...int) error {
+				var l []clients.FileChoice
+				for _, i := range files {
+					l = append(l, clients.FileChoice{Index: i, Priority: clients.FileSkip})
+				}
+				return c.s.ChooseFiles(ctx, c.id, f.RemoteID, l)
+			}
+			var input *clients.InputError
+			if err := skip(0, 1); !errors.As(err, &input) {
+				t.Fatalf("a download without any file: %v", err)
+			}
+			if err := skip(7); !errors.As(err, &input) {
+				t.Fatalf("unknown file: %v", err)
+			}
+			if err := skip(1); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.m.ResumeFile(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+			c.waitStatus(id, core.StatusDownloading)
+			time.Sleep(200 * time.Millisecond)
+			if f := c.file(id); f.Status != core.StatusDownloading || f.Choosing {
+				t.Fatalf("held again after the choice: %+v", f)
+			}
+			if err := c.m.CheckChoosable(ctx, c.id, f.RemoteID); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.st.SetFileStatus(ctx, db.SetFileStatusParams{Status: "finished", ID: id}); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.m.CheckChoosable(ctx, c.id, f.RemoteID); !errors.Is(err, ErrPlaced) {
+				t.Fatalf("a stored parcel changes its files: %v", err)
+			}
+		})
 	}
 }

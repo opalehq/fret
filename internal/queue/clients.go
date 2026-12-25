@@ -48,6 +48,16 @@ func (f Fate) Valid() bool {
 	return slices.Contains([]Fate{FateDefault, FateKeep, FateRemove, FateFiles}, f)
 }
 
+// Where a parcel whose files are to be chosen stands (files.choose).
+const (
+	chooseNone    = 0
+	chooseAsked   = 1 // its client has to hold it once its files are known
+	chooseWaiting = 2 // held: releasing the parcel ends the choice
+)
+
+// ErrPlaced reports a parcel whose files are stored: choosing others would not bring them.
+var ErrPlaced = errors.New("the files of this parcel are stored already")
+
 // ErrTaken reports a download that already belongs to a shipment.
 var ErrTaken = errors.New("this download already belongs to a shipment")
 
@@ -89,6 +99,22 @@ func (m *Manager) TakeCharge(ctx context.Context, clientID int64, remoteID strin
 		status: core.StatusDownloading, // followed as it is: one held in the client stays held
 		ev:     msg("taken_over", "Taken over from the client"),
 	}})
+}
+
+// CheckChoosable refuses to change the files of a download whose parcel is stored, or being stored.
+func (m *Manager) CheckChoosable(ctx context.Context, clientID int64, remoteID string) error {
+	owners, err := m.ClientFiles(ctx, clientID)
+	if err != nil || owners[remoteID] == 0 {
+		return err
+	}
+	f, err := m.getFile(ctx, owners[remoteID])
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if s := core.Status(f.Status); err == nil && (s == core.StatusVerifying || s == core.StatusFinished) {
+		return ErrPlaced
+	}
+	return err
 }
 
 // ClientFiles returns the parcels made of the downloads of a client, by their id there. A parcel sent
@@ -184,7 +210,7 @@ func (m *Manager) handOver(ctx context.Context, f db.File) error {
 	if err := m.transition(ctx, f.ID, core.StatusResolving, msg("taken", "Picked up"), update{}); err != nil {
 		return err
 	}
-	remote, err := f.RemoteID, error(nil)
+	remote, choose, err := f.RemoteID, f.Choose, error(nil)
 	if d, presence := m.opts.Clients.Lookup(f.ClientID, remote); remote != "" && presence == clients.Present && d.Complete {
 		// Nothing left to resume: one stopped after its download would start seeding.
 	} else if remote != "" {
@@ -192,7 +218,13 @@ func (m *Manager) handOver(ctx context.Context, f db.File) error {
 			remote = "" // removed there meanwhile: give it again
 		}
 	}
+	if remote != "" && err == nil && choose == chooseWaiting {
+		choose = chooseNone // released: the choice is made
+	}
 	if remote == "" {
+		if choose == chooseWaiting {
+			choose = chooseAsked // the choice went away with the download
+		}
 		var it clients.Item
 		if it, err = m.itemOf(ctx, f); err == nil {
 			remote, err = m.opts.Clients.Add(ctx, f.ClientID, it)
@@ -210,6 +242,9 @@ func (m *Manager) handOver(ctx context.Context, f db.File) error {
 			// Saved even if Fret is stopping: the client has it now.
 			err = m.st.SetFileClient(context.WithoutCancel(ctx), db.SetFileClientParams{ClientID: f.ClientID, RemoteID: remote, ID: f.ID})
 		}
+	}
+	if err == nil && choose != f.Choose {
+		err = m.st.SetFileChoose(context.WithoutCancel(ctx), db.SetFileChooseParams{Choose: choose, ID: f.ID})
 	}
 	stopping := ctx.Err() != nil
 	ctx = context.WithoutCancel(ctx) // the parcel leaves this step even then
@@ -237,7 +272,7 @@ func (m *Manager) itemOf(ctx context.Context, f db.File) (clients.Item, error) {
 	if err != nil {
 		return clients.Item{}, err
 	}
-	it := clients.Item{Key: core.ParcelNumber(f.ID), Name: p.Name, Password: p.Password}
+	it := clients.Item{Key: core.ParcelNumber(f.ID), Name: p.Name, Password: p.Password, Hold: f.Choose != chooseNone}
 	switch payload, err := m.st.GetClientPayload(ctx, f.ID); {
 	case err == nil:
 		it.FileName, it.File = payload.Name, payload.Data
@@ -283,6 +318,18 @@ func (m *Manager) followDownload(ctx context.Context, f db.File, d clients.Downl
 func (m *Manager) followNamed(ctx context.Context, f db.File, d clients.Download) error {
 	m.trackEntrusted(ctx, f, d)
 	paused := core.Status(f.Status) == core.StatusPaused
+	if f.Choose == chooseAsked && !paused && !d.Complete && d.Size > 0 {
+		switch d.State {
+		case clients.StatePaused:
+			if err := m.st.SetFileChoose(ctx, db.SetFileChooseParams{Choose: chooseWaiting, ID: f.ID}); err != nil {
+				return err
+			}
+			return m.transition(ctx, f.ID, core.StatusPaused, msg("choose_files", "Held: choose its files"), update{})
+		case clients.StateDownloading, clients.StateQueued:
+			// The client had it already, or did not stop by itself.
+			return m.opts.Clients.Pause(ctx, f.ClientID, f.RemoteID)
+		}
+	}
 	switch {
 	case d.State == clients.StateError:
 		reason := d.Error

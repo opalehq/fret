@@ -22,6 +22,7 @@ type FileView struct {
 	Debrid      string      `json:"debrid"`   // forwarder used, "" otherwise
 	ClientID    int64       `json:"clientId"` // client carrying it, 0 for a dock door
 	RemoteID    string      `json:"remoteId"` // its id there, "" until the client has it
+	Choosing    bool        `json:"choosing"` // held by its client until its files are chosen
 	Placed      string      `json:"placed"`   // how its files got into the warehouse: link, copy, move, here
 	Status      core.Status `json:"status"`
 	Error       string      `json:"error"`
@@ -108,7 +109,7 @@ func fileView(f db.File) FileView {
 	v := FileView{
 		ID: f.ID, Number: core.ParcelNumber(f.ID), PackageID: f.PackageID, URL: f.Url, Name: f.Name, Subdir: f.Subdir,
 		Size: f.Size, Received: f.Received, Hoster: f.Hoster, Debrid: f.Debrid,
-		ClientID: f.ClientID, RemoteID: f.RemoteID, Placed: f.Placed, Status: core.Status(f.Status), Error: f.Error,
+		ClientID: f.ClientID, RemoteID: f.RemoteID, Choosing: f.Choose == chooseWaiting && core.Status(f.Status) == core.StatusPaused, Placed: f.Placed, Status: core.Status(f.Status), Error: f.Error,
 		Attempts: f.Attempts, CreatedAt: unix(f.CreatedAt), UpdatedAt: unix(f.UpdatedAt),
 		Unpacked: f.Unpacked == 1, UnpackError: f.UnpackError,
 	}

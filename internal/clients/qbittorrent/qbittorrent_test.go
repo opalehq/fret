@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -39,7 +40,10 @@ type fake struct {
 	last     map[string]string // form of the last action
 	reject   bool
 	files    []map[string]any
-	host     bool // refuses the Host header
+	trackers []map[string]any
+	peers    map[string]any
+	form     url.Values // of the last change inside a torrent
+	host     bool       // refuses the Host header
 }
 
 func newFake(t *testing.T, old bool) *fake {
@@ -112,7 +116,7 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 		f.rid++
 		_ = json.NewEncoder(w).Encode(map[string]any{"rid": f.rid, "full_update": true, "torrents": f.torrents})
 	case "torrents/add":
-		f.last = map[string]string{"stopped": r.FormValue("stopped"), "urls": r.FormValue("urls")}
+		f.last = map[string]string{"stopped": r.FormValue("stopped"), "stopCondition": r.FormValue("stopCondition"), "urls": r.FormValue("urls")}
 		if f.reject {
 			if !f.old {
 				w.WriteHeader(http.StatusConflict)
@@ -125,6 +129,21 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 		f.torrents[hash] = map[string]any{"infohash_v1": hash, "state": "metaDL", "name": hash}
 	case "torrents/stop", "torrents/start", "torrents/delete":
 		f.last = map[string]string{"action": path, "hashes": r.FormValue("hashes"), "deleteFiles": r.FormValue("deleteFiles")}
+	case "torrents/trackers":
+		_ = json.NewEncoder(w).Encode(f.trackers)
+	case "sync/torrentPeers":
+		_ = json.NewEncoder(w).Encode(map[string]any{"rid": 1, "full_update": r.FormValue("rid") == "0", "peers": f.peers})
+	case "torrents/filePrio", "torrents/addTrackers", "torrents/editTracker", "torrents/removeTrackers", "torrents/reannounce", "torrents/addPeers", "transfer/banPeers":
+		_ = r.ParseForm()
+		f.form = r.PostForm
+		if f.reject {
+			w.WriteHeader(http.StatusConflict)
+			_, _ = io.WriteString(w, "New tracker URL already exists")
+			return
+		}
+		if path == "torrents/addPeers" {
+			_, _ = io.WriteString(w, `{"`+hash+`":{"added":1,"failed":1}}`)
+		}
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}

@@ -72,10 +72,12 @@ type Content struct {
 
 // File is a file of a download.
 type File struct {
-	Path     string // with slashes, from the folder of the content
-	Size     int64
-	Progress float64 // from 0 to 1
-	Wanted   bool
+	Index    int          `json:"index"` // its place in the download
+	Path     string       `json:"path"`  // with slashes, from the folder of the content
+	Size     int64        `json:"size"`
+	Progress float64      `json:"progress"` // from 0 to 1
+	Priority FilePriority `json:"priority"`
+	Wanted   bool         `json:"-"`
 }
 
 // Item is a download to hand over: a link, or the content of a .torrent or .nzb.
@@ -86,6 +88,7 @@ type Item struct {
 	FileName string
 	File     []byte
 	Password string // of the archives
+	Hold     bool   // stop once its files are known, before downloading any
 }
 
 // State is what a download is doing in its client.

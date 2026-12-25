@@ -82,6 +82,7 @@ type File struct {
 	ClientID     int64
 	RemoteID     string
 	Placed       string
+	Choose       int64
 }
 
 type FileEvent struct {

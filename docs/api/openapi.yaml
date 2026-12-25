@@ -43,6 +43,7 @@ info:
     | `not_storable` | 409 | The shipment still has parcels that are not delivered |
     | `client_in_use` | 409 | The client still carries parcels |
     | `already_taken` | 409 | This download already belongs to a shipment |
+    | `already_stored` | 409 | The files of this parcel are stored: their choice is closed |
     | `shared_with_client` | 409 | The client downloads straight into the warehouse: delete with `client=files` |
     | `download_is_parcel` | 409 | The download is a parcel on its way: delete the parcel instead |
     | `setup_required` | 409 | No password set yet |
@@ -328,6 +329,7 @@ paths:
                       name: { type: string }
                       data: { type: string, contentEncoding: base64 }
                 client: { type: integer, description: "Client for the magnets and the files; the oldest enabled one by default" }
+                choose: { type: boolean, description: "The torrents wait in their client until their files are chosen (see choosing)" }
                 name: { type: string, maxLength: 120, description: "Empty: the file name for a single link; a shipment of several links stays unnamed" }
                 dir: { type: string, description: "Warehouse subfolder (without \"..\"), \".\" for the root. Empty: the rules of the aisles choose it when the first parcel leaves, or the root" }
                 aisle: { type: string, description: "Name of an aisle, instead of dir" }
@@ -813,6 +815,211 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
 
+  /clients/{id}/downloads/{download}/files:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/Download"
+    get:
+      operationId: getClientsDownloadsFiles
+      tags: [clients]
+      summary: Files of a torrent, none while the client does not know them
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  files: { type: array, items: { $ref: "#/components/schemas/DownloadFile" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: patchClientsDownloadsFiles
+      tags: [clients]
+      summary: Chooses files of a torrent, or changes their priority
+      description: >-
+        The files left out of the request do not change. One file at least stays wanted. Refused once the
+        parcel is stored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: object
+                    required: [index, priority]
+                    properties:
+                      index: { type: integer }
+                      priority: { $ref: "#/components/schemas/FilePriority" }
+      responses:
+        "204": { description: "Done" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+
+  /clients/{id}/downloads/{download}/trackers:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/Download"
+    get:
+      operationId: getClientsDownloadsTrackers
+      tags: [clients]
+      summary: Trackers of a torrent
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trackers: { type: array, items: { $ref: "#/components/schemas/Tracker" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: postClientsDownloadsTrackers
+      tags: [clients]
+      summary: Adds trackers to a torrent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                urls: { type: array, items: { type: string } }
+      responses:
+        "204": { description: "Done" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: patchClientsDownloadsTrackers
+      tags: [clients]
+      summary: Changes the address of a tracker
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url: { type: string }
+                newUrl: { type: string }
+      responses:
+        "204": { description: "Done" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+
+  /clients/{id}/downloads/{download}/trackers/remove:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/Download"
+    post:
+      operationId: postClientsDownloadsTrackersRemove
+      tags: [clients]
+      summary: Removes a tracker from a torrent
+      description: >-
+        The address travels in the body: it often holds a personal key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url: { type: string }
+      responses:
+        "204": { description: "Done" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+
+  /clients/{id}/downloads/{download}/reannounce:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/Download"
+    post:
+      operationId: postClientsDownloadsReannounce
+      tags: [clients]
+      summary: Asks the trackers of a torrent for peers now
+      responses:
+        "204": { description: "Done" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+
+  /clients/{id}/downloads/{download}/peers:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/Download"
+    get:
+      operationId: getClientsDownloadsPeers
+      tags: [clients]
+      summary: Who a torrent is shared with now
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  peers: { type: array, items: { $ref: "#/components/schemas/Peer" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: postClientsDownloadsPeers
+      tags: [clients]
+      summary: Has a torrent try these peers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                peers: { type: array, items: { type: string }, description: "IP address and port, as 203.0.113.5:51413" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  added: { type: integer, description: "How many the client accepted" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+
+  /clients/{id}/peers/ban:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: postClientsPeersBan
+      tags: [clients]
+      summary: Bans an IP address from every torrent of the client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ip: { type: string }
+      responses:
+        "204": { description: "Done" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+
   /settings/queue:
     get:
       operationId: getSettingsQueue
@@ -1112,6 +1319,7 @@ components:
         debrid: { type: string }
         clientId: { type: integer, description: "Client carrying the parcel; 0 when it goes through a dock door" }
         remoteId: { type: string, description: "Id of the download in that client; empty until the client has it" }
+        choosing: { type: boolean, description: "Held in its client until its files are chosen; resuming the parcel ends the choice" }
         placed:
           type: string
           enum: ["", link, copy, move, here]
@@ -1373,6 +1581,44 @@ components:
         addedAt: { type: string, format: date-time }
         link: { type: string }
         fileId: { type: integer, description: "Its parcel; 0 when it was added without Fret" }
+
+    FilePriority:
+      type: string
+      enum: [skip, normal, high, max]
+      description: "Turn of a file; skip: not downloaded"
+
+    DownloadFile:
+      type: object
+      properties:
+        index: { type: integer }
+        path: { type: string }
+        size: { type: integer }
+        progress: { type: number, description: "From 0 to 1" }
+        priority: { $ref: "#/components/schemas/FilePriority" }
+
+    Tracker:
+      type: object
+      properties:
+        url: { type: string, description: "DHT, PeX or LSD when builtIn" }
+        builtIn: { type: boolean, description: "A way to find peers without a tracker: cannot be edited nor removed" }
+        tier: { type: integer }
+        state: { type: string, enum: ["off", waiting, working, updating, failing] }
+        message: { type: string }
+        seeds: { type: integer, description: "-1 when unknown" }
+        peers: { type: integer, description: "-1 when unknown" }
+
+    Peer:
+      type: object
+      properties:
+        address: { type: string }
+        ip: { type: string, description: "Empty for a peer that cannot be banned" }
+        client: { type: string }
+        country: { type: string, description: "Two letters; empty when the client does not look it up" }
+        progress: { type: number, description: "From 0 to 1" }
+        speed: { type: integer, description: "bytes/s, incoming" }
+        upSpeed: { type: integer, description: "bytes/s, outgoing" }
+        received: { type: integer }
+        uploaded: { type: integer }
 
     Carrier:
       type: object
