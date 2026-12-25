@@ -99,6 +99,15 @@ babysit.
   WeTransfer, **folder links** included.
 - Any other link goes by the **direct route**.
 
+### 🧲 Torrents and usenet
+
+- **The client you already run**: qBittorrent and SABnzbd, driven from the dock.
+- **One place for everything**: magnets, `.torrent` and `.nzb` files next to your
+  links, with the choice of the files, trackers and peers.
+- **Stored while shared**: a finished torrent joins the warehouse without taking
+  the space twice on the same disk.
+- **No client?** AllDebrid and Real-Debrid download torrents too.
+
 ### 🎛️ A dock you control
 
 - **Dock doors** and **priorities** (Express, Standard, Overnight).
@@ -209,7 +218,7 @@ settings):
 
 ```txt
 fret serve [options]   opens the dock (web UI and API)
-fret add <link>…       creates a shipment on a running Fret
+fret add <link|file>…  creates a shipment on a running Fret
 fret status            shows the state of the dock
 fret healthcheck       checks that a local Fret answers (for Docker)
 fret version           shows the version
@@ -281,6 +290,8 @@ too.
   limits learned for each host
 - Two forwarders (AllDebrid, Real-Debrid) and eight carriers, with folder
   links for four of them
+- Torrents and usenet through the client you already run (qBittorrent, SABnzbd),
+  and torrents through a forwarder
 - Collection (Click'n'Load) and unpacking (ZIP, RAR, 7z)
 - The warehouse: delivered shipments in a searchable register, with the stock
   of the disk, statistics of the deliveries and an optional cleanup
@@ -289,10 +300,6 @@ too.
 - S.O.K Server told what was delivered, so that it sorts it at once
 - Interface in eight languages, REST API with OpenAPI, command line, Docker
   image and binaries
-
-**🚧 Next: Fret 1.3**
-
-- Torrents and usenet through the client you already run: qBittorrent, SABnzbd
 
 **🔭 Later**
 

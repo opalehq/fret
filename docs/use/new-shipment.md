@@ -10,9 +10,13 @@ becomes a **parcel**. Open the screen with **New shipment**, under the lists of 
 Paste your links into **Links to ship**. The field accepts any text:
 
 - every `http` or `https` link becomes a parcel, in the order of the text;
+- every **magnet** becomes a parcel too, carried by your torrent client or a forwarder;
 - a link pasted twice only counts once;
 - anything else (words, other kinds of links) is ignored, and the number of ignored fragments is shown;
 - the `#fragment` of a link is kept: MEGA links carry their decryption key there.
+
+**Add a .torrent or .nzb** adds files, or drop them on the page. What carries them, and the choice of the
+files of a torrent before departure: [Torrents and usenet](torrents-usenet.md).
 
 A shipment holds up to **1,000 links**.
 

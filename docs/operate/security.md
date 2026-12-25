@@ -39,7 +39,7 @@ Scripts and the command line are not affected: they send no browser headers.
 
 ## Accounts
 
-The credentials of your carriers and forwarders are **encrypted** in the database with AES-256-GCM,
+The credentials of your carriers, forwarders and [clients](../use/torrents-usenet.md) are **encrypted** in the database with AES-256-GCM,
 using the key `secret.key` created in the data folder on the first start. The API never returns them:
 only the last four characters of a key are shown.
 

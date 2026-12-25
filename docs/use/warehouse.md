@@ -85,7 +85,8 @@ actions.
 - everything their unpacking placed in the warehouse;
 - the folders left empty, the shipment folder included, but never the warehouse root.
 
-It never touches a parcel **Already in the warehouse**: that file belongs to another shipment.
+It never touches a parcel **Already in the warehouse**: that file belongs to another shipment. A torrent
+goes on sharing in its client: see [Torrents and usenet](torrents-usenet.md#deleting).
 
 ### Register cleanup
 

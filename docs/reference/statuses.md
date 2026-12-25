@@ -53,6 +53,8 @@ A parcel in `paused` shows its reason in its tracking history:
 | Held: subscribers only | Premium file, or free mode not supported | Add an account or a forwarder, then **Release** |
 | Held: action needed | Key refused, quota spent, link unsupported, disk error | Read the reason, fix it, then **Release** |
 | Given up after 5 attempts | Repeated temporary failures | **Release** to try again |
+| Held: Fret does not see the files of the client | The client and Fret see different paths | Fix the [matching folders](../use/torrents-usenet.md#matching-folders), then **Release** |
+| Storing failed | Disk full, or a folder the client shares between downloads | Read the reason, fix it, then **Release** |
 | Collected: awaiting confirmation | Received by [collection](../use/collection.md) | **Ship** on the dock |
 
 ## Account statuses

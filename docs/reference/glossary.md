@@ -17,6 +17,8 @@ technical words.
 | **Night slot** | Créneau de nuit | Night window | `night` |
 | **Carrier** | Transporteur | File hoster (1fichier, MEGA…) | `hoster` |
 | **Forwarder** | Transitaire | Debrid service (AllDebrid…) | `debrid` |
+| **Client** | Client | Torrent or usenet program driven by Fret | `clientId`, `/clients` |
+| **Take charge** | Prendre en charge | Follow a download added without Fret | `POST /clients/{id}/downloads/{download}/take` |
 | **Consignment** | Groupage | Folder link | `subdir` of each file |
 | **Collection** | Collecte | Click'n'Load | `collect` |
 | **Warehouse** | Entrepôt | Download folder, and the register of stored shipments | `warehouse` |

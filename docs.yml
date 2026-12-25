@@ -67,6 +67,7 @@ sidebar:
       - use/new-shipment
       - use/parcels
       - use/carriers
+      - use/torrents-usenet
       - use/warehouse
       - use/unpacking
       - use/notifications

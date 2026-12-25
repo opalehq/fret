@@ -4,15 +4,19 @@ Everything in the rest of this documentation works today. This page says what ea
 where Fret goes next. It is a direction, not a promise of dates; ideas and votes are welcome in the
 [issues](https://github.com/opalehq/fret/issues).
 
-## Next: Fret 1.3, torrents and usenet
+## Fret 1.3: torrents and usenet
 
 Fret does not become a torrent or usenet client: it drives the one you already run.
 
-- **qBittorrent** (5.0 or later) and **SABnzbd** connected to Fret, their downloads followed on the dock.
-- **Magnet links, `.torrent` and `.nzb` files** added in the same place as links.
-- **What the client holds**, even added without Fret, with its files, trackers and peers.
-- **The warehouse**: a finished torrent is stored there while it goes on sharing, without taking the
-  space twice when both are on the same disk.
+- **[qBittorrent and SABnzbd](../use/torrents-usenet.md)** connected to Fret, their downloads followed on the
+  dock without taking a door.
+- **Magnets, `.torrent` and `.nzb` files** added in the same place as links, and from the command line.
+- **[Everything the client holds](../use/torrents-usenet.md#what-the-client-holds)**, even added without Fret,
+  with its files, trackers and peers.
+- **[The warehouse](../use/torrents-usenet.md#storing-in-the-warehouse)**: a finished torrent is stored there
+  while it goes on sharing, without taking the space twice on the same disk, and its archives are unpacked.
+- **[Torrents through AllDebrid and Real-Debrid](../use/torrents-usenet.md#through-a-forwarder)**, for those who
+  run no client.
 
 ## Fret 1.2: the transfer engine
 

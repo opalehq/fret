@@ -15,6 +15,22 @@ A split archive is unpacked once, from its first volume, when **all** its volume
 Archives are looked for folder by folder, so a [consignment](new-shipment.md#folder-links-consignments)
 keeps its tree.
 
+## Archives inside a torrent
+
+A torrent is one parcel, whatever it holds. Once it is stored, each archive inside it is unpacked **in its own
+folder**.
+
+- The archives **stay**, for the torrent to be shared: the content takes its room twice.
+- **Discard the boxes** removes them from the warehouse only. The client keeps its files, so with hard links
+  this frees no space until the torrent is removed there. Nothing is discarded when the client downloads
+  straight into the warehouse.
+- An archive with a volume you left out of the download is ignored.
+- If one fails, the reason names it. The others stay unpacked, and **Unpack** only takes those that remain.
+  The parcel stays **Delivered**, even for a damaged archive: the client has checked what it received.
+
+SABnzbd unpacks by itself. What it leaves packed is only unpacked if you ask, in the
+[warehouse](warehouse.md#actions).
+
 ## Passwords
 
 Fret tries, in order:

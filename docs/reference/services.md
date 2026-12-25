@@ -5,6 +5,8 @@
 | [Direct links](#direct-links) | Built in | None | | Segmented when the server allows it |
 | [AllDebrid](#alldebrid) | Forwarder | API key | | Not usable |
 | [Real-Debrid](#real-debrid) | Forwarder | API token | | Not usable |
+| [qBittorrent](#qbittorrent) | Client | User name and password, or API key | | |
+| [SABnzbd](#sabnzbd) | Client | API key | | |
 | [1fichier](#1fichier) | Carrier | Optional API key | | 1 at a time, imposed wait, 1 segment |
 | [Rapidgator](#rapidgator) | Carrier | User name and password | | Not supported (captcha) |
 | [MEGA](#mega) | Carrier | None | Yes | 1 at a time, transfer quota per IP |
@@ -28,6 +30,7 @@ downloaded: it needs a carrier or a forwarder.
 
 - **Account**: API key, created on alldebrid.com in the **API keys** section of your account.
 - Unlocks the links of every hoster AllDebrid supports; their list is refreshed every 6 hours.
+- Downloads [torrents](../use/torrents-usenet.md#through-a-forwarder): magnets and `.torrent` files.
 - Uses the official API v4.
 
 ### Real-Debrid
@@ -35,7 +38,22 @@ downloaded: it needs a carrier or a forwarder.
 - **Account**: API token, at real-debrid.com/apitoken.
 - Unlocks the links of every hoster Real-Debrid supports, with the number of connections it allows per
   file.
+- Downloads [torrents](../use/torrents-usenet.md#through-a-forwarder): magnets and `.torrent` files.
 - Uses the official REST API 1.0.
+
+## Clients
+
+Your own programs, driven by Fret: see [Torrents and usenet](../use/torrents-usenet.md).
+
+### qBittorrent
+
+- **Version**: 5.0 or later, with its Web interface turned on.
+- **Carries**: magnets and `.torrent` files.
+
+### SABnzbd
+
+- **Version**: 4.0 or later.
+- **Carries**: `.nzb` files.
 
 ## Carriers
 
@@ -105,5 +123,5 @@ downloaded: it needs a carrier or a forwarder.
 
 ## Not supported
 
-Torrents and magnet links, captchas, and hosters without a carrier unless a forwarder supports them.
+Captchas, and hosters without a carrier unless a forwarder supports them.
 New carriers and forwarders are welcome: see [Writing a plugin](../contribute/plugins.md).
