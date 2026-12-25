@@ -418,6 +418,18 @@ export const en = {
 	'carrier.help.alldebrid':
 		'Create a key on alldebrid.com, in the “API keys” section of your account.',
 	'carrier.help.realdebrid': 'Private token at real-debrid.com/apitoken.',
+	'carrier.help.debridlink': 'API key at debrid-link.com/webapp/apikey.',
+	'carrier.help.premiumize': 'API key at premiumize.me/account.',
+	'carrier.help.torbox':
+		'API key at torbox.app/settings. TorBox may first fetch the file: the parcel then waits at customs.',
+	'carrier.help.linksnappy': 'Your LinkSnappy user name and password.',
+	'carrier.help.debriditalia': 'Your DebridItalia user name and password.',
+	'carrier.help.get24':
+		'Secret of an API integration, created in Settings, Apps at get24.org. The parcel waits at customs while GeT24 prepares the file.',
+	'carrier.help.highway': 'Your High-Way.me user name and password.',
+	'carrier.help.megadebrid': 'Your Mega-Debrid user name and password.',
+	'carrier.help.webshare':
+		'Optional: the user name and password of a VIP account. Without an account, free mode is slow and an interrupted parcel starts over.',
 	'carrier.help.1fichier':
 		'API key in your 1fichier account settings (subscribers only). Without a key, Fret uses free mode.',
 	'carrier.login': 'User name',

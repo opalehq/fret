@@ -50,9 +50,14 @@ internal/
                        duplicates, unpacking, warehouse, aisles
   transfer/            HTTP downloader: probe, segments, resume, speed limit
   plugin/              plugin interfaces, registry, HTTP and HTML helpers
-    alldebrid/ realdebrid/                         forwarders
+    alldebrid/ realdebrid/ debridlink/ premiumize/ forwarders
+    torbox/ linksnappy/ megadebrid/ debriditalia/
+    get24/ highway/
     onefichier/ rapidgator/ mega/ googledrive/     carriers
-    dropbox/ mediafire/ pixeldrain/ wetransfer/
+    dropbox/ mediafire/ pixeldrain/ wetransfer/ webshare/
+    archiveorg/ yandexdisk/ box/ onedrive/…
+    nextcloud/ seafile/    one carrier for every server of the software
+    xfilesharing/ yetishare/ one engine for the hosters that share a software
     plugintest/        fake service for plugin tests
   carriers/            resolution chain: forwarder, premium, free, direct
   accounts/            encrypted accounts, periodic checks, forwarder host lists

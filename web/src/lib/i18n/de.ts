@@ -420,6 +420,18 @@ export const de = {
 	'carrier.help.alldebrid':
 		'Erstelle einen Schlüssel auf alldebrid.com, im Bereich „API-Schlüssel“ deines Kontos.',
 	'carrier.help.realdebrid': 'Privates Token unter real-debrid.com/apitoken.',
+	'carrier.help.debridlink': 'API-Schlüssel unter debrid-link.com/webapp/apikey.',
+	'carrier.help.premiumize': 'API-Schlüssel unter premiumize.me/account.',
+	'carrier.help.torbox':
+		'API-Schlüssel unter torbox.app/settings. TorBox holt die Datei manchmal zuerst selbst: Das Paket wartet dann beim Zoll.',
+	'carrier.help.linksnappy': 'Dein LinkSnappy-Benutzername und -Passwort.',
+	'carrier.help.debriditalia': 'Dein DebridItalia-Benutzername und -Passwort.',
+	'carrier.help.get24':
+		'Secret einer API-Integration, unter Settings, Apps auf get24.org angelegt. Das Paket wartet beim Zoll, während GeT24 die Datei vorbereitet.',
+	'carrier.help.highway': 'Dein High-Way.me-Benutzername und -Passwort.',
+	'carrier.help.megadebrid': 'Dein Mega-Debrid-Benutzername und -Passwort.',
+	'carrier.help.webshare':
+		'Optional: Benutzername und Passwort eines VIP-Kontos. Ohne Konto ist der Gratismodus langsam und ein unterbrochenes Paket beginnt von vorn.',
 	'carrier.help.1fichier':
 		'API-Schlüssel in den Einstellungen deines 1fichier-Kontos (nur Abonnenten). Ohne Schlüssel nutzt Fret den Gratismodus.',
 	'carrier.login': 'Benutzername',

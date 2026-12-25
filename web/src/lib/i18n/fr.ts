@@ -428,6 +428,18 @@ export const fr = {
 	'carrier.removeConfirm': 'Retirer le compte {name} ? La clé sera effacée de Fret.',
 	'carrier.help.alldebrid': 'Clé à créer sur alldebrid.com, rubrique « Clés API » de ton compte.',
 	'carrier.help.realdebrid': 'Jeton privé sur real-debrid.com/apitoken.',
+	'carrier.help.debridlink': 'Clé d’API sur debrid-link.com/webapp/apikey.',
+	'carrier.help.premiumize': 'Clé d’API sur premiumize.me/account.',
+	'carrier.help.torbox':
+		'Clé d’API sur torbox.app/settings. TorBox doit parfois récupérer le fichier d’abord : le colis attend alors en douane.',
+	'carrier.help.linksnappy': 'Ton identifiant et ton mot de passe LinkSnappy.',
+	'carrier.help.debriditalia': 'Ton identifiant et ton mot de passe DebridItalia.',
+	'carrier.help.get24':
+		'Secret d’une intégration API, à créer dans Settings, Apps sur get24.org. Le colis attend en douane pendant que GeT24 prépare le fichier.',
+	'carrier.help.highway': 'Ton identifiant et ton mot de passe High-Way.me.',
+	'carrier.help.megadebrid': 'Ton identifiant et ton mot de passe Mega-Debrid.',
+	'carrier.help.webshare':
+		'Facultatif : l’identifiant et le mot de passe d’un compte VIP. Sans compte, le mode gratuit est lent et un colis interrompu repart de zéro.',
 	'carrier.help.1fichier':
 		'Clé d’API dans les paramètres de ton compte 1fichier (réservée aux abonnés). Sans clé, Fret utilise le mode gratuit.',
 	'carrier.login': 'Identifiant',

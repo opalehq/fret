@@ -76,7 +76,7 @@ func (r *Resolver) Resolve(ctx context.Context, link, password string) (queue.Re
 		return queue.Resolution{Folder: out}, nil
 	}
 
-	var lastErr error
+	var lastErr, waitErr error
 	for _, u := range r.acc.DebridsFor(ctx, host) {
 		d, err := u.Debrid.Unrestrict(ctx, link, password, u.Account)
 		if err == nil {
@@ -90,11 +90,14 @@ func (r *Resolver) Resolve(ctx context.Context, link, password string) (queue.Re
 			return queue.Resolution{}, err // the forwarder saw the file: no point insisting elsewhere
 		case plugin.ErrAuth, plugin.ErrQuota:
 			r.acc.Report(ctx, u.ID, err)
+		case plugin.ErrWait:
+			if waitErr == nil {
+				waitErr = err
+			}
 		}
 		r.log.Info("forwarder skipped for this file", "debrid", u.Debrid.Name(), "err", err)
 		lastErr = err
 	}
-
 	if h != nil {
 		if u := r.acc.HosterAccount(ctx, h.Name()); u != nil {
 			d, err := h.Resolve(ctx, link, password, &u.Account)
@@ -106,8 +109,15 @@ func (r *Resolver) Resolve(ctx context.Context, link, password string) (queue.Re
 				return queue.Resolution{}, err
 			}
 			r.acc.Report(ctx, u.ID, err)
-			r.log.Info("premium account skipped, falling back to free mode", "hoster", h.Name(), "err", err)
+			r.log.Info("premium account skipped", "hoster", h.Name(), "err", err)
 		}
+	}
+	if waitErr != nil {
+		// A forwarder is preparing the file and nothing else delivers it now: wait for it, rather
+		// than fall back to a free mode that may be slow or refused.
+		return queue.Resolution{}, waitErr
+	}
+	if h != nil {
 		d, err := h.Resolve(ctx, link, password, nil)
 		if err != nil {
 			return queue.Resolution{}, err
@@ -124,8 +134,8 @@ func (r *Resolver) Resolve(ctx context.Context, link, password string) (queue.Re
 
 func toResolution(d plugin.Delivery, direct bool) queue.Resolution {
 	return queue.Resolution{
-		URL: d.URL, Filename: d.Filename, Size: d.Size, MaxSegments: d.MaxSegments, Via: d.Via, Direct: direct,
-		Header: d.Header, Decrypt: d.Decrypt,
+		URL: d.URL, Filename: d.Filename, Size: d.Size, MaxSegments: d.MaxSegments, NoRanges: d.NoRanges, Via: d.Via,
+		Direct: direct, Header: d.Header, Decrypt: d.Decrypt,
 	}
 }
 

@@ -3,9 +3,11 @@
 Fret reaches files through two kinds of services:
 
 - **Carriers** are the file hosters themselves: 1fichier, Rapidgator, MEGA, Google Drive, Dropbox,
-  MediaFire, Pixeldrain, WeTransfer. Fret knows how to talk to each of them, with or without an
-  account.
-- **Forwarders** are debrid services: AllDebrid and Real-Debrid. With a paid subscription, they unlock
+  OneDrive, Nextcloud, WeTransfer, Internet Archive and about forty others, listed in
+  [Supported services](../reference/services.md). Fret knows how to talk to each of them, with or without
+  an account.
+- **Forwarders** are debrid services: AllDebrid, Real-Debrid, Debrid-Link, Premiumize.me, TorBox,
+  LinkSnappy, Mega-Debrid, DebridItalia, GeT24 and High-Way.me. With a paid subscription, they unlock
   links from many hosters (including hosters Fret has no carrier for) and deliver them at full speed.
 
 Any other `http` or `https` link is downloaded as a **direct link**.
@@ -23,7 +25,9 @@ For every parcel, when it leaves the dock, Fret tries in this order:
 
 When a route fails because of the account (key refused, quota spent, link not supported by this
 forwarder), Fret moves on to the next one by itself. When the file itself is the problem (dead link,
-wrong password), it stops there: another route would get the same answer.
+wrong password), it stops there: another route would get the same answer. When a forwarder is still
+preparing the file and neither another one nor your premium account delivers it now, the parcel waits
+**at customs** and asks again.
 
 A link that leads to a web page rather than a file, with no carrier or forwarder for it, is held rather
 than downloaded as an HTML page.
@@ -38,12 +42,21 @@ at once with the service, then every 12 hours.
 | --- | --- | --- |
 | AllDebrid | API key | alldebrid.com, your account, **API keys** section |
 | Real-Debrid | API token | real-debrid.com/apitoken |
+| Debrid-Link | API key | debrid-link.com/webapp/apikey |
+| Premiumize.me | API key | premiumize.me/account |
+| TorBox | API key | torbox.app/settings |
+| LinkSnappy | User name and password | Your LinkSnappy login |
+| Mega-Debrid | User name and password | Your Mega-Debrid login |
+| DebridItalia | User name and password | Your DebridItalia login |
+| GeT24 | API secret | get24.org, **Settings**, **Apps**: create an API integration |
+| High-Way.me | User name and password | Your High-Way.me login |
 | 1fichier | API key | Your account settings (subscribers only). Without a key: free mode. |
 | Rapidgator | User name and password | Your Rapidgator login. Without an account: see below. |
 | Pixeldrain | API key, optional | pixeldrain.com/user/api_keys. Without a key: free mode. |
+| Webshare | User name and password, optional | Your Webshare login (VIP). Without an account: free mode. |
 
-MEGA, Google Drive, Dropbox, MediaFire and WeTransfer need no account: Fret downloads their **public
-links**, and their tag is stamped **Public links**.
+Every other carrier needs no account: Fret downloads its **public links**, and its tag is stamped **Public
+links**.
 
 Credentials are encrypted on the server, and the API never shows them again: only the last four
 characters of the key. Each service has one account in the interface: **Replace** changes its
@@ -80,7 +93,8 @@ Without a subscription, some carriers accept only a few parcels at a time from t
 | MEGA | 1 |
 | Rapidgator | 1 |
 | Pixeldrain | 2 |
-| Others | No limit |
+| Webshare | 2 |
+| Others | 1 to 3, or no limit |
 
 The other parcels of this carrier wait their turn **without blocking** the rest of the dock. As soon as
 an approved forwarder or a premium account covers the carrier, the limit is lifted, and the parcels use

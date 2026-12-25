@@ -9,6 +9,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -129,6 +130,36 @@ func DispositionName(h http.Header) string {
 	return ""
 }
 
+// FileAt asks for a file that a service serves by itself, without reading it: its name and size.
+// A missing file is ErrOffline, a page in its place ErrTemporary.
+func (w *Web) FileAt(ctx context.Context, r Request, service string) (FileInfo, error) {
+	r.SkipFile = true
+	resp, err := w.Do(ctx, r)
+	switch {
+	case err != nil:
+		return FileInfo{}, err
+	case resp.Status == http.StatusNotFound || resp.Status == http.StatusGone:
+		return FileInfo{}, Errorf(ErrOffline, "%s: file not found", service)
+	case resp.Status >= 400:
+		return FileInfo{}, HTTPStatusError(resp.Status, service)
+	case !IsFile(resp.Header):
+		return FileInfo{}, Errorf(ErrTemporary, "%s did not return the file", service)
+	}
+	info := FileInfo{Name: DispositionName(resp.Header), Size: -1, Online: Online}
+	if n, err := strconv.ParseInt(resp.Header.Get("Content-Length"), 10, 64); err == nil && resp.Header.Get("Content-Encoding") == "" {
+		info.Size = n
+	}
+	return info, nil
+}
+
+// OfflineInfo turns the "file not found" error of a check into its answer.
+func OfflineInfo(info FileInfo, err error) (FileInfo, error) {
+	if err != nil && KindOf(err) == ErrOffline {
+		return FileInfo{Size: -1, Online: Offline}, nil
+	}
+	return info, err
+}
+
 // DecodeJSON reads the JSON body of an answer.
 func (r *Response) DecodeJSON(v any) error {
 	if err := json.Unmarshal(r.Body, v); err != nil {
@@ -157,5 +188,17 @@ func HTTPStatusError(status int, service string) error {
 		return Errorf(ErrTemporary, "%s is unavailable (HTTP %d)", service, status)
 	default:
 		return Errorf(ErrTemporary, "%s answered HTTP %d", service, status)
+	}
+}
+
+// Sleep waits for d, or until ctx ends: the countdown some services impose before a download.
+func Sleep(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
 	}
 }

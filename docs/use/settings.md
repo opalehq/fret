@@ -21,8 +21,8 @@ The **gauge** is the maximum total speed of the dock, shared by every transfer. 
 - **Dock doors**: how many parcels travel at the same time, 1 to 12 in the interface (the API accepts up
   to 20). Default: 3.
 - **Segments per parcel**: how many parallel connections a large parcel may use, 1 to 16. Default: 4.
-  A service may allow fewer (free 1fichier and free Pixeldrain accept a single one; Real-Debrid states
-  its own maximum),
+  A service may allow fewer (free 1fichier, Pixeldrain and Webshare accept a single one; Real-Debrid and
+  Debrid-Link state their own maximum),
   and small files use fewer connections (one per 8 MiB). When a service refuses some of the
   connections, Fret goes on with the others and starts its next parcels with as many, for 24 hours or
   until it restarts.

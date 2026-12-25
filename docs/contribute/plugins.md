@@ -41,7 +41,8 @@ type Debrid interface {
   `Filename`, the `Size` and `MaxSegments` (`1` for a service that accepts a single connection). A
   forwarder fills `Via` with its display name. `Header` holds the headers the file server expects
   (cookie, referer); `Decrypt` returns the keystream of files the carrier encrypts (MEGA), from any
-  offset, so that resume and segments keep working.
+  offset, so that resume and segments keep working. `NoRanges` is for a file server that refuses partial
+  requests instead of ignoring them: Fret then asks for the whole file, on one connection.
 - `AccountInfo` checks an account: `Premium`, `ExpiresAt`, `Username`, and a readable `Detail` (quota,
   points).
 
@@ -57,6 +58,17 @@ type Debrid interface {
   itself (MEGA), or is a subfolder link with `Folder: true` when it does not (Google Drive, MediaFire):
   Fret then opens it in turn. Either way, the warehouse gets the same tree.
 
+### Sites that share a software
+
+Many file hosts run the same software. Before writing a carrier, check whether an engine already covers it:
+
+- **XFileSharing** (`internal/plugin/xfilesharing/`) and **YetiShare** (`internal/plugin/yetishare/`): add the
+  site to `Sites`, with its identifier, title, hosts and free slots.
+- **Nextcloud** and **Seafile**: servers are recognised by the form of their links or by their name. Add to
+  `Clouds` a hosted cloud whose links do not show it.
+
+Only add a site whose free path works without a captcha, checked with a live link.
+
 ## Classifying errors
 
 The dock decides what happens from the error kind, created with `plugin.Errorf(kind, …)` or
@@ -65,7 +77,7 @@ The dock decides what happens from the error kind, created with `plugin.Errorf(k
 | Kind | The dock |
 | --- | --- |
 | `ErrTemporary` | Missed delivery: tries again later, after `Wait` if given |
-| `ErrWait` | Held at customs until `Wait` is over (wait imposed by the hoster) |
+| `ErrWait` | Held at customs until `Wait` is over (wait imposed by the hoster, or file being prepared by a forwarder: the other forwarders are tried first) |
 | `ErrOffline` | Return to sender (dead link); no other route is tried |
 | `ErrPassword` | Held: password required; no other route is tried |
 | `ErrPremium` | Held: subscribers only |
@@ -78,6 +90,9 @@ An unclassified error counts as temporary. Error messages are shown to the user 
 **Reason**: write them in plain English and start with the service name (`"MEGA: transfer quota
 exceeded"`).
 
+The direct link is saved in the database and may appear in the logs: it must never hold the key or the
+password of an account. A service whose only download link carries them does not fit.
+
 ## Helpers
 
 - `plugin.Web` is an HTTP client with short timeouts and Fret's User-Agent. Its `Do` sends JSON or form
@@ -87,6 +102,9 @@ exceeded"`).
 - For carriers without an API, `plugin.Forms`, `plugin.FindForm`, `plugin.Attrs`, `plugin.ParseSize`
   and `plugin.Text` read HTML forms, attributes and sizes; `plugin.IsFile` and
   `plugin.DispositionName` tell a file from a web page and read its name.
+- `Web.FileAt` reads the name and size of a file from the headers of its direct link, and
+  `plugin.OfflineInfo` turns an `ErrOffline` into the answer `Check` must give for a dead link.
+  `plugin.Sleep` waits for a short countdown; leave the long ones to the dock with `plugin.WaitFor`.
 - Expose the base address of the service in a field (`Base`, `API`…) so that tests can point it at a
   fake server.
 
@@ -95,20 +113,30 @@ exceeded"`).
 Add the plugin to the registry in `internal/app/app.go`:
 
 ```go
+// Services without account, sorted by title.
+public := slices.Concat([]plugin.Hoster{
+    archiveorg.New(pluginWeb),
+    // …
+    mypublichoster.New(pluginWeb),
+}, …)
 registry := plugin.NewRegistry(
-    []plugin.Hoster{
+    append([]plugin.Hoster{
         onefichier.New(pluginWeb),
         // …
-        myhoster.New(pluginWeb),
+        myhoster.New(pluginWeb), // takes an account
+    }, public...),
+    []plugin.Debrid{
+        alldebrid.New(pluginWeb),
+        // …
     },
-    []plugin.Debrid{alldebrid.New(pluginWeb), realdebrid.New(pluginWeb)},
 )
 ```
 
-The **Carriers** screen shows it right away. To give it its colour, initials and help text, add it to
-`brand` in `web/src/routes/(app)/carriers/+page.svelte`, and its `carrier.help.<name>` text to
-`web/src/lib/i18n/en.ts` and the seven other dictionaries (or reuse `carrier.help.public` for public
-links). Mark it `noFree` when it has no usable free mode, `customs` when its free mode imposes waits.
+The **Carriers** screen shows it right away. A carrier with `CredNone` needs nothing more: its tag says
+that Fret downloads its public links. For a service that takes an account, tell where to find the
+credentials: add it to `brand` in `web/src/routes/(app)/carriers/+page.svelte`, and its
+`carrier.help.<name>` text to `web/src/lib/i18n/en.ts` and the seven other dictionaries. Mark it `customs`
+when its free mode imposes waits.
 
 ## Testing it
 

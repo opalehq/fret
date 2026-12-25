@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -140,6 +141,37 @@ func TestFolderKeepsItsTree(t *testing.T) {
 	}
 	for _, path := range []string{"same.txt", "x/y/same.txt", "Sub_1/same.txt", "Sub_1/deep/same.txt", "evil.txt"} {
 		assertFile(t, filepath.Join(h.root, filepath.FromSlash(path)), o.data)
+	}
+}
+
+// Two folders that link to each other are each opened once.
+func TestFolderCycle(t *testing.T) {
+	o := newOrigin(t, 20_000)
+	var opened atomic.Int32
+	res := &fakeResolver{resolve: func(link string) (Resolution, error) {
+		name := filepath.Base(link)
+		other := map[string]string{"a": "b", "b": "a"}[name]
+		if other == "" {
+			return Resolution{URL: o.url(name), Filename: name, Size: 20_000}, nil
+		}
+		opened.Add(1)
+		return Resolution{Folder: &Folder{Name: name, Files: []FolderFile{
+			{URL: "https://hoster.example/" + name + ".bin", Name: name + ".bin", Size: 20_000},
+			{URL: "https://hoster.example/" + other, Name: other, Size: -1, Folder: true},
+		}}}, nil
+	}}
+	h := newHarnessWith(t, nil, "", res)
+	p := h.add("", "https://hoster.example/a")
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		v, _ := h.m.packageWithFiles(context.Background(), p.ID)
+		if len(v.Files) == 2 && v.Files[0].Status == core.StatusFinished && v.Files[1].Status == core.StatusFinished {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if v, _ := h.m.packageWithFiles(context.Background(), p.ID); len(v.Files) != 2 || opened.Load() != 2 {
+		t.Errorf("%d parcels, %d folders opened: %+v", len(v.Files), opened.Load(), v.Files)
 	}
 }
 

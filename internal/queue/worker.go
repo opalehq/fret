@@ -1,9 +1,11 @@
 package queue
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,7 +66,11 @@ func (m *Manager) work(ctx context.Context, j *job) {
 	}
 
 	// 2. Probe: size, range support, suggested name.
-	info, err := m.opts.Client.Probe(ctx, res.URL, res.Header)
+	probe := m.opts.Client.Probe
+	if res.NoRanges {
+		probe = m.opts.Client.ProbeWhole
+	}
+	info, err := probe(ctx, res.URL, res.Header)
 	if err != nil {
 		fail(err)
 		return
@@ -72,6 +78,11 @@ func (m *Manager) work(ctx context.Context, j *job) {
 	if res.Direct && strings.HasPrefix(strings.ToLower(info.ContentType), "text/html") {
 		// A hoster link without a plugin returns its web page: downloading it would make no sense.
 		fail(plugin.Errorf(plugin.ErrUnsupported, "this link leads to a web page, not a file: no carrier or forwarder supports it"))
+		return
+	}
+	if !res.Direct && strings.HasPrefix(strings.ToLower(info.ContentType), "text/html") && !expectsPage(f, res, info) {
+		// The service promised a file and its server sends a page (limit reached, link expired).
+		fail(plugin.Errorf(plugin.ErrTemporary, "the server sent a web page instead of the file"))
 		return
 	}
 	if info.Size < 0 && res.Size > 0 {
@@ -271,6 +282,23 @@ func versionChanged(f db.File, info transfer.Info) bool {
 	default:
 		return false
 	}
+}
+
+// expectsPage reports whether a web page is what the parcel holds: its weight is the announced
+// one or, when no weight was announced, its name is that of a page.
+func expectsPage(f db.File, res Resolution, info transfer.Info) bool {
+	if res.Size > 0 {
+		return info.Size == res.Size
+	}
+	name := cmp.Or(res.Filename, info.Filename)
+	if name == "" {
+		name = f.Url
+		if u, err := url.Parse(f.Url); err == nil {
+			name = u.Path
+		}
+	}
+	ext := strings.ToLower(filepath.Ext(name))
+	return ext == ".html" || ext == ".htm"
 }
 
 // handleFailure decides what happens after an interruption: pause, back to the queue, return to sender

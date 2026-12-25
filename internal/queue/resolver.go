@@ -14,6 +14,7 @@ type Resolution struct {
 	Filename    string // name suggested by the carrier or forwarder, "" if unknown
 	Size        int64  // -1 if unknown
 	MaxSegments int    // 0: no limit
+	NoRanges    bool   // the server refuses partial requests: ask for the whole file only
 	Via         string // forwarder used, "" otherwise
 	Direct      bool   // direct link without plugin: a web page is then not a file
 	Header      http.Header

@@ -202,6 +202,19 @@ func attrs(at string, aesKey []byte) (name string, err error) {
 	return a.N, nil
 }
 
+// NodeName reads the name of a node from its attributes and its own key, both as the API gives
+// them. transfer.it, which runs on MEGA's API, gives the keys of its nodes in clear.
+func NodeName(at, key string) (string, error) {
+	k, err := b64(key)
+	if err != nil {
+		return "", err
+	}
+	if len(k) == 32 {
+		k, _ = fileKey(k)
+	}
+	return attrs(at, k)
+}
+
 // decryptKey decrypts a node key with the folder key (AES-ECB, block by block).
 func decryptKey(enc, folderKey []byte) ([]byte, error) {
 	if len(enc) == 0 || len(enc)%aes.BlockSize != 0 {

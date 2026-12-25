@@ -5,12 +5,13 @@ you have chosen your password.
 
 ## 1. Add your accounts (optional)
 
-Open **Carriers** in the navigation. If you use a debrid service (AllDebrid, Real-Debrid) or have a
-premium account at a file hoster (1fichier, Rapidgator, Pixeldrain), add its key there: Fret checks it
-at once and shows **Approved** when it is valid.
+Open **Carriers** in the navigation. If you use a debrid service (AllDebrid, Real-Debrid, TorBox…) or
+have a premium account at a file hoster (1fichier, Rapidgator, Pixeldrain, Webshare), add it there: Fret
+checks it at once and shows **Approved** when it is valid.
 
 You can skip this step. Without any account, Fret still downloads direct links and the free mode of
-the hosters that allow it (1fichier, MEGA, Google Drive, Dropbox, MediaFire, Pixeldrain, WeTransfer).
+the hosters that allow it (1fichier, MEGA, Google Drive, Dropbox, MediaFire, Pixeldrain, WeTransfer,
+Webshare).
 See [Carriers and forwarders](../use/carriers.md).
 
 ## 2. Paste your links

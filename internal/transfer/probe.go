@@ -22,8 +22,8 @@ type Info struct {
 	Filename     string // name suggested by the server (Content-Disposition) or taken from the URL, not sanitised
 	ContentType  string // type announced by the server
 	// ETag and LastModified identify the version of the file, to check on resume that it has not
-	// changed. ETag is empty when the server gives none or only a weak one (W/"…"), which HTTP
-	// does not allow in If-Range.
+	// changed. ETag is empty when the server gives none, or only a weak one (W/"…") or one without
+	// its quotes, which HTTP does not allow in If-Range.
 	ETag         string
 	LastModified string
 }
@@ -32,11 +32,23 @@ type Info struct {
 // and gives the size; a 200 answer gives the size without ranges. The body is not read.
 // header carries what the server expects (cookie, authorisation…), or nil.
 func (c *Client) Probe(ctx context.Context, rawURL string, header http.Header) (Info, error) {
+	return c.probe(ctx, rawURL, header, true)
+}
+
+// ProbeWhole is Probe for a server that refuses partial requests instead of ignoring them: it asks
+// for the whole file and leaves the body unread.
+func (c *Client) ProbeWhole(ctx context.Context, rawURL string, header http.Header) (Info, error) {
+	return c.probe(ctx, rawURL, header, false)
+}
+
+func (c *Client) probe(ctx context.Context, rawURL string, header http.Header, ranged bool) (Info, error) {
 	req, err := c.newRequest(ctx, rawURL, header)
 	if err != nil {
 		return Info{}, err
 	}
-	req.Header.Set("Range", "bytes=0-0")
+	if ranged {
+		req.Header.Set("Range", "bytes=0-0")
+	}
 
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -67,7 +79,7 @@ func (c *Client) Probe(ctx context.Context, rawURL string, header http.Header) (
 		return Info{}, permanent(fmt.Errorf("unexpected server response: %s", resp.Status))
 	}
 	info.Filename = filenameFrom(resp)
-	if etag := strings.TrimSpace(resp.Header.Get("ETag")); etag != "" && !strings.HasPrefix(etag, "W/") {
+	if etag := strings.TrimSpace(resp.Header.Get("ETag")); strings.HasPrefix(etag, `"`) {
 		info.ETag = etag
 	}
 	info.LastModified = strings.TrimSpace(resp.Header.Get("Last-Modified"))

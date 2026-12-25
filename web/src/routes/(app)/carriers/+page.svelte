@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import {
 		api,
 		ApiError,
@@ -36,18 +36,25 @@
 	const brand: Record<string, Brand> = {
 		alldebrid: { help: 'carrier.help.alldebrid' },
 		realdebrid: { help: 'carrier.help.realdebrid' },
+		debridlink: { help: 'carrier.help.debridlink' },
+		premiumize: { help: 'carrier.help.premiumize' },
+		torbox: { help: 'carrier.help.torbox' },
+		linksnappy: { help: 'carrier.help.linksnappy' },
+		megadebrid: { help: 'carrier.help.megadebrid' },
+		debriditalia: { help: 'carrier.help.debriditalia' },
+		get24: { help: 'carrier.help.get24' },
+		highway: { help: 'carrier.help.highway' },
 		'1fichier': { help: 'carrier.help.1fichier', customs: true },
 		rapidgator: { help: 'carrier.help.rapidgator' },
 		mega: { help: 'carrier.help.mega' },
-		googledrive: { help: 'carrier.help.public' },
-		dropbox: { help: 'carrier.help.public' },
-		mediafire: { help: 'carrier.help.public' },
 		pixeldrain: { help: 'carrier.help.pixeldrain' },
-		wetransfer: { help: 'carrier.help.public' }
+		webshare: { help: 'carrier.help.webshare' }
 	};
 	const brandOf = (c: CarrierView) => {
 		const b = brand[c.name];
-		return b ? { ...b, help: t(b.help) } : { help: '' };
+		// Without an entry, a service that takes no account only has public links.
+		const help = b?.help ?? (c.credentials === 'none' ? 'carrier.help.public' : null);
+		return { help: help ? t(help) : '' };
 	};
 
 	const date = (iso: string | null) => (iso ? day(iso) : NONE);
@@ -157,6 +164,13 @@
 		}))
 	);
 	let picked = $state<string | null>(null);
+	// On a narrow window the scene follows the list, far below a row: bring it into view.
+	async function pick(name: string) {
+		picked = name;
+		await tick();
+		if (window.matchMedia('(max-width: 999px)').matches)
+			document.querySelector('.scene')?.scrollIntoView();
+	}
 	const selected = $derived(
 		picked === 'direct'
 			? null
@@ -230,7 +244,7 @@
 				class:selected={selected?.c.name === r.c.name}
 				type="button"
 				aria-pressed={selected?.c.name === r.c.name}
-				onclick={() => (picked = r.c.name)}
+				onclick={() => pick(r.c.name)}
 			>
 				<span class="main">
 					<span class="name">{r.c.title}</span>
@@ -258,7 +272,7 @@
 			class:selected={picked === 'direct'}
 			type="button"
 			aria-pressed={picked === 'direct'}
-			onclick={() => (picked = 'direct')}
+			onclick={() => pick('direct')}
 		>
 			<span class="main">
 				<span class="name">{t('carrier.direct')}</span>

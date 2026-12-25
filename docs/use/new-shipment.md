@@ -61,9 +61,11 @@ door. You can change the priority of a shipment later, from the page of any of i
 
 ## Folder links (consignments)
 
-A folder link from MEGA, Google Drive, MediaFire or Pixeldrain (a list) is a **consignment**: when it
-is picked up, Fret opens it and replaces it with one parcel per file, in the same shipment. Each of
-these parcels then takes the best route on its own, and the folder tree is rebuilt in the warehouse.
+A folder link from MEGA, Google Drive, OneDrive, Nextcloud, Pixeldrain (a list), Internet Archive (an
+item) or any service marked in the **Folders** column of [Supported services](../reference/services.md) is a
+**consignment**: when it is picked up, Fret opens it and replaces it with one parcel per file, in the same
+shipment. Each of these parcels then takes the best route on its own, and the folder tree is rebuilt in
+the warehouse.
 
 A folder holds up to 1,000 files. Nested folders are opened in turn.
 

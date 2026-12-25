@@ -98,8 +98,9 @@ type Manager struct {
 	unpackSettings UnpackSettings
 	aisles         AisleSettings
 	jobs           map[int64]*job
-	reserved       map[string]int64 // final paths reserved by a running transfer
-	busy           map[int64]int    // packages with an unpacking or a deletion under way: not to be forgotten
+	reserved       map[string]int64          // final paths reserved by a running transfer
+	opened         map[int64]map[string]bool // folder links already met, per package
+	busy           map[int64]int             // packages with an unpacking or a deletion under way: not to be forgotten
 	stopping       bool
 	speed          int64
 
@@ -176,6 +177,7 @@ func New(ctx context.Context, o Options) (*Manager, error) {
 		jobs:     make(map[int64]*job),
 		reserved: make(map[string]int64),
 		busy:     make(map[int64]int),
+		opened:   make(map[int64]map[string]bool),
 	}
 	if m.resolver == nil {
 		m.resolver = directResolver{}

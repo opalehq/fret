@@ -64,6 +64,7 @@ type Delivery struct {
 	Filename    string      // suggested name, "" if unknown
 	Size        int64       // -1 if unknown
 	MaxSegments int         // 0: no imposed limit; 1: a single stream
+	NoRanges    bool        // the server refuses partial requests: whole file, one connection, no resume
 	Via         string      // name of the forwarder used, "" otherwise
 	Header      http.Header // headers the file server expects (cookie, authorisation, referer), or nil
 	// Decrypt, when set, returns the keystream that turns the bytes served from offset onwards
