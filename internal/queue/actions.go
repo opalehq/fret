@@ -3,7 +3,9 @@ package queue
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/opalehq/fret/internal/clients"
 	"github.com/opalehq/fret/internal/core"
 	"github.com/opalehq/fret/internal/store/db"
 	"github.com/opalehq/fret/internal/transfer"
@@ -35,21 +38,40 @@ type NewPackage struct {
 	Password string        `json:"password"` // password of protected links and archives
 	Hold     bool          `json:"-"`        // collection: files held until confirmation
 	Source   string        `json:"-"`        // package origin ("collect"…)
+
+	// Magnets among the links and the files are carried by a client: this one, or the first one able to
+	// when it is 0. Both are left out when empty, Fret 1.2 refuses them.
+	Client int64     `json:"client,omitempty"`
+	Files  []NewFile `json:"files,omitempty"`
+}
+
+// NewFile is the content of a .torrent.
+type NewFile struct {
+	Name string `json:"name"`
+	Data []byte `json:"data"` // base64 in JSON
 }
 
 // ParseLinks extracts the http(s) links of pasted text, without duplicates, in order.
 // It also returns the number of ignored fragments (not http/https links).
 // The #fragment is kept: some carriers put the decryption key there (MEGA).
 func ParseLinks(inputs []string) (links []string, ignored int) {
+	return parseLinks(inputs, false)
+}
+
+// parseLinks also keeps the magnets when asked.
+func parseLinks(inputs []string, magnets bool) (links []string, ignored int) {
 	seen := map[string]bool{}
 	for _, in := range inputs {
 		for _, tok := range strings.Fields(in) {
-			u, err := url.Parse(tok)
-			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			var s string
+			if u, err := url.Parse(tok); err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" {
+				s = u.String()
+			} else if magnets && clients.IsMagnet(tok) {
+				s = tok
+			} else {
 				ignored++
 				continue
 			}
-			s := u.String()
 			if !seen[s] {
 				seen[s] = true
 				links = append(links, s)
@@ -62,21 +84,76 @@ func ParseLinks(inputs []string) (links []string, ignored int) {
 // AddPackage creates a package and its files, then wakes the queue up.
 // A link already queued or delivered becomes an "Already in the warehouse" file.
 func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, error) {
-	links, _ := ParseLinks(in.Links)
-	if len(links) == 0 {
-		return PackageView{}, &InputError{"no http or https link in the package"}
-	}
-	if len(links) > MaxLinks {
+	links, _ := parseLinks(in.Links, true)
+	if len(links)+len(in.Files) > MaxLinks {
 		return PackageView{}, &InputError{fmt.Sprintf("a package is limited to %d links", MaxLinks)}
 	}
+	files, err := m.newFiles(links, in)
+	if err != nil {
+		return PackageView{}, err
+	}
+	if len(files) == 0 {
+		return PackageView{}, &InputError{"no http or https link in the package"}
+	}
+	if in.Name == "" && len(files) == 1 {
+		in.Name = files[0].defaultPackageName()
+	}
+	return m.createPackage(ctx, in, files)
+}
+
+// newFiles prepares the files of a new package. Without a torrent client, the magnets are left out as
+// any other text, unless there is nothing else.
+func (m *Manager) newFiles(links []string, in NewPackage) ([]newFile, error) {
+	ev := msg("registered", "Registered at the dock")
+	if in.Hold {
+		ev = msg("collected", "Collected: awaiting confirmation")
+	}
+	carrier := in.Client
+	if carrier == 0 && m.opts.Clients != nil {
+		carrier = m.opts.Clients.Default(clients.KindTorrent)
+	}
+	var out []newFile
+	magnets := 0
+	for _, link := range links {
+		nf := newFile{link: link, size: -1, hold: in.Hold, ev: ev}
+		if clients.IsMagnet(link) {
+			t, err := clients.ParseMagnet(link)
+			if err != nil {
+				return nil, &InputError{"invalid magnet link"}
+			}
+			if magnets++; carrier == 0 {
+				continue
+			}
+			nf.client, nf.name = carrier, t.Name
+		}
+		out = append(out, nf)
+	}
+	if carrier == 0 && (len(in.Files) > 0 || magnets > 0 && len(out) == 0) {
+		return nil, &InputError{"a magnet link or a .torrent needs a torrent client: add one first"}
+	}
+	for _, f := range in.Files {
+		t, err := clients.ParseTorrent(f.Data)
+		if err != nil {
+			return nil, &InputError{"not a valid .torrent: " + f.Name}
+		}
+		sum := sha256.Sum256(f.Data)
+		out = append(out, newFile{
+			link: payloadScheme + ":" + hex.EncodeToString(sum[:]), // recognises the same file sent twice
+			name: t.Name, size: -1, hold: in.Hold, ev: ev, client: carrier, payload: &f,
+		})
+	}
+	for i := range out {
+		out[i].position = int64(i)
+	}
+	return out, nil
+}
+
+// createPackage creates a package and its files, all at once.
+func (m *Manager) createPackage(ctx context.Context, in NewPackage, files []newFile) (PackageView, error) {
 	dest, err := m.destination(&in)
 	if err != nil {
 		return PackageView{}, err
 	}
-	if in.Name == "" {
-		in.Name = defaultPackageName(links)
-	}
-
 	now := m.now().Unix()
 	var pkgID int64
 	err = m.st.Tx(ctx, func(q *db.Queries) error {
@@ -88,14 +165,9 @@ func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, e
 			return err
 		}
 		pkgID = p.ID
-		for i, link := range links {
-			ev := msg("registered", "Registered at the dock")
-			if in.Hold {
-				ev = msg("collected", "Collected: awaiting confirmation")
-			}
-			if _, err := m.createFile(ctx, q, newFile{
-				pkgID: p.ID, link: link, position: int64(i), hold: in.Hold, ev: ev, size: -1, now: now,
-			}); err != nil {
+		for _, nf := range files {
+			nf.pkgID, nf.now = p.ID, now
+			if _, err := m.createFile(ctx, q, nf); err != nil {
 				return err
 			}
 		}
@@ -167,9 +239,10 @@ type newFile struct {
 	now      int64
 
 	// Entrusted to a client instead of a dock door.
-	client client
-	remote string      // its id there, when the client already has it
-	status core.Status // to start from, queued if empty
+	client  int64
+	payload *NewFile    // content of the .torrent, nil for a link
+	remote  string      // its id there, when the client already has it
+	status  core.Status // to start from, queued if empty
 }
 
 // createFile creates a file in a transaction. A link already queued or delivered becomes
@@ -189,8 +262,18 @@ func (m *Manager) createFile(ctx context.Context, q *db.Queries, nf newFile) (db
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return db.File{}, err
 	}
-	name, hoster := SafeName(nf.name), nf.client.driver
-	if nf.client.id == 0 {
+	name, hoster := SafeName(nf.name), ""
+	if nf.client > 0 {
+		// Read in the transaction: a client is only deleted while no parcel needs it.
+		c, err := q.GetClient(ctx, nf.client)
+		if errors.Is(err, sql.ErrNoRows) {
+			return db.File{}, &InputError{"unknown client"}
+		}
+		if err != nil {
+			return db.File{}, err
+		}
+		hoster = c.Driver
+	} else {
 		hoster = m.resolver.HosterOf(nf.link)
 		if name == "" {
 			name = SafeName(transfer.FilenameFromURL(nf.link))
@@ -208,8 +291,13 @@ func (m *Manager) createFile(ctx context.Context, q *db.Queries, nf newFile) (db
 	}); err != nil {
 		return db.File{}, err
 	}
-	if nf.client.id > 0 {
-		if err := q.SetFileClient(ctx, db.SetFileClientParams{ClientID: nf.client.id, RemoteID: nf.remote, ID: f.ID}); err != nil {
+	if nf.client > 0 {
+		if err := q.SetFileClient(ctx, db.SetFileClientParams{ClientID: nf.client, RemoteID: nf.remote, ID: f.ID}); err != nil {
+			return db.File{}, err
+		}
+	}
+	if nf.payload != nil {
+		if err := q.AddClientPayload(ctx, db.AddClientPayloadParams{FileID: f.ID, Name: nf.payload.Name, Data: nf.payload.Data}); err != nil {
 			return db.File{}, err
 		}
 	}
@@ -219,17 +307,17 @@ func (m *Manager) createFile(ctx context.Context, q *db.Queries, nf newFile) (db
 	return f, nil
 }
 
-// defaultPackageName names a shipment sent without a name: the file name of its only link. A
-// shipment of several links stays unnamed (""): each client words it in its own language
-// ("Shipment of 3 parcels", "Envoi de 3 colis").
-func defaultPackageName(links []string) string {
-	if len(links) != 1 {
-		return ""
+// defaultPackageName names a shipment sent without a name after its only file. A shipment of several
+// links stays unnamed (""): each client words it in its own language ("Shipment of 3 parcels", "Envoi
+// de 3 colis"). So does a magnet that does not say its name, until its client knows it.
+func (nf newFile) defaultPackageName() string {
+	if nf.client > 0 {
+		return truncateRunes(nf.name, 120)
 	}
-	if n := SafeName(transfer.FilenameFromURL(links[0])); n != "" {
+	if n := SafeName(transfer.FilenameFromURL(nf.link)); n != "" {
 		return n
 	}
-	return hostOf(links[0])
+	return hostOf(nf.link)
 }
 
 // Snapshot returns the full state of the queue.

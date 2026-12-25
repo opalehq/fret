@@ -41,7 +41,7 @@ func (m *Manager) unfold(ctx context.Context, j *job, f db.File, pkg db.Package,
 				return err
 			}
 		}
-		if folder.Name != "" && pkg.Name == defaultPackageName([]string{f.Url}) {
+		if folder.Name != "" && pkg.Name == (newFile{link: f.Url}).defaultPackageName() {
 			if err := q.UpdatePackage(bg, db.UpdatePackageParams{Name: packageName(folder.Name), Priority: pkg.Priority, ID: pkg.ID}); err != nil {
 				return err
 			}

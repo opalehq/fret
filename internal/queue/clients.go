@@ -2,12 +2,11 @@ package queue
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/opalehq/fret/internal/clients"
@@ -22,6 +21,8 @@ import (
 
 // Clients is what the dock needs from the clients (see clients.Service).
 type Clients interface {
+	// Default returns the client given the downloads of a kind when none is chosen, 0 if there is none.
+	Default(kind clients.Kind) int64
 	Ready(id int64) bool
 	Lookup(id int64, remoteID string) (clients.Download, clients.Presence)
 	Add(ctx context.Context, id int64, it clients.Item) (string, error)
@@ -48,44 +49,12 @@ func (f Fate) Valid() bool {
 // ErrTaken reports a download that already belongs to a shipment.
 var ErrTaken = errors.New("this download already belongs to a shipment")
 
-// client identifies the client a file is entrusted to; the zero value means a dock door.
-type client struct {
-	id     int64
-	driver string
-}
-
 // entrusted is the live side of a parcel carried by a client.
 type entrusted struct {
 	received, size, speed int64
 	changed               bool  // since the last progress event
 	saved                 int64 // bytes in the database
 	savedAt               time.Time
-}
-
-// Entrusted describes a download to give to a client: a link, or the content of a .torrent or .nzb.
-type Entrusted struct {
-	Client   int64
-	Link     string
-	FileName string
-	File     []byte
-}
-
-// Entrust creates a shipment of one parcel carried by a client. It is handed over as soon as the
-// client answers.
-func (m *Manager) Entrust(ctx context.Context, in NewPackage, e Entrusted) (PackageView, error) {
-	link := e.Link
-	if len(e.File) > 0 {
-		sum := sha256.Sum256(e.File)
-		link = "sha256:" + hex.EncodeToString(sum[:]) // recognises the same file sent twice
-	}
-	if link == "" {
-		return PackageView{}, &InputError{"no link and no file to give to the client"}
-	}
-	ev := msg("registered", "Registered at the dock")
-	if in.Hold {
-		ev = msg("collected", "Collected: awaiting confirmation")
-	}
-	return m.createEntrusted(ctx, in, e, newFile{link: link, name: in.Name, size: -1, hold: in.Hold, ev: ev})
 }
 
 // TakeCharge makes a shipment of a download added to the client without Fret.
@@ -111,55 +80,13 @@ func (m *Manager) TakeCharge(ctx context.Context, clientID int64, remoteID strin
 	}
 	link := d.Link
 	if link == "" {
-		link = "client:" + strconv.FormatInt(clientID, 10) + "/" + remoteID
+		link = clientScheme + ":" + strconv.FormatInt(clientID, 10) + "/" + remoteID
 	}
-	return m.createEntrusted(ctx, in, Entrusted{Client: clientID, Link: d.Link}, newFile{
-		link: link, name: d.Name, size: d.Size, remote: remoteID,
+	return m.createPackage(ctx, in, []newFile{{
+		link: link, name: d.Name, size: d.Size, client: clientID, remote: remoteID,
 		status: core.StatusDownloading, // followed as it is: one held in the client stays held
 		ev:     msg("taken_over", "Taken over from the client"),
-	})
-}
-
-func (m *Manager) createEntrusted(ctx context.Context, in NewPackage, e Entrusted, nf newFile) (PackageView, error) {
-	dest, err := m.destination(&in)
-	if err != nil {
-		return PackageView{}, err
-	}
-	now := m.now().Unix()
-	var pkgID int64
-	err = m.st.Tx(ctx, func(q *db.Queries) error {
-		// Read in the transaction: a client is only deleted while no parcel needs it.
-		c, err := q.GetClient(ctx, e.Client)
-		if errors.Is(err, sql.ErrNoRows) {
-			return &InputError{"unknown client"}
-		}
-		if err != nil {
-			return err
-		}
-		p, err := q.CreatePackage(ctx, db.CreatePackageParams{
-			Name: in.Name, DestDir: dest.dir, AutoAisle: boolInt(dest.auto), Priority: string(in.Priority),
-			Password: in.Password, Held: boolInt(in.Hold), Source: in.Source, CreatedAt: now,
-		})
-		if err != nil {
-			return err
-		}
-		pkgID = p.ID
-		nf.pkgID, nf.now, nf.client = p.ID, now, client{id: c.ID, driver: c.Driver}
-		f, err := m.createFile(ctx, q, nf)
-		if err != nil || len(e.File) == 0 {
-			return err
-		}
-		return q.AddClientPayload(ctx, db.AddClientPayloadParams{FileID: f.ID, Name: e.FileName, Data: e.File})
-	})
-	if err != nil {
-		return PackageView{}, err
-	}
-	v, err := m.packageWithFiles(ctx, pkgID)
-	if err != nil {
-		return PackageView{}, err
-	}
-	m.bus.Publish(EventPackageUpdated, v)
-	return v, nil
+	}})
 }
 
 // ClientFiles returns the parcels made of the downloads of a client, by their id there. A parcel sent
@@ -256,7 +183,9 @@ func (m *Manager) handOver(ctx context.Context, f db.File) error {
 		return err
 	}
 	remote, err := f.RemoteID, error(nil)
-	if remote != "" {
+	if d, presence := m.opts.Clients.Lookup(f.ClientID, remote); remote != "" && presence == clients.Present && d.Complete {
+		// Nothing left to resume: one stopped after its download would start seeding.
+	} else if remote != "" {
 		if err = m.opts.Clients.Resume(ctx, f.ClientID, remote); errors.Is(err, clients.ErrNoDownload) {
 			remote = "" // removed there meanwhile: give it again
 		}
@@ -265,6 +194,15 @@ func (m *Manager) handOver(ctx context.Context, f db.File) error {
 		var it clients.Item
 		if it, err = m.itemOf(ctx, f); err == nil {
 			remote, err = m.opts.Clients.Add(ctx, f.ClientID, it)
+		}
+		if err == nil {
+			// The same torrent under another link: the client holds it once, so does the dock.
+			owners, oerr := m.ClientFiles(ctx, f.ClientID)
+			if other, ok := owners[remote]; oerr == nil && ok && other != f.ID {
+				n := core.ParcelNumber(other)
+				ev := msg("duplicate_link", "Already at the dock as "+n, "number", n)
+				return m.transition(ctx, f.ID, core.StatusDuplicate, ev, update{Error: ev.Text})
+			}
 		}
 		if err == nil {
 			// Saved even if Fret is stopping: the client has it now.
@@ -311,14 +249,16 @@ func (m *Manager) itemOf(ctx context.Context, f db.File) (clients.Item, error) {
 	return it, nil
 }
 
-// handable reports whether a stored link means something to a client: "client:" and "sha256:" only
-// name a download inside Fret.
-func handable(link string) bool {
-	return !hasScheme(link, "client") && !hasScheme(link, "sha256")
-}
+// Links of parcels that came without one: they only name a download inside Fret.
+const (
+	clientScheme  = "client" // client:<id>/<download>, taken over
+	payloadScheme = "sha256" // sha256:<hash of the .torrent or .nzb>
+)
 
-func hasScheme(link, scheme string) bool {
-	return len(link) > len(scheme) && link[:len(scheme)] == scheme && link[len(scheme)] == ':'
+// handable reports whether a stored link means something to a client.
+func handable(link string) bool {
+	scheme, _, _ := strings.Cut(link, ":")
+	return scheme != clientScheme && scheme != payloadScheme
 }
 
 // followDownload copies what the client says of a parcel.

@@ -55,6 +55,7 @@ internal/
     dropbox/ mediafire/ pixeldrain/ wetransfer/
     plugintest/        fake service for plugin tests
   clients/             torrent and usenet clients: connection, live view, folder mappings
+    qbittorrent/       qBittorrent 5.0 and later
     clientstest/       fake client for tests
   carriers/            resolution chain: forwarder, premium, free, direct
   accounts/            encrypted accounts, periodic checks, forwarder host lists
@@ -227,6 +228,11 @@ into parcels.
   If the client does not answer, the parcel stays.
 - **Changes show late.** A client publishes its state a second or two after an action, so what Fret has
   just changed is not read again for 3 seconds: a pause would look undone, and be undone for good.
+- **A shipment mixes** links and torrents: `AddPackage` sends the links through the doors, the magnets and
+  the `.torrent` to a client. The same torrent under two links ends as a duplicate.
+- **qBittorrent**: Fret names a torrent by its v1 hash, since a hybrid one changes its id once its metadata
+  is known. An action on an unknown torrent answers "Ok", so Fret looks it up first. Refused credentials
+  are not tried again for an hour: five failures block the address.
 - A **mapping** translates the folders of the client into those Fret sees; the deepest one wins.
 - A stored password or key is never sent to a new address: editing the address asks for it again.
 
