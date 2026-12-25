@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -264,8 +265,9 @@ func (m *Manager) Stock(ctx context.Context, root string) (Stock, error) {
 // DeletePackageFiles deletes a shipment and what it put in the warehouse: its delivered parcels and
 // what their unpacking placed. Parcels "already in the warehouse" point at another shipment's file
 // and are left alone; folders emptied by the deletion are removed, the shipment folder included,
-// never the warehouse root.
-func (m *Manager) DeletePackageFiles(ctx context.Context, id int64) error {
+// never the warehouse root. fate says what becomes of the downloads in their client: a torrent goes on
+// without the links of the warehouse, but files it shares with it only go with FateFiles.
+func (m *Manager) DeletePackageFiles(ctx context.Context, id int64, fate Fate) error {
 	m.hold(id)
 	defer m.release(id)
 	p, err := m.st.GetPackage(ctx, id)
@@ -291,6 +293,21 @@ func (m *Manager) DeletePackageFiles(ctx context.Context, id int64) error {
 		return err
 	}
 
+	if fate != FateFiles && slices.ContainsFunc(files, m.shared) {
+		return ErrShared
+	}
+	m.clientMu.Lock()
+	for _, f := range files {
+		// First: when the client does not answer, nothing is deleted.
+		if err = m.takeBack(ctx, f, fate); err != nil {
+			break
+		}
+	}
+	m.clientMu.Unlock()
+	if err != nil {
+		return err
+	}
+
 	var removed []string
 	for _, f := range files {
 		if core.Status(f.Status) != core.StatusFinished && core.Status(f.Status) != core.StatusCorrupted {
@@ -300,7 +317,11 @@ func (m *Manager) DeletePackageFiles(ctx context.Context, id int64) error {
 		if err != nil {
 			continue
 		}
-		if err := os.Remove(final); err == nil {
+		remove := os.Remove
+		if f.ClientID > 0 {
+			remove = os.RemoveAll // a download may be a folder
+		}
+		if err := remove(final); err == nil {
 			removed = append(removed, final)
 		} else if !errors.Is(err, os.ErrNotExist) {
 			m.log.Warn("warehouse: deleting a parcel", "file", core.ParcelNumber(f.ID), "err", err)
@@ -319,7 +340,7 @@ func (m *Manager) DeletePackageFiles(ctx context.Context, id int64) error {
 		}
 	}
 	m.pruneEmptyDirs(removed)
-	return m.DeletePackage(ctx, id, FateDefault)
+	return m.DeletePackage(ctx, id, FateKeep) // already dealt with
 }
 
 // pruneEmptyDirs removes the folders left empty above the removed paths, up to the warehouse root.

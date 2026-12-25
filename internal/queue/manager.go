@@ -94,7 +94,8 @@ type Manager struct {
 
 	// clientMu keeps a parcel from being handed to its client, followed and deleted at the same time.
 	// Held during requests to the clients; taken before statusMu, never while holding it.
-	clientMu sync.Mutex
+	clientMu  sync.Mutex
+	storeTurn chan struct{} // held while storing the files of a client
 
 	unpackQueue chan unpackRequest
 
@@ -109,6 +110,7 @@ type Manager struct {
 	stopping       bool
 	speed          int64
 	entrusted      map[int64]*entrusted // parcels carried by a client
+	storings       map[int64]*storing   // parcels going from a client to the warehouse
 
 	limits hostLimits
 }
@@ -188,6 +190,8 @@ func New(ctx context.Context, o Options) (*Manager, error) {
 		busy:     make(map[int64]int),
 
 		entrusted: make(map[int64]*entrusted),
+		storings:  make(map[int64]*storing),
+		storeTurn: make(chan struct{}, 1),
 	}
 	if m.resolver == nil {
 		m.resolver = directResolver{}
@@ -296,7 +300,8 @@ func (m *Manager) recoverState(ctx context.Context) error {
 		}
 		switch core.Status(f.Status) {
 		case core.StatusVerifying, core.StatusExtracting:
-			if final, err := m.finalPath(ctx, f); err == nil && fileExists(final) {
+			stored := f.ClientID == 0 || f.Placed != "" // otherwise, what is there is not this parcel
+			if final, err := m.finalPath(ctx, f); err == nil && stored && fileExists(final) {
 				saved := m.forceStatus(ctx, f, core.StatusFinished, msg("recovered_delivered", "Delivered (inspection completed after restart)"))
 				// A parcel being unpacked was already logged when it was delivered.
 				if saved && core.Status(f.Status) == core.StatusVerifying {
@@ -422,6 +427,9 @@ func (m *Manager) shutdown() {
 	m.stopping = true
 	for _, j := range m.jobs {
 		j.cancel(errShutdown)
+	}
+	for _, s := range m.storings {
+		s.cancel(errShutdown)
 	}
 	m.mu.Unlock()
 	m.wg.Wait()

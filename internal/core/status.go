@@ -40,8 +40,9 @@ var transitions = map[Status][]Status{
 	StatusDownloading: {StatusVerifying, StatusRetrying, StatusOffline, StatusPaused, StatusQueued},
 	StatusRetrying:    {StatusQueued, StatusResolving, StatusOffline, StatusPaused},
 	StatusPaused:      {StatusQueued, StatusOffline}, // offline: removed from the client that held it
-	StatusVerifying:   {StatusExtracting, StatusFinished, StatusCorrupted, StatusDuplicate},
-	StatusExtracting:  {StatusFinished, StatusCorrupted},
+	// Queued, paused: the files of a client could not be stored.
+	StatusVerifying:  {StatusExtracting, StatusFinished, StatusCorrupted, StatusDuplicate, StatusQueued, StatusPaused},
+	StatusExtracting: {StatusFinished, StatusCorrupted},
 	// Terminal states: only a manual resend (back to the queue) is possible, except unpacking a delivered file.
 	// Delivered: manual resend, or unpacking once every volume of the archive has arrived.
 	StatusFinished:  {StatusQueued, StatusExtracting},

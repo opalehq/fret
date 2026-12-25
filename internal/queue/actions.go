@@ -498,9 +498,10 @@ func (m *Manager) DeleteFile(ctx context.Context, id int64, fate Fate) error {
 		}
 	}
 	m.stopJob(id, errDeleted)
+	m.stopStoring(id, errDeleted)
 	if core.Status(f.Status) != core.StatusFinished {
 		if final, err := m.finalPath(ctx, f); err == nil {
-			_ = os.Remove(final + workSuffix)
+			_ = os.RemoveAll(final + workSuffix)
 		}
 	}
 	m.statusMu.Lock()
@@ -586,9 +587,10 @@ func (m *Manager) DeletePackage(ctx context.Context, id int64, fate Fate) error 
 	}
 	if err := m.eachFile(ctx, id, func(f db.File) error {
 		m.stopJob(f.ID, errDeleted)
+		m.stopStoring(f.ID, errDeleted)
 		if core.Status(f.Status) != core.StatusFinished {
 			if final, err := m.finalPath(ctx, f); err == nil {
-				_ = os.Remove(final + workSuffix)
+				_ = os.RemoveAll(final + workSuffix)
 			}
 		}
 		return nil

@@ -43,6 +43,8 @@ func queueError(err error) error {
 		return errorf(http.StatusConflict, "not_storable", "the shipment still has parcels that are not delivered")
 	case errors.Is(err, queue.ErrTaken):
 		return errorf(http.StatusConflict, "already_taken", "this download already belongs to a shipment")
+	case errors.Is(err, queue.ErrShared):
+		return errShared
 	case isClientError(err):
 		return clientError(err)
 	case errors.Is(err, queue.ErrInvalidAction), errors.As(err, &trans):
@@ -134,7 +136,7 @@ func (s *Server) deletePackage(w http.ResponseWriter, r *http.Request) error {
 	}
 	// ?files=true also deletes what the shipment put in the warehouse.
 	if r.URL.Query().Get("files") == "true" {
-		err = s.Queue.DeletePackageFiles(r.Context(), id)
+		err = s.Queue.DeletePackageFiles(r.Context(), id, fate)
 	} else {
 		err = s.Queue.DeletePackage(r.Context(), id, fate)
 	}

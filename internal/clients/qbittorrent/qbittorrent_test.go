@@ -38,6 +38,7 @@ type fake struct {
 	added    int
 	last     map[string]string // form of the last action
 	reject   bool
+	files    []map[string]any
 	host     bool // refuses the Host header
 }
 
@@ -99,6 +100,8 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 			list = append(list, one)
 		}
 		_ = json.NewEncoder(w).Encode(list)
+	case "torrents/files":
+		_ = json.NewEncoder(w).Encode(f.files)
 	case "sync/maindata":
 		if fmt.Sprint(f.rid) == r.FormValue("rid") && f.rid > 0 {
 			f.rid++
@@ -275,4 +278,30 @@ func TestAddRefused(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestContentFolder(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		path string
+		dir  string
+		in   []string
+	}{
+		{"/dl/a.mkv", "/dl/", []string{"a.mkv"}},
+		{"/dl/show/a.mkv", "/dl/", []string{"show/a.mkv"}},
+		{"/dl/show", "/dl/", []string{"show/a.mkv", "show/sub/a.srt"}},
+		{"/dl", "/dl", []string{"a.mkv", "b.mkv"}}, // the folder of every download
+		{`D:\dl\show`, `D:\dl\`, []string{"show/a.mkv", "show/b.mkv"}},
+		{`D:\dl\show\a.mkv`, `D:\dl\`, []string{"show/a.mkv"}},
+	} {
+		f := newFake(t, false)
+		f.torrents[hash] = map[string]any{"infohash_v1": hash, "content_path": tc.path}
+		for i, n := range tc.in {
+			f.files = append(f.files, map[string]any{"name": n, "size": 5, "priority": i, "progress": 1})
+		}
+		c, err := f.open("admin", password).Content(ctx, hash)
+		if err != nil || c.Dir != tc.dir || len(c.Files) != len(tc.in) || c.Files[0].Wanted {
+			t.Errorf("%s: %+v, %v", tc.path, c, err)
+		}
+	}
 }

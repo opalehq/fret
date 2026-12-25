@@ -39,3 +39,12 @@ INSERT INTO client_payloads (file_id, name, data) VALUES (?, ?, ?);
 
 -- name: GetClientPayload :one
 SELECT * FROM client_payloads WHERE file_id = ?;
+
+-- name: DeleteClientPayload :exec
+DELETE FROM client_payloads WHERE file_id = ?;
+
+-- name: SetFilePlaced :exec
+UPDATE files SET placed = ? WHERE id = ?;
+
+-- name: LastFileEventCode :one
+SELECT code FROM file_events WHERE file_id = ? ORDER BY id DESC LIMIT 1;

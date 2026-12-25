@@ -155,8 +155,8 @@ func (m *Manager) UpdateAisles(ctx context.Context, s AisleSettings) (AisleSetti
 }
 
 // sortPackage lets the rules choose the folder of a package, if they have not yet. f is its first file
-// to leave, with its final name.
-func (m *Manager) sortPackage(ctx context.Context, f db.File) error {
+// to leave, with its final name. inside names the files of a parcel that is a folder.
+func (m *Manager) sortPackage(ctx context.Context, f db.File, inside ...string) error {
 	aisles := m.Aisles()
 	var chosen *Aisle
 	sorted := false
@@ -175,6 +175,9 @@ func (m *Manager) sortPackage(ctx context.Context, f db.File) error {
 			if files[i].ID == f.ID {
 				files[i].Name = f.Name // the final name, not saved yet
 			}
+		}
+		for _, name := range inside {
+			files = append(files, db.File{Name: name, Hoster: f.Hoster})
 		}
 		dir := ""
 		if chosen = aisles.choose(p.Name, files); chosen != nil {

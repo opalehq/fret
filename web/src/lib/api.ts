@@ -120,6 +120,7 @@ export interface FileView {
 	debrid: string;
 	clientId: number; // client carrying it, 0 for a dock door
 	remoteId: string; // its id in that client, '' until the client has it
+	placed: '' | 'link' | 'copy' | 'move' | 'here'; // how a client's files got into the warehouse
 	status: Status;
 	error: string;
 	attempts: number;

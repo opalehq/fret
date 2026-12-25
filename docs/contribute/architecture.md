@@ -80,7 +80,7 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
   stored_at, auto_aisle, notify       wait_until, unpacked,
                                       unpack_error, checksum,
                                       etag, last_modified,
-                                      client_id, remote_id
+                                      client_id, remote_id, placed
       │                                     │
       1 ── n  unpacked_items                1 ── n   file_events (tracking history)
               path                                   status, code, args, message, created_at
@@ -114,6 +114,7 @@ queued ─▶ resolving ─▶ downloading ─▶ verifying ─▶ finished ─�
              ├─▶ offline   (return to sender)
              └─▶ paused    (held)
 paused ─▶ offline (entrusted parcel removed from its client)
+verifying ─▶ paused, queued (files of a client not visible, or client away)
 retrying (missed delivery) ─▶ queued when due      corrupted · duplicate
 ```
 
@@ -233,6 +234,13 @@ into parcels.
 - **qBittorrent**: Fret names a torrent by its v1 hash, since a hybrid one changes its id once its metadata
   is known. An action on an unknown torrent answers "Ok", so Fret looks it up first. Refused credentials
   are not tried again for an hour: five failures block the address.
+- **Storing** (`queue/clientstore.go`): once a torrent is complete, its files are gathered in `name.fret`
+  as hard links, then renamed. Sharing goes on and the disk is not used twice. Any file that cannot be
+  linked (another disk, rights) is copied, one parcel at a time. Files are taken one by one from the list
+  of the torrent, never the folder qBittorrent names: without a folder of its own, that is the folder of
+  every download. A client that downloads straight into the warehouse has nothing to store (`here`).
+- **Deleting the files** of a stored torrent leaves the client's: they are two names of the same data.
+  With `here` there is one name only, so Fret refuses unless the torrent goes too.
 - A **mapping** translates the folders of the client into those Fret sees; the deepest one wins.
 - A stored password or key is never sent to a new address: editing the address asks for it again.
 

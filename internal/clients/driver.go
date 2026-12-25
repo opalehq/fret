@@ -56,10 +56,26 @@ type Client interface {
 	// already holds this item, Add returns its id and adds nothing. Fret repeats it after a crash
 	// or an answer lost on the way.
 	Add(ctx context.Context, it Item) (string, error)
+	// Content lists the files of a download whose metadata is known.
+	Content(ctx context.Context, id string) (Content, error)
 	Pause(ctx context.Context, id string) error
 	Resume(ctx context.Context, id string) error
 	// Remove takes a download out of the client, and deletes its files only if asked.
 	Remove(ctx context.Context, id string, deleteFiles bool) error
+}
+
+// Content is what a download is made of.
+type Content struct {
+	Dir   string // folder the paths start from
+	Files []File
+}
+
+// File is a file of a download.
+type File struct {
+	Path     string // with slashes, from the folder of the content
+	Size     int64
+	Progress float64 // from 0 to 1
+	Wanted   bool
 }
 
 // Item is a download to hand over: a link, or the content of a .torrent or .nzb.

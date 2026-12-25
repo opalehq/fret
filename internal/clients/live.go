@@ -246,15 +246,33 @@ func (s *Service) Ready(id int64) bool {
 	return ok && l.row.Enabled == 1 && l.status == StatusOK
 }
 
-// LocalPath translates a path of a client into the one Fret uses.
-func (s *Service) LocalPath(id int64, p string) (string, error) {
+// Exists reports whether Fret still knows a client.
+func (s *Service) Exists(id int64) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	_, ok := s.links[id]
+	return ok
+}
+
+// Content lists the files of a download; its folder is translated into the one Fret sees.
+func (s *Service) Content(ctx context.Context, id int64, remoteID string) (Content, error) {
+	s.mu.Lock()
 	l, ok := s.links[id]
+	s.mu.Unlock()
 	if !ok {
-		return "", ErrNotFound
+		return Content{}, ErrNotFound
 	}
-	return localPath(l.maps, p)
+	if l.client == nil {
+		return Content{}, ErrUnsupported
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.o.Timeout)
+	defer cancel()
+	c, err := l.client.Content(ctx, remoteID)
+	if err != nil {
+		return Content{}, err
+	}
+	c.Dir, err = localPath(l.maps, c.Dir)
+	return c, err
 }
 
 // Add hands a download over and returns its id in the client.

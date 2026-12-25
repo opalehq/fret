@@ -24,6 +24,10 @@ func (s *Server) clientRoutes(private func(string, http.HandlerFunc)) {
 	private("POST /api/v1/clients/{id}/downloads/{download}/take", s.handler(s.takeDownload))
 }
 
+// errShared: the client downloads straight into the warehouse.
+var errShared = errorf(http.StatusConflict, "shared_with_client",
+	"the warehouse and the client share these files: delete the shipment with files=true&client=files")
+
 func isClientError(err error) bool {
 	var input *clients.InputError
 	for _, e := range []error{
@@ -208,6 +212,13 @@ func (s *Server) removeDownload(w http.ResponseWriter, r *http.Request) error {
 		}
 		if err == nil && !d.File.Status.Terminal() {
 			return errorf(http.StatusConflict, "download_is_parcel", "this download is parcel %s: delete the parcel instead", d.File.Number)
+		}
+		if r.URL.Query().Get("files") == "true" {
+			if shared, err := s.Queue.SharesFiles(r.Context(), file); err != nil && !errors.Is(err, queue.ErrNotFound) {
+				return err
+			} else if shared {
+				return errShared
+			}
 		}
 	}
 	return s.downloadAction(func(ctx context.Context, id int64, download string) error {
