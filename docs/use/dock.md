@@ -9,7 +9,8 @@ live; there is nothing to refresh.
 
 The title says what matters on the dock right now, in two tones: "4 parcels" then "in transit." (or
 "at the dock.", "delivered.", "returned."). Under it, a line gives the total speed, the free doors
-and the expected time of the last arrival.
+and the expected time of the last arrival among the parcels in transit. Torrents and usenet count in the
+speed and the time; the gauge only limits the doors.
 
 Above the title, a line of capitals sums up the state of the dock:
 
