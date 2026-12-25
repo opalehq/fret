@@ -62,8 +62,8 @@ Every term is explained in the [glossary](../reference/glossary.md), and every p
 - **Forwarders**: AllDebrid and Real-Debrid, which unlock links from every hoster they support.
 - **Carriers**: 1fichier, Rapidgator, MEGA, Google Drive, Dropbox, MediaFire, Pixeldrain and WeTransfer,
   including **folder links** for MEGA, Google Drive, MediaFire and Pixeldrain.
-- **Torrents and usenet**: [qBittorrent and SABnzbd](../use/torrents-usenet.md), the clients you already run,
-  driven by Fret; or torrents through your forwarder.
+- **Torrents and usenet**: [qBittorrent, Transmission and SABnzbd](../use/torrents-usenet.md), the clients you
+  already run, driven by Fret; or torrents through your forwarder.
 - **Collection**: websites and browser extensions that send links with Click'n'Load.
 - **Unpacking**: ZIP, RAR (RAR5 and multi-volume) and 7z (including `.001` volumes).
 - **Warehouse**: [aisles](../use/warehouse.md#aisles) that sort the shipments by rules, a searchable

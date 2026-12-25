@@ -37,7 +37,7 @@ The buttons, under the shipment, depend on the status of the parcel:
 
 A shipment left without any parcel disappears.
 
-A parcel entrusted to qBittorrent or SABnzbd also shows its files, and a torrent its trackers and peers:
+A parcel entrusted to a client also shows its files, and a torrent its trackers and peers:
 see [Torrents and usenet](torrents-usenet.md#following-a-download).
 
 ### Unpacking pending

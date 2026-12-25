@@ -8,8 +8,8 @@ where Fret goes next. It is a direction, not a promise of dates; ideas and votes
 
 Fret does not become a torrent or usenet client: it drives the one you already run.
 
-- **[qBittorrent and SABnzbd](../use/torrents-usenet.md)** connected to Fret, their downloads followed on the
-  dock without taking a door.
+- **[qBittorrent, Transmission and SABnzbd](../use/torrents-usenet.md)** connected to Fret, their downloads
+  followed on the dock without taking a door.
 - **Magnets, `.torrent` and `.nzb` files** added in the same place as links, and from the command line.
 - **[Everything the client holds](../use/torrents-usenet.md#what-the-client-holds)**, even added without Fret,
   with its files, trackers and peers.

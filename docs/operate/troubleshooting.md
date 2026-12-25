@@ -120,6 +120,9 @@ More in [Supported services](../reference/services.md).
 - **qBittorrent refuses the credentials although they are right**: in Docker, its port must be the same inside
   and outside the container. After five failures it also blocks the address for a while, so Fret waits an hour
   before trying a refused password again; saving the client again retries at once.
+- **Transmission refuses the address**: its whitelist of addresses or of host names does not let Fret in. Use its
+  IP address, or add Fret to `rpc-whitelist` in its settings. After too many wrong passwords, it refuses
+  everything until it restarts.
 - **"Fret does not see the files of the client"**: see
   [Matching folders](../use/torrents-usenet.md#matching-folders).
 - **A torrent takes its space twice**: Fret had to copy it. Give both programs

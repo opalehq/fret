@@ -56,6 +56,7 @@ internal/
     plugintest/        fake service for plugin tests
   clients/             torrent and usenet clients: connection, live view, folder mappings
     qbittorrent/       qBittorrent 5.0 and later
+    transmission/      Transmission 4.0.1 and later
     sabnzbd/           SABnzbd 4.0 and later
     clientstest/       fake client for tests
   carriers/            resolution chain: forwarder, premium, free, direct
@@ -269,14 +270,18 @@ into parcels.
 - **Deleting the files** of a stored torrent leaves the client's: they are two names of the same data.
   With `here` there is one name only, so Fret refuses unless the torrent goes too.
 - **What is inside a torrent** (`clients/details.go`): its files, trackers and peers are asked to the client
-  at each request and never stored. A driver offers them through `FileChooser` and `Swarm`, two interfaces
-  apart from `Client`, since not every program has them. One file at least stays wanted: qBittorrent calls
+  at each request and never stored. A driver offers them through `FileChooser`, `Swarm` and `PeerEditor`,
+  apart from `Client`, since not every program has them; the API tells the interface which ones it may show. One file at least stays wanted: qBittorrent calls
   a torrent without any complete. Once a parcel is stored, its choice of files is closed.
 - **Files chosen before departure** (`files.choose`): a `.torrent` is given stopped. A magnet has to start
   to find its files, so qBittorrent is told to stop at that moment (`stopCondition`); if it does not, Fret
   pauses it. The parcel is held, and releasing it ends the choice.
 - The address of a **tracker** often holds a personal key: the interface shows its host, and the API reads
   it in the body of a request, never in a URL that a proxy would log.
+- **Transmission**: driven through its first dialect (`method` and `arguments`), which 4.0 and 4.1 both speak. It
+  answers 409 with a session token to send back. An empty list of files means all of them, and an action on
+  an unknown torrent succeeds, so Fret checks both first. It has no stop once the files of a magnet are
+  known, so Fret pauses it when it sees them.
 - **SABnzbd**: the same `Client`, with a key only. Its history is asked whole when it changed (`last_history_update`)
   or while a job is being unpacked, which it does not announce.
   - It recognises nothing given twice, so a job is first named after its parcel (`fret-fr-0042 name`), then

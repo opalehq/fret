@@ -39,7 +39,7 @@ time for free 1fichier and MEGA, for instance. Their other parcels wait for thei
 blocking the rest of the dock. A forwarder or a premium account that covers the carrier lifts this
 limit. See [Carriers and forwarders](carriers.md#doors-per-carrier).
 
-Parcels entrusted to [qBittorrent, SABnzbd](torrents-usenet.md) or a forwarder's torrents take no door: they
+Parcels entrusted to [a client](torrents-usenet.md) or a forwarder's torrents take no door: they
 are listed under **In transit**.
 
 ## The lists
