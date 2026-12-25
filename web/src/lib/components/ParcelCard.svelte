@@ -28,7 +28,8 @@
 				: statusLabel(file.status)
 	);
 	const info = $derived.by(() => {
-		if (file.status === 'downloading') return speed(file.speed);
+		if (file.status === 'downloading')
+			return file.speed > 0 || !file.clientId ? speed(file.speed) : '';
 		if (file.status === 'retrying' && file.waitUntil)
 			return t('card.retryAt', { time: clock(file.waitUntil) });
 		if (file.status === 'waiting' && file.waitUntil)

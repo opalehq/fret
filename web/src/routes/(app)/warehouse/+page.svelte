@@ -194,7 +194,17 @@
 	function deleteFiles(p: PackageView) {
 		if (!confirm(t('warehouse.deleteConfirm', { name: shipmentName(p), weight: bytes(weight(p)) })))
 			return;
-		act(p, () => api.delete(`/packages/${p.id}?files=true`), 'drop');
+		void act(p, () => deleteWithFiles(p), 'drop');
+	}
+	// A client that downloads straight into the warehouse has no other copy: ask again, for both.
+	async function deleteWithFiles(p: PackageView) {
+		try {
+			await api.delete(`/packages/${p.id}?files=true`);
+		} catch (err) {
+			if (!(err instanceof ApiError) || err.code !== 'shared_with_client') throw err;
+			if (!confirm(t('warehouse.deleteShared', { name: shipmentName(p) }))) throw err;
+			await api.delete(`/packages/${p.id}?files=true&client=files`);
+		}
 	}
 
 	const storeAfter = $derived(queue.state?.settings.storeAfter);

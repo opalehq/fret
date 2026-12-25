@@ -31,7 +31,7 @@
 	import {
 		canPause,
 		canResume,
-		isActive,
+		atDoor,
 		priorityHint,
 		priorityIds,
 		priorityLabel,
@@ -45,6 +45,7 @@
 	import { errorMessage } from '#lib/errors.ts';
 	import { i18n, t, tParts, type Key, type Part } from '#lib/i18n/index.svelte.ts';
 	import { carrierTitle } from '#lib/carriers.svelte.ts';
+	import { clientName, clients } from '#lib/clients.svelte.ts';
 	import type { EventView } from '#lib/api.ts';
 	import ParcelScene from '#lib/components/ParcelScene.svelte';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
@@ -113,12 +114,30 @@
 
 	const pause = () => act(() => api.post(`/files/${file!.id}/pause`));
 	const resume = () => act(() => api.post(`/files/${file!.id}/resume`));
+	// The client that carries it, named as the user named it.
+	const carriedBy = $derived.by(() => {
+		if (!file?.clientId) return '';
+		const c = clients.get(file.clientId);
+		return c ? clientName(c) : carrierTitle(file.hoster);
+	});
+	// Where it comes from: a link, or the .torrent it was made of (kept under its fingerprint).
+	const origin = $derived(
+		file && !/^(https?|magnet):/i.test(file.url) ? t('parcel.torrentFile') : (file?.url ?? '')
+	);
+	async function removeWithFiles() {
+		if (!file) return;
+		if (!confirm(t('parcel.removeClientFiles', { number: file.number, name: carriedBy }))) return;
+		await act(() => api.delete(`/files/${file.id}?client=files`));
+		if (!error) await goto(resolve('/(app)'));
+	}
 	async function remove() {
 		if (!file) return;
 		const msg =
 			file.status === 'finished'
 				? t('parcel.removeDelivered', { number: file.number })
-				: t('parcel.removeConfirm', { number: file.number });
+				: file.clientId
+					? t('parcel.removeClientConfirm', { number: file.number, name: carriedBy })
+					: t('parcel.removeConfirm', { number: file.number });
 		if (!confirm(msg)) return;
 		await act(() => api.delete(`/files/${file.id}`));
 		await goto(resolve('/(app)'));
@@ -154,8 +173,8 @@
 
 	// The door the parcel occupies, numbered as on the dock.
 	const door = $derived.by(() => {
-		if (!file || !isActive(file.status)) return null;
-		const active = queue.files.filter((f) => isActive(f.status)).sort((a, b) => a.id - b.id);
+		if (!file || !atDoor(file)) return null;
+		const active = queue.files.filter(atDoor).sort((a, b) => a.id - b.id);
 		const i = active.findIndex((f) => f.id === file.id);
 		return i >= 0 ? i + 1 : null;
 	});
@@ -252,8 +271,12 @@
 			title={file.name}
 		>
 			<p class="from">
-				{t('scene.from', { carrier: carrierTitle(file.hoster) })}{#if file.debrid}
-					{t('parcel.via', { name: file.debrid })}{/if}
+				{#if carriedBy}
+					{t('scene.entrusted', { name: carriedBy })}
+				{:else}
+					{t('scene.from', { carrier: carrierTitle(file.hoster) })}{#if file.debrid}
+						{t('parcel.via', { name: file.debrid })}{/if}
+				{/if}
 			</p>
 			<dl class="sheet">
 				<div>
@@ -433,9 +456,15 @@
 
 			<section aria-labelledby="origin-title">
 				<h2 class="caps sub" id="origin-title">{t('parcel.origin').replace(/\s*:\s*$/, '')}</h2>
-				<!-- External link to the carrier: resolve() only applies to Fret's routes. -->
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a class="mono url" href={file.url} rel="noreferrer noopener" target="_blank">{file.url}</a>
+				{#if origin === file.url && !file.clientId}
+					<!-- External link to the carrier: resolve() only applies to Fret's routes. -->
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+					<a class="mono url" href={file.url} rel="noreferrer noopener" target="_blank"
+						>{file.url}</a
+					>
+				{:else}
+					<span class="mono url">{origin}</span>
+				{/if}
 			</section>
 		</div>
 	</div>
@@ -475,6 +504,11 @@
 			>
 			{file.status === 'finished' ? t('parcel.removeFromDock') : t('common.delete')}
 		</button>
+		{#if file.clientId && file.status !== 'finished'}
+			<button class="btn btn-danger" type="button" onclick={removeWithFiles} disabled={busy}>
+				{t('parcel.deleteWithFiles')}
+			</button>
+		{/if}
 	</footer>
 {/if}
 

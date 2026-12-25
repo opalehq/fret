@@ -118,7 +118,8 @@ class QueueStore {
 					f.received = x.received;
 					f.speed = x.speed;
 					if (x.size >= 0) f.size = x.size;
-				} else if (f.speed !== 0) {
+				} else if (f.speed !== 0 && !f.clientId) {
+					// A client reports its parcels only when something changed.
 					f.speed = 0;
 				}
 			}

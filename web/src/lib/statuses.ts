@@ -66,10 +66,14 @@ export function stageOf(f: { status: Status; unpacked?: boolean }): Stage {
 	}
 }
 
-/** Does the file occupy a dock door? */
+/** Is the parcel on its way? */
 export function isActive(s: Status): boolean {
 	return s === 'resolving' || s === 'waiting' || s === 'downloading' || s === 'verifying';
 }
+
+/** Is it at a dock door? A parcel entrusted to a client travels without one. */
+export const atDoor = (f: { status: Status; clientId: number }): boolean =>
+	!f.clientId && isActive(f.status);
 
 export const canPause = (s: Status) =>
 	s === 'queued' || s === 'retrying' || s === 'waiting' || isActive(s);

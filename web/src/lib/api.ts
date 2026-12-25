@@ -195,6 +195,23 @@ export interface ClientView {
 	checkedAt: string | null;
 }
 
+export interface DriverView {
+	name: string;
+	title: string;
+	kind: 'torrent' | 'usenet';
+}
+
+export interface ClientsResponse {
+	drivers: DriverView[];
+	clients: ClientView[];
+}
+
+export interface DownloadsResponse {
+	client: ClientView;
+	readAt: string | null; // null: never read since Fret started
+	downloads: DownloadView[];
+}
+
 export interface DownloadView {
 	id: string;
 	name: string;

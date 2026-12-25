@@ -307,9 +307,12 @@ See [Security](../operate/security.md).
 ## Interface
 
 - One SPA: SvelteKit pages for the dock, new shipment, parcel, warehouse (register and statistics),
-  carriers and settings, plus the sign-in and first-run pages.
+  carriers, what a client holds (`/clients/[id]`) and settings, plus the sign-in and first-run pages.
 - A single store (`queue.svelte.ts`) loads `/queue`, then applies the SSE events; on every reconnection
-  it reloads the whole state.
+  it reloads the whole state. `clients.svelte.ts` does the same for the external clients. What a client
+  holds is not in the stream: its page reads it every 2 s, only while it is visible.
+- A parcel entrusted to a client is on its way without a door: use `atDoor`, not `isActive`, to know
+  who occupies one.
 - i18n: eight dictionaries (`en`, `fr`, `de`, `es`, `it`, `pl`, `pt` for Portugal, `ru`). `en.ts` is
   the reference and the fallback; the others have exactly the same keys (checked by TypeScript with
   `satisfies`). The first browser language Fret speaks decides, otherwise English, unless chosen in
