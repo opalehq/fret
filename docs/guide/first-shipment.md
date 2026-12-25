@@ -16,9 +16,8 @@ See [Carriers and forwarders](../use/carriers.md).
 ## 2. Paste your links
 
 Click **New shipment** (under the lists of the dock, or press **N**) and paste your links into **Links
-to ship**. You can
-paste a whole block of text: Fret keeps the `http` and `https` links, one parcel per link, and ignores
-the rest.
+to ship**. You can paste a whole block of text: Fret keeps the `http` and `https` links, one parcel per
+link, and ignores the rest. Magnets are kept too, once a torrent client or a forwarder can carry them.
 
 ![New shipment: pasted links and magnets are recognised, weighed and checked before departure, with a preview of the label](../screenshots/new-shipment-dark.png)
 
@@ -67,5 +66,6 @@ can search for it, unpack it again or delete its files. See [The warehouse](../u
 ## What next?
 
 - Learn what the dock shows and how to steer it: [The dock](../use/dock.md).
+- Add torrents and `.nzb` files: [Torrents and usenet](../use/torrents-usenet.md).
 - Send links from your browser in one click: [Collection](../use/collection.md).
 - Add links from a terminal or a script: [Command line](../use/command-line.md).

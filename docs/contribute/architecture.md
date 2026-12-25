@@ -272,8 +272,8 @@ into parcels.
   With `here` there is one name only, so Fret refuses unless the torrent goes too.
 - **What is inside a torrent** (`clients/details.go`): its files, trackers and peers are asked to the client
   at each request and never stored. A driver offers them through `FileChooser`, `Swarm` and `PeerEditor`,
-  apart from `Client`, since not every program has them; the API tells the interface which ones it may show. One file at least stays wanted: qBittorrent calls
-  a torrent without any complete. Once a parcel is stored, its choice of files is closed.
+  apart from `Client`, since not every program has them; the API tells the interface which ones it may show.
+  One file at least stays wanted: qBittorrent calls a torrent without any complete. Once a parcel is stored, its choice of files is closed.
 - **Files chosen before departure** (`files.choose`): a `.torrent` is given stopped. A magnet has to start
   to find its files, so qBittorrent is told to stop at that moment (`stopCondition`); if it does not, Fret
   pauses it. The parcel is held, and releasing it ends the choice.
