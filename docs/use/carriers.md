@@ -23,7 +23,9 @@ For every parcel, when it leaves the dock, Fret tries in this order:
 
 When a route fails because of the account (key refused, quota spent, link not supported by this
 forwarder), Fret moves on to the next one by itself. When the file itself is the problem (dead link,
-wrong password), it stops there: another route would get the same answer.
+wrong password), it stops there: another route would get the same answer. When a forwarder is still
+preparing the file and neither another one nor your premium account delivers it now, the parcel waits
+**at customs** and asks again.
 
 A link that leads to a web page rather than a file, with no carrier or forwarder for it, is held rather
 than downloaded as an HTML page.

@@ -66,7 +66,7 @@ The dock decides what happens from the error kind, created with `plugin.Errorf(k
 | Kind | The dock |
 | --- | --- |
 | `ErrTemporary` | Missed delivery: tries again later, after `Wait` if given |
-| `ErrWait` | Held at customs until `Wait` is over (wait imposed by the hoster) |
+| `ErrWait` | Held at customs until `Wait` is over (wait imposed by the hoster, or file being prepared by a forwarder: the other forwarders are tried first) |
 | `ErrOffline` | Return to sender (dead link); no other route is tried |
 | `ErrPassword` | Held: password required; no other route is tried |
 | `ErrPremium` | Held: subscribers only |

@@ -37,6 +37,8 @@ func (d *fakeDebrid) Unrestrict(_ context.Context, link, _ string, acc plugin.Ac
 		return plugin.Delivery{}, plugin.Errorf(plugin.ErrQuota, "quota reached")
 	case "dead":
 		return plugin.Delivery{}, plugin.Errorf(plugin.ErrOffline, "dead link")
+	case "preparing":
+		return plugin.Delivery{}, plugin.WaitFor(time.Minute, "being fetched")
 	}
 	return plugin.Delivery{URL: "https://cdn.example/" + d.name, Size: -1, Via: d.Title()}, nil
 }
@@ -217,5 +219,32 @@ func TestAccountsService(t *testing.T) {
 	}
 	if err := e.acc.Delete(ctx, v.ID); err == nil {
 		t.Error("double deletion accepted")
+	}
+}
+
+// A forwarder fetching the file is waited for, unless another one delivers it now.
+func TestForwarderPreparingTheFile(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.add(t, "first", "preparing")
+	if _, err := e.res.Resolve(ctx, "https://hoster.example/f", ""); plugin.KindOf(err) != plugin.ErrWait {
+		t.Errorf("alone: %v, want a wait", err)
+	}
+	if e.h.freeCalls != 0 {
+		t.Error("fell back to the free mode instead of waiting")
+	}
+	e.add(t, "second", "good")
+	if r, err := e.res.Resolve(ctx, "https://hoster.example/f", ""); err != nil || r.Via != "SECOND" {
+		t.Errorf("with another forwarder = %+v, %v", r, err)
+	}
+}
+
+// The premium account of the carrier delivers now: no need to wait for the forwarder.
+func TestForwarderPreparingWithPremiumAccount(t *testing.T) {
+	e := newEnv(t)
+	e.add(t, "first", "preparing")
+	e.add(t, "hoster", "good")
+	if _, err := e.res.Resolve(context.Background(), "https://hoster.example/f", ""); err != nil || e.h.premiumCalls != 1 || e.h.freeCalls != 0 {
+		t.Errorf("premium %d, free %d, %v", e.h.premiumCalls, e.h.freeCalls, err)
 	}
 }
