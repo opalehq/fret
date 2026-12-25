@@ -1,8 +1,18 @@
 # Roadmap
 
-Everything in this documentation works today. This page says what each version brought and where Fret
-goes next. It is a direction, not a promise of dates; ideas and votes are welcome in the
+Everything in the rest of this documentation works today. This page says what each version brought and
+where Fret goes next. It is a direction, not a promise of dates; ideas and votes are welcome in the
 [issues](https://github.com/opalehq/fret/issues).
+
+## Next: Fret 1.3, torrents and usenet
+
+Fret does not become a torrent or usenet client: it drives the one you already run.
+
+- **qBittorrent** (5.0 or later) and **SABnzbd** connected to Fret, their downloads followed on the dock.
+- **Magnet links, `.torrent` and `.nzb` files** added in the same place as links.
+- **What the client holds**, even added without Fret, with its files, trackers and peers.
+- **The warehouse**: a finished torrent is stored there while it goes on sharing, without taking the
+  space twice when both are on the same disk.
 
 ## Fret 1.2: the transfer engine
 
@@ -45,7 +55,7 @@ The details are in the [changelog](https://opalehq.github.io/fret/project/change
 
 These are out of scope for now, to keep Fret simple and safe:
 
-- torrents and magnet links;
+- a built-in torrent or usenet client (Fret drives yours);
 - solving captchas;
 - several users with separate accounts;
 - plugins loaded at runtime (plugins are compiled in, reviewed and tested);

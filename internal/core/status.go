@@ -39,7 +39,7 @@ var transitions = map[Status][]Status{
 	StatusWaiting:     {StatusResolving, StatusPaused, StatusQueued},
 	StatusDownloading: {StatusVerifying, StatusRetrying, StatusOffline, StatusPaused, StatusQueued},
 	StatusRetrying:    {StatusQueued, StatusResolving, StatusOffline, StatusPaused},
-	StatusPaused:      {StatusQueued},
+	StatusPaused:      {StatusQueued, StatusOffline}, // offline: removed from the client that held it
 	StatusVerifying:   {StatusExtracting, StatusFinished, StatusCorrupted, StatusDuplicate},
 	StatusExtracting:  {StatusFinished, StatusCorrupted},
 	// Terminal states: only a manual resend (back to the queue) is possible, except unpacking a delivered file.

@@ -18,6 +18,8 @@ import (
 	"github.com/opalehq/fret/internal/accounts"
 	"github.com/opalehq/fret/internal/auth"
 	"github.com/opalehq/fret/internal/carriers"
+	"github.com/opalehq/fret/internal/clients"
+	"github.com/opalehq/fret/internal/clients/clientstest"
 	"github.com/opalehq/fret/internal/config"
 	"github.com/opalehq/fret/internal/events"
 	"github.com/opalehq/fret/internal/notify"
@@ -33,6 +35,8 @@ type env struct {
 	srv *httptest.Server
 	c   *http.Client
 	bus *events.Bus
+
+	fake *clientstest.Client
 }
 
 func newEnv(t *testing.T, mode config.AuthMode) *env {
@@ -47,14 +51,22 @@ func newEnv(t *testing.T, mode config.AuthMode) *env {
 		"_app/immutable/app.js": {Data: []byte("console.log('fret')")},
 		"favicon.svg":           {Data: []byte("<svg/>")},
 	}
-	q, err := queue.New(context.Background(), queue.Options{
-		Store: st, Bus: bus, Client: transfer.NewClient("test"), DownloadDir: t.TempDir(),
+	box, _ := secret.New(make([]byte, 32))
+	fake := clientstest.New()
+	remote, err := clients.New(context.Background(), clients.Options{
+		Store: st, Box: box, Bus: bus, Drivers: []clients.Driver{fake},
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	box, _ := secret.New(make([]byte, 32))
+	q, err := queue.New(context.Background(), queue.Options{
+		Clients: remote, Store: st, Bus: bus, Client: transfer.NewClient("test"), DownloadDir: t.TempDir(),
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	reg := plugin.NewRegistry(nil, nil)
 	discard := slog.New(slog.NewTextHandler(io.Discard, nil))
 	accs := accounts.New(st, box, reg, discard)
@@ -64,6 +76,7 @@ func newEnv(t *testing.T, mode config.AuthMode) *env {
 	}
 	s := New(Deps{
 		Notify:   notifier,
+		Clients:  remote,
 		Accounts: accs, Carriers: carriers.New(reg, accs, transfer.NewClient("test"), discard),
 		Auth: auth.New(st), AuthMode: mode, Bus: bus, Version: "test", Queue: q,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Web: web,
@@ -75,7 +88,7 @@ func newEnv(t *testing.T, mode config.AuthMode) *env {
 		_ = st.Close()
 	})
 	jar, _ := cookiejar.New(nil)
-	return &env{t: t, srv: srv, c: &http.Client{Jar: jar}, bus: bus}
+	return &env{t: t, srv: srv, c: &http.Client{Jar: jar}, bus: bus, fake: fake}
 }
 
 // do sends a request and decodes the JSON answer into out (if not nil).

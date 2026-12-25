@@ -69,44 +69,19 @@ func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, e
 	if len(links) > MaxLinks {
 		return PackageView{}, &InputError{fmt.Sprintf("a package is limited to %d links", MaxLinks)}
 	}
-	dir, err := SafeSubdir(in.Dir)
+	dest, err := m.destination(&in)
 	if err != nil {
-		return PackageView{}, &InputError{"invalid warehouse folder: no \"..\" and no absolute path"}
+		return PackageView{}, err
 	}
-	aisles := m.Aisles()
-	auto := in.Aisle == "" && strings.TrimSpace(in.Dir) == "" && len(aisles.Aisles) > 0
-	if in.Aisle != "" {
-		a := aisles.find(in.Aisle)
-		switch {
-		case a == nil:
-			return PackageView{}, &InputError{"unknown aisle: " + in.Aisle}
-		case strings.TrimSpace(in.Dir) != "":
-			return PackageView{}, &InputError{"choose an aisle or a folder, not both"}
-		}
-		dir = a.Dir
-	}
-	if in.Priority == "" {
-		in.Priority = core.PriorityStandard
-	}
-	if !in.Priority.Valid() {
-		return PackageView{}, &InputError{"unknown priority"}
-	}
-	name := strings.TrimSpace(in.Name)
-	if len([]rune(name)) > 120 {
-		return PackageView{}, &InputError{"the package name is limited to 120 characters"}
-	}
-	if name == "" {
-		name = defaultPackageName(links)
-	}
-	if len(in.Password) > 200 {
-		return PackageView{}, &InputError{"the password is limited to 200 characters"}
+	if in.Name == "" {
+		in.Name = defaultPackageName(links)
 	}
 
 	now := m.now().Unix()
 	var pkgID int64
 	err = m.st.Tx(ctx, func(q *db.Queries) error {
 		p, err := q.CreatePackage(ctx, db.CreatePackageParams{
-			Name: name, DestDir: dir, AutoAisle: boolInt(auto), Priority: string(in.Priority), Password: in.Password,
+			Name: in.Name, DestDir: dest.dir, AutoAisle: boolInt(dest.auto), Priority: string(in.Priority), Password: in.Password,
 			Held: boolInt(in.Hold), Source: in.Source, CreatedAt: now,
 		})
 		if err != nil {
@@ -138,6 +113,47 @@ func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, e
 	return v, nil
 }
 
+// destination is where a new package goes in the warehouse.
+type destination struct {
+	dir  string
+	auto bool // the rules of the aisles choose later
+}
+
+// destination checks what every new package shares, its links aside, and cleans the name and the
+// priority of in up.
+func (m *Manager) destination(in *NewPackage) (destination, error) {
+	dir, err := SafeSubdir(in.Dir)
+	if err != nil {
+		return destination{}, &InputError{"invalid warehouse folder: no \"..\" and no absolute path"}
+	}
+	aisles := m.Aisles()
+	auto := in.Aisle == "" && strings.TrimSpace(in.Dir) == "" && len(aisles.Aisles) > 0
+	if in.Aisle != "" {
+		a := aisles.find(in.Aisle)
+		switch {
+		case a == nil:
+			return destination{}, &InputError{"unknown aisle: " + in.Aisle}
+		case strings.TrimSpace(in.Dir) != "":
+			return destination{}, &InputError{"choose an aisle or a folder, not both"}
+		}
+		dir = a.Dir
+	}
+	if in.Priority == "" {
+		in.Priority = core.PriorityStandard
+	}
+	if !in.Priority.Valid() {
+		return destination{}, &InputError{"unknown priority"}
+	}
+	in.Name = strings.TrimSpace(in.Name)
+	if len([]rune(in.Name)) > 120 {
+		return destination{}, &InputError{"the package name is limited to 120 characters"}
+	}
+	if len(in.Password) > 200 {
+		return destination{}, &InputError{"the password is limited to 200 characters"}
+	}
+	return destination{dir: dir, auto: auto}, nil
+}
+
 // newFile describes a file to create in a package.
 type newFile struct {
 	pkgID    int64
@@ -149,12 +165,20 @@ type newFile struct {
 	hold     bool // collection: held until confirmation
 	ev       Msg  // first history step
 	now      int64
+
+	// Entrusted to a client instead of a dock door.
+	client client
+	remote string      // its id there, when the client already has it
+	status core.Status // to start from, queued if empty
 }
 
 // createFile creates a file in a transaction. A link already queued or delivered becomes
 // an "Already at the dock" duplicate.
 func (m *Manager) createFile(ctx context.Context, q *db.Queries, nf newFile) (db.File, error) {
 	status, ev, errMsg := core.StatusQueued, nf.ev, ""
+	if nf.status != "" {
+		status = nf.status
+	}
 	if nf.hold {
 		status = core.StatusPaused
 	}
@@ -165,9 +189,12 @@ func (m *Manager) createFile(ctx context.Context, q *db.Queries, nf newFile) (db
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return db.File{}, err
 	}
-	name := SafeName(nf.name)
-	if name == "" {
-		name = SafeName(transfer.FilenameFromURL(nf.link))
+	name, hoster := SafeName(nf.name), nf.client.driver
+	if nf.client.id == 0 {
+		hoster = m.resolver.HosterOf(nf.link)
+		if name == "" {
+			name = SafeName(transfer.FilenameFromURL(nf.link))
+		}
 	}
 	f, err := q.CreateFile(ctx, db.CreateFileParams{
 		PackageID: nf.pkgID, Url: nf.link, Name: name, Subdir: nf.subdir,
@@ -177,9 +204,14 @@ func (m *Manager) createFile(ctx context.Context, q *db.Queries, nf newFile) (db
 		return db.File{}, err
 	}
 	if err := q.SetFileInfo(ctx, db.SetFileInfoParams{
-		Name: f.Name, Size: nf.size, Hoster: m.resolver.HosterOf(nf.link), UpdatedAt: nf.now, ID: f.ID,
+		Name: f.Name, Size: nf.size, Hoster: hoster, UpdatedAt: nf.now, ID: f.ID,
 	}); err != nil {
 		return db.File{}, err
+	}
+	if nf.client.id > 0 {
+		if err := q.SetFileClient(ctx, db.SetFileClientParams{ClientID: nf.client.id, RemoteID: nf.remote, ID: f.ID}); err != nil {
+			return db.File{}, err
+		}
 	}
 	if err := q.AddFileEvent(ctx, db.AddFileEventParams{FileID: f.ID, Status: string(status), Message: ev.Text, Code: ev.Code, Args: ev.argsJSON(), CreatedAt: nf.now}); err != nil {
 		return db.File{}, err
@@ -311,6 +343,9 @@ func (m *Manager) PauseFile(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
+	if f.ClientID > 0 {
+		return m.pauseEntrusted(ctx, id)
+	}
 	switch core.Status(f.Status) {
 	case core.StatusQueued, core.StatusRetrying, core.StatusWaiting:
 		return m.transition(ctx, id, core.StatusPaused, msg("paused", "Held at the dock"), update{})
@@ -335,6 +370,11 @@ func (m *Manager) ResumeFile(ctx context.Context, id int64) error {
 		ev = msg("presentation_requested", "New attempt requested")
 	case core.StatusOffline, core.StatusCorrupted, core.StatusDuplicate:
 		ev = msg("resent", "Sent back to the dock")
+		if f.ClientID > 0 {
+			if err := m.handAgain(ctx, f); err != nil {
+				return err
+			}
+		}
 		if core.Status(f.Status) == core.StatusCorrupted {
 			_ = m.st.DeleteSegments(ctx, id)
 		}
@@ -352,11 +392,22 @@ func (m *Manager) ResumeFile(ctx context.Context, id int64) error {
 }
 
 // DeleteFile removes a file from the queue and deletes its in-transit file.
-// A delivered file stays in the warehouse. A package left without files is deleted.
-func (m *Manager) DeleteFile(ctx context.Context, id int64) error {
+// A delivered file stays in the warehouse. A package left without files is deleted. fate says what
+// becomes of the download of a file entrusted to a client.
+func (m *Manager) DeleteFile(ctx context.Context, id int64, fate Fate) error {
 	f, err := m.getFile(ctx, id)
 	if err != nil {
 		return err
+	}
+	if f.ClientID > 0 {
+		m.clientMu.Lock()
+		defer m.clientMu.Unlock()
+		if f, err = m.getFile(ctx, id); err != nil {
+			return err
+		}
+		if err := m.takeBack(ctx, f, fate); err != nil {
+			return err
+		}
 	}
 	m.stopJob(id, errDeleted)
 	if core.Status(f.Status) != core.StatusFinished {
@@ -431,8 +482,20 @@ func (m *Manager) ResumePackage(ctx context.Context, id int64) error {
 	})
 }
 
-// DeletePackage deletes a package and all its files.
-func (m *Manager) DeletePackage(ctx context.Context, id int64) error {
+// DeletePackage deletes a package and all its files. fate says what becomes of the downloads
+// entrusted to a client: when one cannot be removed there, the package stays.
+func (m *Manager) DeletePackage(ctx context.Context, id int64, fate Fate) error {
+	carried := false
+	if err := m.eachFile(ctx, id, func(f db.File) error { carried = carried || f.ClientID > 0; return nil }); err != nil {
+		return err
+	}
+	if carried {
+		m.clientMu.Lock()
+		defer m.clientMu.Unlock()
+		if err := m.eachFile(ctx, id, func(f db.File) error { return m.takeBack(ctx, f, fate) }); err != nil {
+			return err
+		}
+	}
 	if err := m.eachFile(ctx, id, func(f db.File) error {
 		m.stopJob(f.ID, errDeleted)
 		if core.Status(f.Status) != core.StatusFinished {
