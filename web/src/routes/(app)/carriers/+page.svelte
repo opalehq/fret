@@ -47,15 +47,14 @@
 		'1fichier': { help: 'carrier.help.1fichier', customs: true },
 		rapidgator: { help: 'carrier.help.rapidgator' },
 		mega: { help: 'carrier.help.mega' },
-		googledrive: { help: 'carrier.help.public' },
-		dropbox: { help: 'carrier.help.public' },
-		mediafire: { help: 'carrier.help.public' },
 		pixeldrain: { help: 'carrier.help.pixeldrain' },
 		webshare: { help: 'carrier.help.webshare' }
 	};
 	const brandOf = (c: CarrierView) => {
 		const b = brand[c.name];
-		return b ? { ...b, help: t(b.help) } : { help: '' };
+		// Without an entry, a service that takes no account only has public links.
+		const help = b?.help ?? (c.credentials === 'none' ? 'carrier.help.public' : null);
+		return { help: help ? t(help) : '' };
 	};
 
 	const date = (iso: string | null) => (iso ? day(iso) : NONE);

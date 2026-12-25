@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/opalehq/fret/internal/accounts"
@@ -23,24 +25,46 @@ import (
 	"github.com/opalehq/fret/internal/notify"
 	"github.com/opalehq/fret/internal/plugin"
 	"github.com/opalehq/fret/internal/plugin/alldebrid"
+	boxcom "github.com/opalehq/fret/internal/plugin/box"
+	"github.com/opalehq/fret/internal/plugin/cloudmailru"
+	"github.com/opalehq/fret/internal/plugin/cloudup"
 	"github.com/opalehq/fret/internal/plugin/debriditalia"
 	"github.com/opalehq/fret/internal/plugin/debridlink"
 	"github.com/opalehq/fret/internal/plugin/dropbox"
+	"github.com/opalehq/fret/internal/plugin/fexnet"
+	"github.com/opalehq/fret/internal/plugin/filesfm"
 	"github.com/opalehq/fret/internal/plugin/get24"
+	"github.com/opalehq/fret/internal/plugin/gigafile"
 	"github.com/opalehq/fret/internal/plugin/googledrive"
+	"github.com/opalehq/fret/internal/plugin/hidrive"
 	"github.com/opalehq/fret/internal/plugin/highway"
+	"github.com/opalehq/fret/internal/plugin/icedrive"
+	"github.com/opalehq/fret/internal/plugin/icloud"
+	"github.com/opalehq/fret/internal/plugin/jumpshare"
+	"github.com/opalehq/fret/internal/plugin/kdrive"
 	"github.com/opalehq/fret/internal/plugin/linksnappy"
 	"github.com/opalehq/fret/internal/plugin/mediafire"
 	"github.com/opalehq/fret/internal/plugin/mega"
 	"github.com/opalehq/fret/internal/plugin/megadebrid"
+	"github.com/opalehq/fret/internal/plugin/nextcloud"
+	"github.com/opalehq/fret/internal/plugin/onedrive"
 	"github.com/opalehq/fret/internal/plugin/onefichier"
+	"github.com/opalehq/fret/internal/plugin/opendrive"
+	"github.com/opalehq/fret/internal/plugin/pcloud"
 	"github.com/opalehq/fret/internal/plugin/pixeldrain"
 	"github.com/opalehq/fret/internal/plugin/premiumize"
 	"github.com/opalehq/fret/internal/plugin/rapidgator"
 	"github.com/opalehq/fret/internal/plugin/realdebrid"
+	"github.com/opalehq/fret/internal/plugin/seafile"
+	"github.com/opalehq/fret/internal/plugin/sharepoint"
+	"github.com/opalehq/fret/internal/plugin/stackstorage"
+	"github.com/opalehq/fret/internal/plugin/swisstransfer"
 	"github.com/opalehq/fret/internal/plugin/torbox"
+	"github.com/opalehq/fret/internal/plugin/transferit"
 	"github.com/opalehq/fret/internal/plugin/webshare"
 	"github.com/opalehq/fret/internal/plugin/wetransfer"
+	"github.com/opalehq/fret/internal/plugin/yandexdisk"
+	"github.com/opalehq/fret/internal/plugin/zoho"
 	"github.com/opalehq/fret/internal/queue"
 	"github.com/opalehq/fret/internal/secret"
 	"github.com/opalehq/fret/internal/store"
@@ -72,8 +96,36 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	bus := events.New()
 	ua := "Fret/" + version
 	pluginWeb := plugin.NewWeb(ua)
+	// Services without account, sorted by title: the list of the Carriers screen follows this order.
+	public := []plugin.Hoster{
+		boxcom.New(pluginWeb),
+		cloudmailru.New(pluginWeb),
+		cloudup.New(pluginWeb),
+		fexnet.New(pluginWeb),
+		filesfm.New(pluginWeb),
+		gigafile.New(pluginWeb),
+		hidrive.New(pluginWeb),
+		icedrive.New(pluginWeb),
+		icloud.New(pluginWeb),
+		jumpshare.New(pluginWeb),
+		kdrive.New(pluginWeb),
+		nextcloud.New(pluginWeb),
+		onedrive.New(pluginWeb),
+		opendrive.New(pluginWeb),
+		pcloud.New(pluginWeb),
+		seafile.New(pluginWeb),
+		sharepoint.New(pluginWeb),
+		stackstorage.New(pluginWeb),
+		swisstransfer.New(pluginWeb),
+		transferit.New(pluginWeb),
+		yandexdisk.New(pluginWeb),
+		zoho.New(pluginWeb),
+	}
+	slices.SortFunc(public, func(a, b plugin.Hoster) int {
+		return strings.Compare(strings.ToLower(a.Title()), strings.ToLower(b.Title()))
+	})
 	registry := plugin.NewRegistry(
-		[]plugin.Hoster{
+		append([]plugin.Hoster{
 			onefichier.New(pluginWeb),
 			rapidgator.New(pluginWeb),
 			mega.New(pluginWeb),
@@ -83,7 +135,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 			pixeldrain.New(pluginWeb),
 			wetransfer.New(pluginWeb),
 			webshare.New(pluginWeb),
-		},
+		}, public...),
 		[]plugin.Debrid{
 			alldebrid.New(pluginWeb),
 			realdebrid.New(pluginWeb),

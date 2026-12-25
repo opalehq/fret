@@ -102,20 +102,30 @@ password of an account. A service whose only download link carries them does not
 Add the plugin to the registry in `internal/app/app.go`:
 
 ```go
+// Services without account, sorted by title.
+public := slices.Concat([]plugin.Hoster{
+    archiveorg.New(pluginWeb),
+    // …
+    mypublichoster.New(pluginWeb),
+}, …)
 registry := plugin.NewRegistry(
-    []plugin.Hoster{
+    append([]plugin.Hoster{
         onefichier.New(pluginWeb),
         // …
-        myhoster.New(pluginWeb),
+        myhoster.New(pluginWeb), // takes an account
+    }, public...),
+    []plugin.Debrid{
+        alldebrid.New(pluginWeb),
+        // …
     },
-    []plugin.Debrid{alldebrid.New(pluginWeb), realdebrid.New(pluginWeb)},
 )
 ```
 
-The **Carriers** screen shows it right away. To give it its colour, initials and help text, add it to
-`brand` in `web/src/routes/(app)/carriers/+page.svelte`, and its `carrier.help.<name>` text to
-`web/src/lib/i18n/en.ts` and the seven other dictionaries (or reuse `carrier.help.public` for public
-links). Mark it `noFree` when it has no usable free mode, `customs` when its free mode imposes waits.
+The **Carriers** screen shows it right away. A carrier with `CredNone` needs nothing more: its tag says
+that Fret downloads its public links. For a service that takes an account, tell where to find the
+credentials: add it to `brand` in `web/src/routes/(app)/carriers/+page.svelte`, and its
+`carrier.help.<name>` text to `web/src/lib/i18n/en.ts` and the seven other dictionaries. Mark it `customs`
+when its free mode imposes waits.
 
 ## Testing it
 

@@ -22,6 +22,28 @@
 | [Pixeldrain](#pixeldrain) | Carrier | Optional API key | Lists | 2 at a time, 1 segment, daily limits |
 | [WeTransfer](#wetransfer) | Carrier | None | Whole transfer | Public links |
 | [Webshare](#webshare) | Carrier | Optional user name and password | Yes | 2 at a time, 1 segment, no resume |
+| [Yandex Disk](#yandex-disk) | Carrier | None | Yes | Public links |
+| [Box](#box) | Carrier | None | Yes | Public links |
+| [Cloud Mail.ru](#cloud-mailru) | Carrier | None | Yes | Public links |
+| [Cloudup](#cloudup) | Carrier | None | Streams | Public links |
+| [FEX.NET](#fexnet) | Carrier | None | Yes | Public links |
+| [Files.fm](#filesfm) | Carrier | None | Yes | Public links |
+| [GigaFile](#gigafile) | Carrier | None |  | Public links |
+| [HiDrive](#hidrive) | Carrier | None | Yes | Public links |
+| [Icedrive](#icedrive) | Carrier | None | Yes | Public links |
+| [iCloud Drive](#icloud-drive) | Carrier | None |  | Public links |
+| [Jumpshare](#jumpshare) | Carrier | None |  | Public links |
+| [kDrive](#kdrive) | Carrier | None | Yes | Public links |
+| [Nextcloud](#nextcloud) | Carrier | None | Yes | Public links |
+| [OneDrive](#onedrive) | Carrier | None | Yes | Public links |
+| [OpenDrive](#opendrive) | Carrier | None |  | Public links |
+| [pCloud](#pcloud) | Carrier | None | Yes | Public links |
+| [Seafile](#seafile) | Carrier | None | Yes | Public links |
+| [SharePoint](#sharepoint) | Carrier | None | Yes | Links open to anyone |
+| [STACK](#stack) | Carrier | None | Yes | Public links |
+| [SwissTransfer](#swisstransfer) | Carrier | None | Whole transfer | Public links |
+| [transfer.it](#transferit) | Carrier | None | Yes | Public links |
+| [Zoho WorkDrive](#zoho-workdrive) | Carrier | None | Yes | Public links |
 
 How Fret chooses between them is explained in [Carriers and forwarders](../use/carriers.md).
 
@@ -168,6 +190,140 @@ downloaded: it needs a carrier or a forwarder.
   so an interrupted parcel starts over from zero.
 - **Folders**: files and subfolders are listed.
 - **Password-protected files**: supported.
+
+### Yandex Disk
+
+- **Links**: `disk.yandex.*` and `yadi.sk`, files and folders (`/d/…`, `/i/…`).
+- **Folders**: files and subfolders are listed.
+- A file downloaded too often is blocked by Yandex for a while: the parcel is held at customs.
+- **Password-protected links**: not supported.
+
+### Box
+
+- **Links**: `box.com` shared links (`/s/…`, `/v/…`), including those of a company (`company.box.com`).
+- **Folders**: files and subfolders are listed.
+- Links with a password or limited to a company are not supported.
+
+### Cloud Mail.ru
+
+- **Links**: `cloud.mail.ru/public/…`, files and folders.
+- **Folders**: files and subfolders are listed.
+
+### Cloudup
+
+- **Links**: `cloudup.com` streams and files.
+- **Streams**: every file becomes a parcel; notes and bookmarks are left out.
+- **Password-protected streams**: not supported.
+
+### FEX.NET
+
+- **Links**: `fex.net/s/…`.
+- **Folders**: files and subfolders are listed.
+- **Password-protected links**: supported.
+
+### Files.fm
+
+- **Links**: `files.fm` and `failiem.lv`, files (`/f/…`) and folders (`/u/…`).
+- **Folders**: files are listed. Files.fm may refuse to deliver the files of a folder outside its own
+  pages.
+
+### GigaFile
+
+- **Links**: `gigafile.nu`. A link that holds several files arrives as one zip archive.
+- **Files with a download key**: supported, the key is the password of the shipment.
+
+### HiDrive
+
+- **Links**: `my.hidrive.com`, `hidrive.ionos.com` and `hidrive.strato.com`, files (`/lnk/…`) and
+  folders (`/share/…`).
+- **Folders**: files and subfolders are listed.
+- **Password-protected links**: supported.
+
+### Icedrive
+
+- **Links**: `icedrive.net/s/…`.
+- **Folders**: files and subfolders are listed.
+
+### iCloud Drive
+
+- **Links**: `icloud.com/iclouddrive/…`, for a file.
+- Shared folders ask for an Apple account: not supported.
+
+### Jumpshare
+
+- **Links**: `jumpshare.com/v/…` and `/share/…`.
+
+### kDrive
+
+- **Links**: `kdrive.infomaniak.com/app/share/…`.
+- **Folders**: files and subfolders are listed.
+- **Password-protected links**: supported.
+
+### Nextcloud
+
+- **Links**: the public links of any Nextcloud or ownCloud server, in the form
+  `https://server/index.php/s/…`. The short form `/s/…` is recognised on the main hosted clouds, and on
+  servers whose name holds `nextcloud` or `owncloud`.
+- **Folders**: files and subfolders are listed.
+- **Password-protected links**: supported.
+- A share that only receives files has nothing to download.
+
+### OneDrive
+
+- **Links**: `1drv.ms` and shared `onedrive.live.com` links. Company links are [SharePoint](#sharepoint)
+  ones.
+- **Folders**: files and subfolders are listed.
+
+### OpenDrive
+
+- **Links**: `od.lk` and `opendrive.com` files.
+
+### pCloud
+
+- **Links**: `pcloud.link` and `u.pcloud.com`, `e.pcloud.com`, `my.pcloud.com`, European accounts
+  included.
+- **Folders**: files and subfolders are listed.
+- **Password-protected links**: supported.
+
+### Seafile
+
+- **Links**: the public links (`/f/…` and `/d/…`) of servers whose name holds `seafile`, and of a few
+  known ones (`keeper.mpdl.mpg.de`, `cloud.tsinghua.edu.cn`, `box.nju.edu.cn`).
+- **Folders**: files and subfolders are listed.
+- **Password-protected links**: not supported.
+
+### SharePoint
+
+- **Links**: `company.sharepoint.com/:x:/…` links shared with "anyone with the link", OneDrive for
+  Business included.
+- **Folders**: files and subfolders are listed.
+- **Password-protected links**: supported.
+- A link that asks to sign in is not supported.
+
+### STACK
+
+- **Links**: `name.stackstorage.com/s/…`.
+- **Folders**: files and subfolders are listed.
+- **Password-protected links**: supported.
+
+### SwissTransfer
+
+- **Links**: `swisstransfer.com/d/…`.
+- Every file of the transfer becomes a parcel.
+- **Password-protected transfers**: supported.
+
+### transfer.it
+
+- **Links**: `transfer.it/t/…`, the transfer service of MEGA. Files are decrypted while they are written.
+- **Folders**: files and subfolders are listed.
+- **Password-protected transfers**: supported.
+
+### Zoho WorkDrive
+
+- **Links**: `workdrive.zohoexternal.com/external/…` and the `zohopublic` addresses, in every region.
+- **Folders**: files and subfolders are listed.
+- When the owner does not allow downloads, the parcel is held. Password-protected links are not
+  supported.
 
 ## Not supported
 
