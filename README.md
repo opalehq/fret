@@ -290,6 +290,10 @@ too.
 - Interface in eight languages, REST API with OpenAPI, command line, Docker
   image and binaries
 
+**🚧 Next: Fret 1.3**
+
+- Torrents and usenet through the client you already run: qBittorrent, SABnzbd
+
 **🔭 Later**
 
 - More carriers and forwarders
@@ -297,7 +301,7 @@ too.
 
 **🚫 Not planned**
 
-- Torrents, captchas, several users, plugins loaded at runtime
+- A built-in torrent client, captchas, several users, plugins loaded at runtime
 
 The details are in the [roadmap](https://opalehq.github.io/fret/project/roadmap)
 and the [changelog](CHANGELOG.md).
