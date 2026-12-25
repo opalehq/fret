@@ -557,16 +557,9 @@ func (m *Manager) applySchedule() {
 func (m *Manager) publishProgress() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	carried := m.entrustedProgress()
-	if len(m.jobs) == 0 && len(carried) == 0 {
-		if m.speed != 0 {
-			m.speed = 0
-			m.bus.Publish(EventProgress, ProgressEvent{Files: []Progress{}})
-		}
-		return
-	}
+	carried, speed := m.entrustedProgress()
 	dt := m.opts.ProgressInterval.Seconds()
-	ev := ProgressEvent{Files: make([]Progress, 0, len(m.jobs))}
+	ev := ProgressEvent{Speed: speed, Files: make([]Progress, 0, len(m.jobs)+len(carried))}
 	for _, j := range m.jobs {
 		dl := j.dl.Load()
 		if dl == nil {
@@ -582,9 +575,10 @@ func (m *Manager) publishProgress() {
 		ev.Files = append(ev.Files, Progress{ID: j.fileID, Received: received, Size: dl.Size, Speed: int64(math.Round(j.speed))})
 		ev.Speed += int64(math.Round(j.speed))
 	}
-	m.speed = ev.Speed // what goes through the doors: the gauge does not hold the clients
 	ev.Files = append(ev.Files, carried...)
-	if len(ev.Files) > 0 {
+	changed := ev.Speed != m.speed
+	m.speed = ev.Speed
+	if changed || len(ev.Files) > 0 {
 		m.bus.Publish(EventProgress, ev)
 	}
 }

@@ -1533,7 +1533,7 @@ components:
             night: { type: boolean }
             scheduled: { type: boolean }
         active: { type: integer, description: "Busy doors" }
-        speed: { type: integer, description: "Total speed, bytes/s" }
+        speed: { type: integer, description: "Total speed, bytes/s: the doors and the parcels entrusted to clients or forwarders" }
 
     Progress:
       type: object

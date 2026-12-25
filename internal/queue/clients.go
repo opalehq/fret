@@ -200,6 +200,10 @@ func (m *Manager) followFile(ctx context.Context, id int64) {
 			err = m.followDownload(ctx, f, d)
 		case clients.Gone:
 			err = m.transition(ctx, id, core.StatusOffline, msg("client_removed", "Removed from the client"), update{Error: "removed from the client"})
+		default:
+			if s == core.StatusPaused || !m.opts.Clients.Ready(f.ClientID) {
+				m.stillEntrusted(id)
+			}
 		}
 	}
 	if err != nil && ctx.Err() == nil {
@@ -454,6 +458,9 @@ const savedEvery = 10 * time.Second
 
 func (m *Manager) trackEntrusted(ctx context.Context, f db.File, d clients.Download) {
 	now := m.now()
+	if d.Complete || core.Status(f.Status) == core.StatusPaused {
+		d.Speed = 0
+	}
 	m.mu.Lock()
 	e, ok := m.entrusted[f.ID]
 	if !ok {
@@ -475,16 +482,26 @@ func (m *Manager) trackEntrusted(ctx context.Context, f db.File, d clients.Downl
 	}
 }
 
-// entrustedProgress returns the parcels that moved since the last call. Called with m.mu held.
-func (m *Manager) entrustedProgress() []Progress {
-	var out []Progress
+// stillEntrusted forgets the speed of a parcel nothing is known of any more.
+func (m *Manager) stillEntrusted(id int64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if e, ok := m.entrusted[id]; ok && e.speed != 0 {
+		e.speed, e.changed = 0, true
+	}
+}
+
+// entrustedProgress returns the parcels that moved since the last call, and the speed of all of them.
+// Called with m.mu held.
+func (m *Manager) entrustedProgress() (out []Progress, speed int64) {
 	for id, e := range m.entrusted {
+		speed += e.speed
 		if e.changed {
 			e.changed = false
 			out = append(out, Progress{ID: id, Received: e.received, Size: e.size, Speed: e.speed})
 		}
 	}
-	return out
+	return out, speed
 }
 
 // pauseEntrusted holds a parcel, in its client too when it has it.

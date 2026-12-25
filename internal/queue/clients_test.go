@@ -132,6 +132,35 @@ func TestEntrustedParcelTakesNoDoor(t *testing.T) {
 	}
 }
 
+// The speed of the dock counts what the clients download, as long as they do.
+func TestTotalSpeedCountsEntrustedParcels(t *testing.T) {
+	c := newClientHarness(t)
+	f := c.entrust(magnet)
+	c.waitStatus(f.ID, core.StatusDownloading)
+	d := clients.Download{ID: c.file(f.ID).RemoteID, Name: "debian", Size: 1000, Received: 400, Speed: 50, State: clients.StateDownloading}
+	total := func(want int64) {
+		t.Helper()
+		for end := time.Now().Add(5 * time.Second); c.m.State().Speed != want; time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("total speed %d, want %d", c.m.State().Speed, want)
+			}
+		}
+	}
+	c.fake.Put(d)
+	total(50)
+	c.fake.Fail(clients.ErrUnreachable)
+	total(0)
+	if v := c.file(f.ID); v.Status != core.StatusDownloading || v.Speed != 0 || v.Received != 400 {
+		t.Fatalf("while the client is away: %+v", v)
+	}
+	c.fake.Fail(nil)
+	total(50)
+	if err := c.m.PauseFile(context.Background(), f.ID); err != nil {
+		t.Fatal(err)
+	}
+	total(0)
+}
+
 func TestEntrustedWaitsForItsClient(t *testing.T) {
 	c := newClientHarness(t)
 	c.fake.Fail(clients.ErrUnreachable)
