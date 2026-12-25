@@ -8,7 +8,8 @@ Fret reaches files through two kinds of services:
 - **Forwarders** are debrid services: AllDebrid and Real-Debrid. With a paid subscription, they unlock
   links from many hosters (including hosters Fret has no carrier for) and deliver them at full speed.
 
-Any other `http` or `https` link is downloaded as a **direct link**.
+Any other `http` or `https` link is downloaded as a **direct link**. **Clients**, on the same screen, are
+your own torrent and usenet programs: see [Torrents and usenet](torrents-usenet.md).
 
 The **Carriers** screen lists them all, with the state of your accounts.
 
@@ -102,6 +103,8 @@ service and refreshes it every 6 hours; its sheet shows how many carriers it cov
 Fret has no carrier for are covered too, as long as the forwarder supports them.
 
 The parcel page shows which forwarder unlocked it: "via AllDebrid".
+
+Both forwarders also download [torrents](torrents-usenet.md#through-a-forwarder).
 
 ## Direct links
 

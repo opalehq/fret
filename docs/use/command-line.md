@@ -57,6 +57,15 @@ From a file or another command, with `-` to read the links from standard input:
 cat links.txt | fret add -
 ```
 
+Magnets, `.torrent` and `.nzb` files go in the same way, and may be mixed with links:
+
+```sh
+fret add "magnet:?xt=urn:btih:…" debian.torrent archive.nzb
+```
+
+They need a [client or a forwarder](torrents-usenet.md) to carry them. Keep the quotes around a magnet: its
+`&` means something to the shell.
+
 ## Watching the dock
 
 ```sh

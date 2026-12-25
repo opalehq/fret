@@ -115,6 +115,16 @@ They follow the time zone of the server. Set `TZ` (for instance `TZ=Europe/Paris
 
 More in [Supported services](../reference/services.md).
 
+## Torrent and usenet clients
+
+- **qBittorrent refuses the credentials although they are right**: in Docker, its port must be the same inside
+  and outside the container. After five failures it also blocks the address for a while, so Fret waits an hour
+  before trying a refused password again; saving the client again retries at once.
+- **"Fret does not see the files of the client"**: see
+  [Matching folders](../use/torrents-usenet.md#matching-folders).
+- **A torrent takes its space twice**: Fret had to copy it. Give both programs
+  [one common folder](../use/torrents-usenet.md#with-docker).
+
 ## Collection
 
 - **"collection unavailable" in the logs**: the port is taken, usually by JDownloader or pyLoad. Stop
