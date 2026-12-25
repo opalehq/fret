@@ -238,6 +238,15 @@ func (s *Service) Default(kind Kind) int64 {
 	return 0
 }
 
+// KindOf returns what a client downloads, "" when there is no such client.
+func (s *Service) KindOf(id int64) Kind {
+	v, err := s.Get(id)
+	if err != nil {
+		return ""
+	}
+	return v.Kind
+}
+
 // Ready reports whether a client can be given downloads now.
 func (s *Service) Ready(id int64) bool {
 	s.mu.Lock()
@@ -293,15 +302,31 @@ func (s *Service) Pause(ctx context.Context, id int64, remoteID string) error {
 	})
 }
 
-// Resume resumes a download in its client.
-func (s *Service) Resume(ctx context.Context, id int64, remoteID string) error {
-	return s.act(ctx, id, func(ctx context.Context, c Client) (string, error) {
-		return remoteID, c.Resume(ctx, remoteID)
+// Resume resumes a download in its client, and returns its id there: a failed one may get another.
+func (s *Service) Resume(ctx context.Context, id int64, remoteID string) (string, error) {
+	now := remoteID
+	err := s.act(ctx, id, func(ctx context.Context, c Client) (string, error) {
+		var err error
+		now, err = c.Resume(ctx, remoteID)
+		return now, err
 	})
+	return now, err
 }
 
-// Remove takes a download out of its client. One the client no longer has is removed already.
+// Remove takes a download out of its client. One the client no longer has is removed already. The files a
+// client is done with are deleted here: it does not do it itself.
 func (s *Service) Remove(ctx context.Context, id int64, remoteID string, deleteFiles bool) error {
+	if deleteFiles && s.KindOf(id) == KindUsenet {
+		switch c, err := s.Content(ctx, id, remoteID); {
+		case errors.Is(err, ErrNoDownload), errors.Is(err, ErrRejected): // not finished: the client deletes its own
+		case err != nil:
+			return err
+		case c.Whole:
+			if err := c.discard(); err != nil {
+				return err
+			}
+		}
+	}
 	err := s.act(ctx, id, func(ctx context.Context, c Client) (string, error) {
 		return remoteID, c.Remove(ctx, remoteID, deleteFiles)
 	})

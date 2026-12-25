@@ -20,7 +20,7 @@ func (s *Server) clientRoutes(private func(string, http.HandlerFunc)) {
 	private("GET /api/v1/clients/{id}/downloads", s.handler(s.listDownloads))
 	private("DELETE /api/v1/clients/{id}/downloads/{download}", s.handler(s.removeDownload))
 	private("POST /api/v1/clients/{id}/downloads/{download}/pause", s.handler(s.downloadAction(s.Clients.Pause)))
-	private("POST /api/v1/clients/{id}/downloads/{download}/resume", s.handler(s.downloadAction(s.Clients.Resume)))
+	private("POST /api/v1/clients/{id}/downloads/{download}/resume", s.handler(s.downloadAction(s.Queue.ResumeDownload)))
 	private("POST /api/v1/clients/{id}/downloads/{download}/take", s.handler(s.takeDownload))
 	private("GET /api/v1/clients/{id}/downloads/{download}/files", s.handler(s.listDownloadFiles))
 	private("PATCH /api/v1/clients/{id}/downloads/{download}/files", s.handler(s.chooseDownloadFiles))

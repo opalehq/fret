@@ -321,14 +321,14 @@ paths:
                   items: { type: string }
                 files:
                   type: array
-                  description: Content of .torrent files, given to a torrent client (32 MiB per request)
+                  description: Content of .torrent and .nzb files, given to a client of their kind; the extension tells which (64 MiB per request)
                   items:
                     type: object
                     required: [name, data]
                     properties:
                       name: { type: string }
                       data: { type: string, contentEncoding: base64 }
-                client: { type: integer, description: "Client for the magnets and the files; the oldest enabled one by default" }
+                clients: { type: array, items: { type: integer }, description: "Clients for the magnets and the files, one per kind; the oldest enabled one of the kind by default" }
                 choose: { type: boolean, description: "The torrents wait in their client until their files are chosen (see choosing)" }
                 name: { type: string, maxLength: 120, description: "Empty: the file name for a single link; a shipment of several links stays unnamed" }
                 dir: { type: string, description: "Warehouse subfolder (without \"..\"), \".\" for the root. Empty: the rules of the aisles choose it when the first parcel leaves, or the root" }
@@ -779,6 +779,7 @@ paths:
       operationId: postClientsDownloadsResume
       tags: [clients]
       summary: Resumes a download in the client
+      description: A failed usenet download is tried again; its id changes.
       parameters:
         - $ref: "#/components/parameters/Id"
         - $ref: "#/components/parameters/Download"
@@ -822,7 +823,8 @@ paths:
     get:
       operationId: getClientsDownloadsFiles
       tags: [clients]
-      summary: Files of a torrent, none while the client does not know them
+      summary: Files of a download, none while the client does not know them
+      description: A usenet client only lists those of a download it has not finished.
       responses:
         "200":
           description: OK
@@ -837,10 +839,10 @@ paths:
     patch:
       operationId: patchClientsDownloadsFiles
       tags: [clients]
-      summary: Chooses files of a torrent, or changes their priority
+      summary: Chooses files of a download, or changes their priority
       description: >-
         The files left out of the request do not change. One file at least stays wanted. Refused once the
-        parcel is stored.
+        parcel is stored. A usenet client takes the files to skip out for good.
       requestBody:
         required: true
         content:

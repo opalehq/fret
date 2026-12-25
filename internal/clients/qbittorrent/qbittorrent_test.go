@@ -274,7 +274,7 @@ func TestAddThenAct(t *testing.T) {
 		if err != nil || l[0].Name != "" || l[0].Size != -1 || l[0].State != clients.StateMetadata {
 			t.Fatalf("%+v, %v", l, err)
 		}
-		if err := c.Resume(ctx, hash); err != nil || f.last["action"] != "torrents/start" {
+		if _, err := c.Resume(ctx, hash); err != nil || f.last["action"] != "torrents/start" {
 			t.Fatalf("%v, %v", f.last, err)
 		}
 		if err := c.Remove(ctx, hash, true); err != nil || f.last["deleteFiles"] != "true" {

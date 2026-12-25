@@ -39,14 +39,14 @@ type NewPackage struct {
 	Hold     bool          `json:"-"`        // collection: files held until confirmation
 	Source   string        `json:"-"`        // package origin ("collect"…)
 
-	// Magnets among the links and the files are carried by a client: this one, or the first one able to
-	// when it is 0. Both are left out when empty, Fret 1.2 refuses them.
-	Client int64     `json:"client,omitempty"`
-	Files  []NewFile `json:"files,omitempty"`
-	Choose bool      `json:"choose,omitempty"` // their client holds them until their files are chosen
+	// Magnets among the links and the files are carried by a client: the one of these that does their kind,
+	// otherwise the first one able to. All three are left out when empty, Fret 1.2 refuses them.
+	Clients []int64   `json:"clients,omitempty"`
+	Files   []NewFile `json:"files,omitempty"`
+	Choose  bool      `json:"choose,omitempty"` // the torrents wait in their client until their files are chosen
 }
 
-// NewFile is the content of a .torrent.
+// NewFile is the content of a .torrent or a .nzb.
 type NewFile struct {
 	Name string `json:"name"`
 	Data []byte `json:"data"` // base64 in JSON
@@ -102,6 +102,19 @@ func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, e
 	return m.createPackage(ctx, in, files)
 }
 
+// carrier returns the client given what a package holds of a kind, 0 when there is none.
+func (m *Manager) carrier(in NewPackage, kind clients.Kind) int64 {
+	if m.opts.Clients == nil {
+		return 0
+	}
+	for _, id := range in.Clients {
+		if m.opts.Clients.KindOf(id) == kind {
+			return id
+		}
+	}
+	return m.opts.Clients.Default(kind)
+}
+
 // newFiles prepares the files of a new package. Without a torrent client, the magnets are left out as
 // any other text, unless there is nothing else.
 func (m *Manager) newFiles(links []string, in NewPackage) ([]newFile, error) {
@@ -109,10 +122,12 @@ func (m *Manager) newFiles(links []string, in NewPackage) ([]newFile, error) {
 	if in.Hold {
 		ev = msg("collected", "Collected: awaiting confirmation")
 	}
-	carrier := in.Client
-	if carrier == 0 && m.opts.Clients != nil {
-		carrier = m.opts.Clients.Default(clients.KindTorrent)
+	for _, id := range in.Clients {
+		if m.opts.Clients == nil || m.opts.Clients.KindOf(id) == "" {
+			return nil, &InputError{"unknown client"}
+		}
 	}
+	carrier := m.carrier(in, clients.KindTorrent)
 	var out []newFile
 	magnets := 0
 	for _, link := range links {
@@ -129,24 +144,51 @@ func (m *Manager) newFiles(links []string, in NewPackage) ([]newFile, error) {
 		}
 		out = append(out, nf)
 	}
-	if carrier == 0 && (len(in.Files) > 0 || magnets > 0 && len(out) == 0) {
-		return nil, &InputError{"a magnet link or a .torrent needs a torrent client: add one first"}
+	const needsTorrent = "a magnet link or a .torrent needs a torrent client: add one first"
+	if carrier == 0 && magnets > 0 && len(out) == 0 && len(in.Files) == 0 {
+		return nil, &InputError{needsTorrent}
 	}
 	for _, f := range in.Files {
-		t, err := clients.ParseTorrent(f.Data)
-		if err != nil {
-			return nil, &InputError{"not a valid .torrent: " + f.Name}
-		}
 		sum := sha256.Sum256(f.Data)
-		out = append(out, newFile{
+		nf := newFile{
 			link: payloadScheme + ":" + hex.EncodeToString(sum[:]), // recognises the same file sent twice
-			name: t.Name, size: -1, hold: in.Hold, ev: ev, client: carrier, payload: &f, choose: in.Choose,
-		})
+			size: -1, hold: in.Hold, ev: ev, payload: &f,
+		}
+		if stem, ok := cutSuffixFold(f.Name, ".nzb"); ok {
+			n, err := clients.ParseNZB(f.Data)
+			if err != nil {
+				return nil, &InputError{"not a valid .nzb: " + f.Name}
+			}
+			if nf.client = m.carrier(in, clients.KindUsenet); nf.client == 0 {
+				return nil, &InputError{"a .nzb needs a usenet client: add one first"}
+			}
+			nf.name, nf.size = n.Name, n.Size
+			if nf.name == "" {
+				nf.name = stem
+			}
+		} else {
+			t, err := clients.ParseTorrent(f.Data)
+			if err != nil {
+				return nil, &InputError{"not a valid .torrent: " + f.Name}
+			}
+			if carrier == 0 {
+				return nil, &InputError{needsTorrent}
+			}
+			nf.client, nf.name, nf.choose = carrier, t.Name, in.Choose
+		}
+		out = append(out, nf)
 	}
 	for i := range out {
 		out[i].position = int64(i)
 	}
 	return out, nil
+}
+
+func cutSuffixFold(s, suffix string) (string, bool) {
+	if n := len(s) - len(suffix); n >= 0 && strings.EqualFold(s[n:], suffix) {
+		return s[:n], true
+	}
+	return s, false
 }
 
 // createPackage creates a package and its files, all at once.
@@ -241,7 +283,7 @@ type newFile struct {
 
 	// Entrusted to a client instead of a dock door.
 	client  int64
-	payload *NewFile    // content of the .torrent, nil for a link
+	payload *NewFile    // content of the .torrent or .nzb, nil for a link
 	choose  bool        // held until its files are chosen
 	remote  string      // its id there, when the client already has it
 	status  core.Status // to start from, queued if empty

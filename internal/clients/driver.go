@@ -59,7 +59,8 @@ type Client interface {
 	// Content lists the files of a download whose metadata is known.
 	Content(ctx context.Context, id string) (Content, error)
 	Pause(ctx context.Context, id string) error
-	Resume(ctx context.Context, id string) error
+	// Resume returns the id of the download, which changes in a client that starts a failed one over.
+	Resume(ctx context.Context, id string) (string, error)
 	// Remove takes a download out of the client, and deletes its files only if asked.
 	Remove(ctx context.Context, id string, deleteFiles bool) error
 }
@@ -68,6 +69,11 @@ type Client interface {
 type Content struct {
 	Dir   string // folder the paths start from
 	Files []File
+
+	// Whole: the client does not list the files and is done with them. Dir is their folder, or the only file.
+	Whole bool
+	Name  string // of the folder the client made for a whole download
+	Own   bool   // the folder of a whole download holds nothing else
 }
 
 // File is a file of a download.

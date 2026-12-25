@@ -34,12 +34,17 @@ type clientHarness struct {
 
 func newClientHarness(t *testing.T) *clientHarness {
 	t.Helper()
+	return newHarnessOf(t, clientstest.New())
+}
+
+func newHarnessOf(t *testing.T, fake *clientstest.Client) *clientHarness {
+	t.Helper()
 	st, err := store.Open(context.Background(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	c := &clientHarness{fake: clientstest.New()}
+	c := &clientHarness{fake: fake}
 	c.start(t, st, "")
 	url := "http://nas:8080"
 	v, err := c.s.Create(context.Background(), clients.Input{Driver: clientstest.Name, URL: &url})
@@ -88,7 +93,7 @@ func (c *clientHarness) restart() {
 
 func (c *clientHarness) entrust(link string) FileView {
 	c.t.Helper()
-	p, err := c.m.AddPackage(context.Background(), NewPackage{Client: c.id, Links: []string{link}})
+	p, err := c.m.AddPackage(context.Background(), NewPackage{Clients: []int64{c.id}, Links: []string{link}})
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -127,7 +132,7 @@ func TestEntrustedWaitsForItsClient(t *testing.T) {
 	c := newClientHarness(t)
 	c.fake.Fail(clients.ErrUnreachable)
 	f := c.entrust(magnet)
-	p, err := c.m.AddPackage(context.Background(), NewPackage{Client: c.id, Files: []NewFile{{Name: "a.torrent", Data: []byte(dotTorrent)}}})
+	p, err := c.m.AddPackage(context.Background(), NewPackage{Clients: []int64{c.id}, Files: []NewFile{{Name: "a.torrent", Data: []byte(dotTorrent)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +238,7 @@ func TestPauseAndResumeOnBothSides(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.waitStatus(f.ID, core.StatusPaused)
-	if err := c.fake.Resume(ctx, remote); err != nil {
+	if _, err := c.fake.Resume(ctx, remote); err != nil {
 		t.Fatal(err)
 	}
 	c.waitStatus(f.ID, core.StatusDownloading)
@@ -399,7 +404,7 @@ func TestClientInUseIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	var input *InputError
-	if _, err := c.m.AddPackage(ctx, NewPackage{Client: c.id, Links: []string{magnet}}); !errors.As(err, &input) {
+	if _, err := c.m.AddPackage(ctx, NewPackage{Clients: []int64{c.id}, Links: []string{magnet}}); !errors.As(err, &input) {
 		t.Fatalf("entrusted to a deleted client: %v", err)
 	}
 }
@@ -472,7 +477,7 @@ func TestFilesChosenBeforeDeparture(t *testing.T) {
 			if deaf {
 				c.fake.IgnoreHold()
 			}
-			p, err := c.m.AddPackage(ctx, NewPackage{Client: c.id, Links: []string{magnet}, Choose: true})
+			p, err := c.m.AddPackage(ctx, NewPackage{Clients: []int64{c.id}, Links: []string{magnet}, Choose: true})
 			if err != nil {
 				t.Fatal(err)
 			}

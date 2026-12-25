@@ -427,8 +427,8 @@ func (c *client) Pause(ctx context.Context, id string) error {
 	return c.act(ctx, "stop", id, url.Values{})
 }
 
-func (c *client) Resume(ctx context.Context, id string) error {
-	return c.act(ctx, "start", id, url.Values{})
+func (c *client) Resume(ctx context.Context, id string) (string, error) {
+	return id, c.act(ctx, "start", id, url.Values{})
 }
 
 func (c *client) Remove(ctx context.Context, id string, deleteFiles bool) error {
