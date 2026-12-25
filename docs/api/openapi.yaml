@@ -1575,6 +1575,11 @@ components:
         error: { type: string }
         expiresAt: { type: [string, "null"], format: date-time }
         checkedAt: { type: [string, "null"], format: date-time }
+        priorities:
+          type: array
+          items: { type: string, enum: [normal, high, max] }
+          description: Priorities a wanted file can have in this program
+        editPeers: { type: boolean, description: "Peers can be added and banned; otherwise these requests answer client_error" }
         keyHint: { type: string, description: "Last 4 characters of the key (not for passwords)" }
         login: { type: string, description: "User name, for services that take one" }
 

@@ -197,6 +197,8 @@ export interface ClientView {
 	version: string;
 	error: string;
 	checkedAt: string | null;
+	priorities: FilePriority[]; // those a wanted file can have
+	editPeers: boolean; // peers can be added and banned
 }
 
 export interface DriverView {

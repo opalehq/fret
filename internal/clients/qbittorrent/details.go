@@ -18,6 +18,7 @@ import (
 var (
 	_ clients.FileChooser = (*client)(nil)
 	_ clients.Swarm       = (*client)(nil)
+	_ clients.PeerEditor  = (*client)(nil)
 )
 
 // priorities are those of qBittorrent.

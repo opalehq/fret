@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -212,5 +213,14 @@ func TestFoldersAreTranslated(t *testing.T) {
 	bad := []clients.Mapping{{Client: "downloads", Local: "/mnt"}}
 	if _, err := e.s.Update(context.Background(), v.ID, clients.Input{Mappings: &bad}); !errors.As(err, &input) {
 		t.Errorf("relative folder accepted: %v", err)
+	}
+}
+
+func TestViewSaysWhatTheClientOffers(t *testing.T) {
+	e := start(t)
+	v := e.create()
+	want := []clients.FilePriority{clients.FileNormal, clients.FileHigh, clients.FileMax}
+	if !slices.Equal(v.Priorities, want) || v.EditPeers {
+		t.Fatalf("priorities %v, edit peers %v", v.Priorities, v.EditPeers)
 	}
 }

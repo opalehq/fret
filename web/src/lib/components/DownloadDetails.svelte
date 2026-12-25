@@ -122,7 +122,7 @@
 
 	// ---------- Files: changed here first, then sent together. ----------
 	let draft = $state<Record<number, FilePriority>>({});
-	const priorities: FilePriority[] = ['normal', 'high', 'max'];
+	const priorities = $derived<FilePriority[]>(client?.priorities ?? ['normal', 'high', 'max']);
 	const turn = (f: DownloadFile) => draft[f.index] ?? f.priority;
 	const chosen = $derived((files ?? []).filter((f) => turn(f) !== 'skip'));
 	const changes = $derived((files ?? []).filter((f) => turn(f) !== f.priority));
@@ -441,7 +441,7 @@
 								{#if p.speed > 0}<span>↓ {speed(p.speed)}</span>{/if}
 								{#if p.upSpeed > 0}<span>↑ {speed(p.upSpeed)}</span>{/if}
 							</span>
-							{#if p.ip}
+							{#if p.ip && client?.editPeers}
 								<span class="acts">
 									<button
 										class="btn btn-sm btn-ghost"
@@ -455,19 +455,19 @@
 					{/each}
 				</ul>
 				{@render more(peers.length)}
-				<form class="one add" onsubmit={addPeers}>
-					<input
-						class="input mono"
-						aria-label={t('details.peerAdd')}
-						placeholder="203.0.113.5:51413"
-						bind:value={addedPeers}
-						spellcheck="false"
-						autocapitalize="off"
-					/>
-					<button class="btn btn-sm" type="submit" disabled={busy || !addedPeers.trim()}
-						>{t('details.peerAdd')}</button
-					>
-				</form>
+				{#if client?.editPeers}<form class="one add" onsubmit={addPeers}>
+						<input
+							class="input mono"
+							aria-label={t('details.peerAdd')}
+							placeholder="203.0.113.5:51413"
+							bind:value={addedPeers}
+							spellcheck="false"
+							autocapitalize="off"
+						/>
+						<button class="btn btn-sm" type="submit" disabled={busy || !addedPeers.trim()}
+							>{t('details.peerAdd')}</button
+						>
+					</form>{/if}
 			{/if}
 		</div>
 	</section>
