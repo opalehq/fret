@@ -120,9 +120,13 @@
 	const carriedBy = $derived(
 		!file?.clientId ? '' : client ? clientName(client) : carrierTitle(file.hoster)
 	);
-	// Where it comes from: a link, or the .torrent it was made of (kept under its fingerprint).
+	// A usenet client only shows the files of a download it has not finished.
+	const inQueue = $derived(file?.status === 'downloading' || file?.status === 'paused');
+	// Where it comes from: a link, or the .torrent or .nzb it was made of (kept under its fingerprint).
 	const origin = $derived(
-		file && !/^(https?|magnet):/i.test(file.url) ? t('parcel.torrentFile') : (file?.url ?? '')
+		file && !/^(https?|magnet):/i.test(file.url)
+			? t(client?.kind === 'usenet' ? 'parcel.nzbFile' : 'parcel.torrentFile')
+			: (file?.url ?? '')
 	);
 	async function removeWithFiles() {
 		if (!file) return;
@@ -357,7 +361,7 @@
 		</form>
 	{/if}
 
-	{#if client?.kind === 'torrent' && file.remoteId}
+	{#if client && file.remoteId && (client.kind === 'torrent' || inQueue)}
 		<DownloadDetails
 			{client}
 			download={file.remoteId}

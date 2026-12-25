@@ -18,12 +18,14 @@ import (
 
 // Storing what a client delivers. A torrent keeps its files: the warehouse gets hard links, so that
 // sharing goes on without using the disk twice, or copies when the disks differ. Only the files of the
-// download are taken, one by one: the folder they are in may hold those of other downloads.
+// download are taken, one by one: the folder they are in may hold those of other downloads. A usenet client
+// is done with its files: they move.
 
 // How the files of a client got into the warehouse (files.placed).
 const (
 	placedLink = "link"
 	placedCopy = "copy"
+	placedMove = "move"
 	placedHere = "here" // the client downloads straight into the warehouse
 )
 
@@ -118,7 +120,11 @@ func (m *Manager) placeEntrusted(ctx context.Context, f *db.File) error {
 	if err != nil {
 		return err
 	}
-	name, items, size, err := layOut(content, f.Name)
+	lay := layOut
+	if content.Whole {
+		lay = layOutWhole
+	}
+	name, items, size, err := lay(content, f.Name)
 	if err != nil {
 		return err
 	}
@@ -159,6 +165,9 @@ func (m *Manager) placeEntrusted(ctx context.Context, f *db.File) error {
 
 	if fileExists(final) {
 		if how := alreadyThere(items, final); how != "" {
+			if content.Whole {
+				how = placedMove // the client does nothing more with them
+			}
 			return m.st.SetFilePlaced(ctx, db.SetFilePlacedParams{Placed: how, ID: f.ID})
 		}
 		return &duplicateError{msg("duplicate_disk", "Already in the warehouse: "+name, "name", name)}
@@ -167,13 +176,22 @@ func (m *Manager) placeEntrusted(ctx context.Context, f *db.File) error {
 	if err := os.RemoveAll(work); err != nil { // left by an interruption
 		return err
 	}
-	how, err := gather(ctx, items, work)
-	if err == nil {
-		// Noted before the files show: at the next start, what is at this place is known to be the parcel.
-		err = m.st.SetFilePlaced(ctx, db.SetFilePlacedParams{Placed: how, ID: f.ID})
+	// Noted before the files show: at the next start, what is at this place is known to be the parcel.
+	note := func(how string) error {
+		return m.st.SetFilePlaced(ctx, db.SetFilePlacedParams{Placed: how, ID: f.ID})
 	}
-	if err == nil {
-		err = os.Rename(work, final)
+	if content.Whole {
+		if err = note(placedMove); err == nil {
+			err = m.moveIn(ctx, content, items, work, final)
+		}
+	} else {
+		var how string
+		if how, err = gather(ctx, items, work); err == nil {
+			err = note(how)
+		}
+		if err == nil {
+			err = os.Rename(work, final)
+		}
 	}
 	if err != nil {
 		_ = os.RemoveAll(work)
@@ -231,6 +249,67 @@ func layOut(c clients.Content, download string) (name string, items []item, size
 		download = root
 	}
 	return SafeName(download), items, size, nil
+}
+
+// layOutWhole does the same for a client that only gives a folder, or a file.
+func layOutWhole(c clients.Content, download string) (name string, items []item, size int64, err error) {
+	st, err := os.Lstat(c.Dir)
+	if err != nil {
+		return "", nil, 0, fmt.Errorf("%w: %s. Check the folder mapping of the client", errNotVisible, c.Dir)
+	}
+	if !st.IsDir() {
+		return SafeName(filepath.Base(c.Dir)), []item{{from: c.Dir}}, st.Size(), nil
+	}
+	if !c.Own {
+		return "", nil, 0, fmt.Errorf("the client put this download in a folder it shares with others: %s. Have it make a folder for each download", c.Dir)
+	}
+	err = filepath.WalkDir(c.Dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		to, err := filepath.Rel(c.Dir, p)
+		if err != nil {
+			return err
+		}
+		items = append(items, item{p, filepath.ToSlash(to)})
+		size += info.Size()
+		return nil
+	})
+	if err == nil && len(items) == 0 {
+		err = errors.New("the folder of this download is empty")
+	}
+	return SafeName(download), items, size, err
+}
+
+var renameWhole = os.Rename // replaced in tests
+
+// moveIn moves a whole download to its place, in one go. To another disk, it is copied next to its place
+// first, and leaves the client once it is safe.
+func (m *Manager) moveIn(ctx context.Context, c clients.Content, items []item, work, final string) error {
+	if err := renameWhole(c.Dir, final); err != nil {
+		for _, it := range items {
+			to := it.in(work)
+			if err := os.MkdirAll(filepath.Dir(to), 0o750); err != nil {
+				return err
+			}
+			if err := copyFile(ctx, it.from, to); err != nil {
+				return err
+			}
+		}
+		if err := os.Rename(work, final); err != nil {
+			return err
+		}
+		if err := os.RemoveAll(c.Dir); err != nil {
+			m.log.Warn("a download was copied to the warehouse, its first copy cannot be deleted", "path", c.Dir, "err", err)
+			return nil
+		}
+	}
+	c.Tidy()
+	return nil
 }
 
 func (it item) in(parcel string) string { return filepath.Join(parcel, filepath.FromSlash(it.to)) }

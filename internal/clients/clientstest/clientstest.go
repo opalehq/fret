@@ -1,4 +1,4 @@
-// Package clientstest is a fake torrent client for tests: everything stays in memory.
+// Package clientstest is a fake client for tests: everything stays in memory.
 package clientstest
 
 import (
@@ -30,6 +30,8 @@ type Client struct {
 	conn      clients.Conn
 	contents  map[string]clients.Content
 	deaf      bool
+	kind      clients.Kind
+	retries   int
 }
 
 // past is a download as it was before its last change.
@@ -45,12 +47,19 @@ var (
 
 // New returns an empty client.
 func New() *Client {
-	return &Client{downloads: map[string]clients.Download{}, keys: map[string]string{}, before: map[string]past{}, contents: map[string]clients.Content{}}
+	return &Client{kind: clients.KindTorrent, downloads: map[string]clients.Download{}, keys: map[string]string{}, before: map[string]past{}, contents: map[string]clients.Content{}}
+}
+
+// NewUsenet returns an empty usenet client: a failed download gets another id when tried again.
+func NewUsenet() *Client {
+	c := New()
+	c.kind = clients.KindUsenet
+	return c
 }
 
 func (c *Client) Name() string       { return Name }
 func (c *Client) Title() string      { return "Fake" }
-func (c *Client) Kind() clients.Kind { return clients.KindTorrent }
+func (c *Client) Kind() clients.Kind { return c.kind }
 
 // Open keeps the connection asked for, see Conn.
 func (c *Client) Open(conn clients.Conn) clients.Client {
@@ -110,6 +119,9 @@ func (c *Client) Deliver(id string, content clients.Content) {
 	c.set(func() {
 		d := c.downloads[id]
 		d.ID, d.State, d.Complete, d.Received = id, clients.StateSeeding, true, d.Size
+		if c.kind == clients.KindUsenet {
+			d.State = clients.StateDone
+		}
 		c.downloads[id], c.contents[id] = d, content
 	})
 }
@@ -209,12 +221,21 @@ func (c *Client) Pause(_ context.Context, id string) error {
 	return c.change(id, func(d *clients.Download) { d.State = clients.StatePaused })
 }
 
-func (c *Client) Resume(_ context.Context, id string) error {
-	return c.change(id, func(d *clients.Download) {
-		if d.State == clients.StatePaused {
+func (c *Client) Resume(_ context.Context, id string) (string, error) {
+	now := id
+	err := c.change(id, func(d *clients.Download) {
+		if d.State == clients.StateError && c.kind == clients.KindUsenet {
+			c.retries++
+			now = fmt.Sprintf("%s-retry%d", id, c.retries)
+			c.downloads[now] = clients.Download{ID: now, Name: d.Name, Size: d.Size, State: clients.StateDownloading}
+		} else if d.State == clients.StatePaused {
 			d.State = clients.StateDownloading
 		}
 	})
+	if now != id {
+		c.Drop(id)
+	}
+	return now, err
 }
 
 // Files returns the files given with SetContent or Deliver.

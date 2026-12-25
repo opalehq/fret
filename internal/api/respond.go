@@ -11,7 +11,7 @@ import (
 
 const (
 	maxBodySize    = 1 << 20  // 1 MiB: plenty for a list of links
-	maxPackageSize = 32 << 20 // a shipment may bring the content of .torrent files
+	maxPackageSize = 64 << 20 // a shipment may bring .torrent and .nzb files
 )
 
 // apiError is the API's single error format: {"error": {"code": "...", "message": "..."}}.

@@ -301,20 +301,22 @@ export const es = {
 	'shipment.dropped':
 		'{n} {n|paquete no encontrado se dejará|paquetes no encontrados se dejarán} fuera',
 	'shipment.failed': 'El envío no pudo salir.',
-	'shipment.addTorrent': 'Añadir un .torrent',
-	'shipment.dropTorrent': 'Suelta aquí los archivos .torrent',
-	'shipment.badTorrent': '{name} no es un archivo .torrent.',
+	'shipment.addTorrent': 'Añadir un .torrent o un .nzb',
+	'shipment.dropTorrent': 'Suelta aquí los archivos .torrent y .nzb',
+	'shipment.badTorrent': '{name} no es un archivo .torrent ni .nzb.',
 	'shipment.magnet': 'Magnet sin nombre',
 	'shipment.byClient': 'Con {name}',
 	'shipment.noClient': 'Sin cliente de torrents',
 	'shipment.noClientHint':
 		'Los torrents viajan con tu propio cliente de torrents. Conéctalo una vez y Fret se los confiará.',
+	'shipment.noUsenet': 'Sin cliente de usenet',
+	'shipment.noUsenetHint':
+		'Un .nzb viaja con tu propio cliente de usenet. Conéctalo una vez y Fret se los confiará.',
 	'shipment.connectClient': 'Conectar un cliente',
-	'shipment.client': 'Cliente de torrents',
 	'shipment.choose': 'Elegir los archivos antes de la salida',
 	'shipment.chooseHint': 'Los torrents esperan en el muelle hasta que elijas qué sale.',
 	'shipment.removeItem': 'Quitar {name}',
-	'shipment.left': '{n} {n|torrent|torrents} fuera: sin cliente de torrents',
+	'shipment.left': '{n} {n|paquete|paquetes} fuera: sin cliente que {n|lo|los} lleve',
 
 	'parcel.title': 'Paquete',
 	'parcel.notFound': 'Paquete no encontrado',
@@ -360,6 +362,7 @@ export const es = {
 	'parcel.removeClientFiles':
 		'¿Eliminar {number}, su descarga en {name} y sus archivos? No se puede deshacer.',
 	'parcel.torrentFile': 'Archivo .torrent',
+	'parcel.nzbFile': 'Archivo .nzb',
 	'package.title': 'Envío',
 	'package.toFront': 'Pasar al frente',
 	'package.blockAll': 'Retener todo',
@@ -514,8 +517,10 @@ export const es = {
 	'client.login': 'Usuario',
 	'client.loginHint': 'Vacío con una clave de API.',
 	'client.secret': 'Contraseña o clave de API',
+	'client.key': 'Clave de API',
 	'client.secretSaved': 'guardada',
 	'client.secretAgain': 'Una dirección nueva vuelve a pedir la contraseña.',
+	'client.keyAgain': 'Una dirección nueva vuelve a pedir la clave.',
 	'client.mappings': 'Correspondencia de carpetas',
 	'client.mappingsHint':
 		'Solo si Fret y {name} no ven las descargas en la misma ruta, por ejemplo con Docker.',
@@ -527,6 +532,8 @@ export const es = {
 		'¿Quitar {name}? Sus descargas se quedan en él, Fret solo olvida su dirección y su contraseña.',
 	'client.help.qbittorrent':
 		'qBittorrent 5.0 o posterior, con su interfaz web activada. En Docker, usa el mismo puerto dentro y fuera.',
+	'client.help.sabnzbd':
+		'SABnzbd 4.0 o posterior. Su clave de API está en sus ajustes, en General. Fret mueve al almacén lo que ha terminado.',
 	'client.titleHead': '{n} {n|descarga|descargas}',
 	'client.titleTail': 'en {name}.',
 	'client.lead.down': '{speed} de bajada.',
@@ -558,6 +565,7 @@ export const es = {
 	'client.outsideStamp': 'Fuera de Fret',
 	'client.place': 'En {name}',
 	'details.title': 'Dentro del torrent',
+	'details.titleNzb': 'Dentro de la descarga',
 	'details.open': 'Detalles',
 	'details.files': 'Archivos',
 	'details.trackers': 'Trackers',
@@ -575,6 +583,8 @@ export const es = {
 	'details.apply': 'Aplicar',
 	'details.depart': 'Enviar {n} {n|archivo|archivos}',
 	'details.keepOne': 'Deja al menos un archivo.',
+	'details.skipConfirm':
+		'¿Quitar {n} {n|archivo|archivos} para siempre? {name} no podrá {n|recuperarlo|recuperarlos}.',
 	'details.showAll': 'Mostrar los {n}',
 	'details.tracker.off': 'Desactivado',
 	'details.tracker.waiting': 'Aún sin contactar',

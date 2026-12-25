@@ -23,13 +23,14 @@ import (
 type Clients interface {
 	// Default returns the client given the downloads of a kind when none is chosen, 0 if there is none.
 	Default(kind clients.Kind) int64
+	KindOf(id int64) clients.Kind // "" when there is no such client
 	Ready(id int64) bool
 	Lookup(id int64, remoteID string) (clients.Download, clients.Presence)
 	Add(ctx context.Context, id int64, it clients.Item) (string, error)
 	Content(ctx context.Context, id int64, remoteID string) (clients.Content, error)
 	Exists(id int64) bool
 	Pause(ctx context.Context, id int64, remoteID string) error
-	Resume(ctx context.Context, id int64, remoteID string) error
+	Resume(ctx context.Context, id int64, remoteID string) (string, error)
 	Remove(ctx context.Context, id int64, remoteID string, deleteFiles bool) error
 }
 
@@ -214,7 +215,8 @@ func (m *Manager) handOver(ctx context.Context, f db.File) error {
 	if d, presence := m.opts.Clients.Lookup(f.ClientID, remote); remote != "" && presence == clients.Present && d.Complete {
 		// Nothing left to resume: one stopped after its download would start seeding.
 	} else if remote != "" {
-		if err = m.opts.Clients.Resume(ctx, f.ClientID, remote); errors.Is(err, clients.ErrNoDownload) {
+		remote, err = m.resume(ctx, f, remote)
+		if errors.Is(err, clients.ErrNoDownload) {
 			remote = "" // removed there meanwhile: give it again
 		}
 	}
@@ -264,6 +266,41 @@ func (m *Manager) handOver(ctx context.Context, f db.File) error {
 	return m.transition(ctx, f.ID, core.StatusQueued, msg("client_away", "The client does not answer, back at the dock"), update{Attempts: &attempts})
 }
 
+// resume resumes the download of a parcel, and follows it under its new id if it gets one.
+func (m *Manager) resume(ctx context.Context, f db.File, remote string) (string, error) {
+	now, err := m.opts.Clients.Resume(ctx, f.ClientID, remote)
+	if now != remote {
+		// Saved whatever happened next: the client only knows this id.
+		if serr := m.st.SetFileClient(context.WithoutCancel(ctx), db.SetFileClientParams{ClientID: f.ClientID, RemoteID: now, ID: f.ID}); err == nil {
+			err = serr
+		}
+	}
+	return now, err
+}
+
+// ResumeDownload resumes any download of a client, parcel or not.
+func (m *Manager) ResumeDownload(ctx context.Context, clientID int64, remoteID string) error {
+	if m.opts.Clients == nil {
+		return clients.ErrNotFound
+	}
+	m.clientMu.Lock()
+	defer m.clientMu.Unlock()
+	owners, err := m.ClientFiles(ctx, clientID)
+	if err != nil {
+		return err
+	}
+	if owners[remoteID] == 0 {
+		_, err := m.opts.Clients.Resume(ctx, clientID, remoteID)
+		return err
+	}
+	f, err := m.getFile(ctx, owners[remoteID])
+	if err != nil {
+		return err
+	}
+	_, err = m.resume(ctx, f, remoteID)
+	return err
+}
+
 var errNoItem = errors.New("removed from the client, and Fret has no link to add it again")
 
 // itemOf rebuilds what to give to the client.
@@ -271,6 +308,13 @@ func (m *Manager) itemOf(ctx context.Context, f db.File) (clients.Item, error) {
 	p, err := m.st.GetPackage(ctx, f.PackageID)
 	if err != nil {
 		return clients.Item{}, err
+	}
+	files, err := m.st.ListPackageFiles(ctx, f.PackageID)
+	if err != nil {
+		return clients.Item{}, err
+	}
+	if len(files) > 1 && f.Name != "" {
+		p.Name = f.Name // the name of the shipment is only that of a parcel alone in it
 	}
 	it := clients.Item{Key: core.ParcelNumber(f.ID), Name: p.Name, Password: p.Password, Hold: f.Choose != chooseNone}
 	switch payload, err := m.st.GetClientPayload(ctx, f.ID); {

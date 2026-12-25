@@ -56,6 +56,7 @@ internal/
     plugintest/        fake service for plugin tests
   clients/             torrent and usenet clients: connection, live view, folder mappings
     qbittorrent/       qBittorrent 5.0 and later
+    sabnzbd/           SABnzbd 4.0 and later
     clientstest/       fake client for tests
   carriers/            resolution chain: forwarder, premium, free, direct
   accounts/            encrypted accounts, periodic checks, forwarder host lists
@@ -230,8 +231,8 @@ into parcels.
   If the client does not answer, the parcel stays.
 - **Changes show late.** A client publishes its state a second or two after an action, so what Fret has
   just changed is not read again for 3 seconds: a pause would look undone, and be undone for good.
-- **A shipment mixes** links and torrents: `AddPackage` sends the links through the doors, the magnets and
-  the `.torrent` to a client. The same torrent under two links ends as a duplicate.
+- **A shipment mixes** links and torrents: `AddPackage` sends the links through the doors, the magnets,
+  the `.torrent` and the `.nzb` to a client of their kind. The same torrent under two links ends as a duplicate.
 - **qBittorrent**: Fret names a torrent by its v1 hash, since a hybrid one changes its id once its metadata
   is known. An action on an unknown torrent answers "Ok", so Fret looks it up first. Refused credentials
   are not tried again for an hour: five failures block the address.
@@ -251,6 +252,17 @@ into parcels.
   pauses it. The parcel is held, and releasing it ends the choice.
 - The address of a **tracker** often holds a personal key: the interface shows its host, and the API reads
   it in the body of a request, never in a URL that a proxy would log.
+- **SABnzbd**: the same `Client`, with a key only. Its history is asked whole when it changed (`last_history_update`)
+  or while a job is being unpacked, which it does not announce.
+  - It recognises nothing given twice, so a job is first named after its parcel (`fret-fr-0042 name`), then
+    renamed once its id is known. `Add` looks for that name first.
+  - Trying a failed job again gives it a new id: `Resume` returns it, and the parcel follows.
+  - Files are taken out of a job for good, and it does not delete those of a completed job: Fret does
+    (`clients/whole.go`).
+- **Storing what usenet delivers**: SABnzbd repairs and unpacks, then has no use for the files, so they move
+  (`move`). It only names a folder (`Content.Whole`), which Fret takes whole if it is that of the job. A
+  category without a folder per job (`*`) or a sorting rule puts several downloads together: such a folder is
+  neither moved nor deleted, and the parcel is held with the reason.
 - A **mapping** translates the folders of the client into those Fret sees; the deepest one wins.
 - A stored password or key is never sent to a new address: editing the address asks for it again.
 

@@ -35,6 +35,9 @@
 		return i18n.has(key) ? t(key) : '';
 	});
 
+	// A usenet client only has a key.
+	const keyOnly = $derived(driver.kind === 'usenet');
+
 	let editing = $state(false);
 	let url = $state('');
 	let login = $state('');
@@ -194,21 +197,21 @@
 				bind:value={url}
 			/>
 		</div>
+		{#if !keyOnly}<div class="field">
+				<label for="client-login">{t('client.login')}</label>
+				<input
+					id="client-login"
+					class="input mono"
+					spellcheck="false"
+					autocomplete="off"
+					autocapitalize="none"
+					aria-describedby="client-login-hint"
+					bind:value={login}
+				/>
+				<span class="hint" id="client-login-hint">{t('client.loginHint')}</span>
+			</div>{/if}
 		<div class="field">
-			<label for="client-login">{t('client.login')}</label>
-			<input
-				id="client-login"
-				class="input mono"
-				spellcheck="false"
-				autocomplete="off"
-				autocapitalize="none"
-				aria-describedby="client-login-hint"
-				bind:value={login}
-			/>
-			<span class="hint" id="client-login-hint">{t('client.loginHint')}</span>
-		</div>
-		<div class="field">
-			<label for="client-secret">{t('client.secret')}</label>
+			<label for="client-secret">{t(keyOnly ? 'client.key' : 'client.secret')}</label>
 			<input
 				id="client-secret"
 				class="input mono"
@@ -217,7 +220,8 @@
 				placeholder={client?.hasSecret && !moved ? t('client.secretSaved') : ''}
 				bind:value={secret}
 			/>
-			{#if moved}<span class="hint">{t('client.secretAgain')}</span>{/if}
+			{#if moved}<span class="hint">{t(keyOnly ? 'client.keyAgain' : 'client.secretAgain')}</span
+				>{/if}
 		</div>
 
 		<fieldset>
@@ -236,7 +240,7 @@
 						class="input mono"
 						spellcheck="false"
 						aria-label={t('client.mapLocal')}
-						placeholder="{t('client.mapLocal')} : /data/torrents"
+						placeholder="{t('client.mapLocal')} : /data/downloads"
 						bind:value={m.local}
 					/>
 					<button

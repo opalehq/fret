@@ -200,11 +200,13 @@
 			.map((driver) => ({ key: `client-${driver.name}`, driver, ...clientStamp() }))
 	]);
 
-	// "?client" opens the clients: the new shipment sends here when a torrent has none.
-	let picked = $state<string | null>(page.url.searchParams.has('client') ? 'client' : null);
+	// "?client=<kind>" opens a client: the new shipment sends here when a torrent or a .nzb has none.
+	const wanted = page.url.searchParams.get('client');
+	let picked = $state<string | null>(wanted === null ? null : 'client');
 	const pickedClient = $derived(
 		picked?.startsWith('client')
 			? (clientRows.find((r) => r.key === picked) ??
+					clientRows.find((r) => r.driver.kind === wanted) ??
 					clientRows.find((r) => r.key.startsWith(picked!)))
 			: undefined
 	);

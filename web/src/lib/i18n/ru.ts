@@ -305,21 +305,23 @@ export const ru = {
 	'shipment.dropped':
 		'{n} {n|ненайденная посылка будет пропущена|ненайденные посылки будут пропущены|ненайденных посылок будут пропущены}',
 	'shipment.failed': 'Не удалось отправить.',
-	'shipment.addTorrent': 'Добавить .torrent',
-	'shipment.dropTorrent': 'Отпусти файлы .torrent здесь',
-	'shipment.badTorrent': '{name} не является файлом .torrent.',
+	'shipment.addTorrent': 'Добавить .torrent или .nzb',
+	'shipment.dropTorrent': 'Отпусти файлы .torrent и .nzb здесь',
+	'shipment.badTorrent': '{name} не является файлом .torrent или .nzb.',
 	'shipment.magnet': 'Магнет-ссылка без названия',
 	'shipment.byClient': 'Через {name}',
 	'shipment.noClient': 'Нет торрент-клиента',
 	'shipment.noClientHint':
 		'Торренты едут с твоим собственным торрент-клиентом. Подключи его один раз, и Fret будет передавать их ему.',
+	'shipment.noUsenet': 'Нет клиента usenet',
+	'shipment.noUsenetHint':
+		'Файл .nzb едет с твоим собственным клиентом usenet. Подключи его один раз, и Fret будет передавать их ему.',
 	'shipment.connectClient': 'Подключить клиент',
-	'shipment.client': 'Торрент-клиент',
 	'shipment.choose': 'Выбрать файлы перед отправкой',
 	'shipment.chooseHint': 'Торренты ждут у причала, пока ты не выберешь, что отправить.',
 	'shipment.removeItem': 'Убрать {name}',
 	'shipment.left':
-		'{n} {n|торрент пропущен|торрента пропущены|торрентов пропущено}: нет торрент-клиента',
+		'{n} {n|посылка пропущена|посылки пропущены|посылок пропущено}: нет подходящего клиента',
 
 	'parcel.title': 'Посылка',
 	'parcel.notFound': 'Посылка не найдена',
@@ -363,6 +365,7 @@ export const ru = {
 		'Удалить {number}? Посылка исчезнет и из {name}. Файлы останутся на диске.',
 	'parcel.removeClientFiles': 'Удалить {number}, загрузку в {name} и файлы? Это нельзя отменить.',
 	'parcel.torrentFile': 'Файл .torrent',
+	'parcel.nzbFile': 'Файл .nzb',
 	'package.title': 'Отправление',
 	'package.toFront': 'Поставить первым',
 	'package.blockAll': 'Удержать все',
@@ -516,8 +519,10 @@ export const ru = {
 	'client.login': 'Имя пользователя',
 	'client.loginHint': 'Пусто, если вход по ключу API.',
 	'client.secret': 'Пароль или ключ API',
+	'client.key': 'Ключ API',
 	'client.secretSaved': 'сохранён',
 	'client.secretAgain': 'Для нового адреса пароль нужно ввести снова.',
+	'client.keyAgain': 'Для нового адреса ключ нужно ввести снова.',
 	'client.mappings': 'Соответствие папок',
 	'client.mappingsHint':
 		'Только если Fret и {name} видят загрузки по разным путям, например в Docker.',
@@ -529,6 +534,8 @@ export const ru = {
 		'Удалить {name}? Загрузки в нём останутся, Fret забудет только адрес и пароль.',
 	'client.help.qbittorrent':
 		'qBittorrent 5.0 или новее с включённым веб-интерфейсом. В Docker используй одинаковый порт внутри и снаружи.',
+	'client.help.sabnzbd':
+		'SABnzbd 4.0 или новее. Ключ API находится в его настройках, в разделе «Общие». Fret переносит на склад то, что он завершил.',
 	'client.titleHead': '{n} {n|загрузка|загрузки|загрузок}',
 	'client.titleTail': 'в {name}.',
 	'client.lead.down': 'Приём: {speed}.',
@@ -559,6 +566,7 @@ export const ru = {
 	'client.outsideStamp': 'Вне Fret',
 	'client.place': 'В {name}',
 	'details.title': 'Внутри торрента',
+	'details.titleNzb': 'Внутри загрузки',
 	'details.open': 'Подробности',
 	'details.files': 'Файлы',
 	'details.trackers': 'Трекеры',
@@ -576,6 +584,8 @@ export const ru = {
 	'details.apply': 'Применить',
 	'details.depart': 'Отправить {n} {n|файл|файла|файлов}',
 	'details.keepOne': 'Оставь хотя бы один файл.',
+	'details.skipConfirm':
+		'Убрать {n} {n|файл|файла|файлов} навсегда? {name} не сможет вернуть {n|его|их|их}.',
 	'details.showAll': 'Показать все ({n})',
 	'details.tracker.off': 'Отключён',
 	'details.tracker.waiting': 'Ещё не опрошен',

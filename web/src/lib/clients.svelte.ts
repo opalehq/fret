@@ -11,8 +11,8 @@ class ClientStore {
 
 	#stops: (() => void)[] = [];
 
-	/** The torrent clients a new parcel can be entrusted to, the default one first. */
-	torrent = $derived(this.list.filter((c) => c.kind === 'torrent' && c.enabled));
+	/** The clients a new parcel of this kind can be entrusted to, the default one first. */
+	able = (kind: ClientView['kind']) => this.list.filter((c) => c.kind === kind && c.enabled);
 
 	start() {
 		if (this.#stops.length) return;
