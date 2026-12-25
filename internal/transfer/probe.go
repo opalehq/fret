@@ -32,11 +32,23 @@ type Info struct {
 // and gives the size; a 200 answer gives the size without ranges. The body is not read.
 // header carries what the server expects (cookie, authorisation…), or nil.
 func (c *Client) Probe(ctx context.Context, rawURL string, header http.Header) (Info, error) {
+	return c.probe(ctx, rawURL, header, true)
+}
+
+// ProbeWhole is Probe for a server that refuses partial requests instead of ignoring them: it asks
+// for the whole file and leaves the body unread.
+func (c *Client) ProbeWhole(ctx context.Context, rawURL string, header http.Header) (Info, error) {
+	return c.probe(ctx, rawURL, header, false)
+}
+
+func (c *Client) probe(ctx context.Context, rawURL string, header http.Header, ranged bool) (Info, error) {
 	req, err := c.newRequest(ctx, rawURL, header)
 	if err != nil {
 		return Info{}, err
 	}
-	req.Header.Set("Range", "bytes=0-0")
+	if ranged {
+		req.Header.Set("Range", "bytes=0-0")
+	}
 
 	resp, err := c.http.Do(req)
 	if err != nil {

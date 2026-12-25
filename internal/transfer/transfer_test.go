@@ -558,3 +558,24 @@ func TestInfoValidator(t *testing.T) {
 		t.Errorf("nothing: %q", v)
 	}
 }
+
+// Some servers send a page instead of the file as soon as a range is asked for.
+func TestProbeWhole(t *testing.T) {
+	data := payload(t, 1000)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") != "" {
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<html>error</html>"))
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Accept-Ranges", "bytes")
+		w.Header().Set("Content-Length", "1000")
+		_, _ = w.Write(data)
+	}))
+	defer srv.Close()
+	info, err := NewClient("fret-test").ProbeWhole(context.Background(), srv.URL+"/a.iso", nil)
+	if err != nil || info.Size != 1000 || info.AcceptRanges || info.ContentType != "application/octet-stream" {
+		t.Errorf("whole probe = %+v, %v", info, err)
+	}
+}

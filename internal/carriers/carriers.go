@@ -124,8 +124,8 @@ func (r *Resolver) Resolve(ctx context.Context, link, password string) (queue.Re
 
 func toResolution(d plugin.Delivery, direct bool) queue.Resolution {
 	return queue.Resolution{
-		URL: d.URL, Filename: d.Filename, Size: d.Size, MaxSegments: d.MaxSegments, Via: d.Via, Direct: direct,
-		Header: d.Header, Decrypt: d.Decrypt,
+		URL: d.URL, Filename: d.Filename, Size: d.Size, MaxSegments: d.MaxSegments, NoRanges: d.NoRanges, Via: d.Via,
+		Direct: direct, Header: d.Header, Decrypt: d.Decrypt,
 	}
 }
 

@@ -64,7 +64,11 @@ func (m *Manager) work(ctx context.Context, j *job) {
 	}
 
 	// 2. Probe: size, range support, suggested name.
-	info, err := m.opts.Client.Probe(ctx, res.URL, res.Header)
+	probe := m.opts.Client.Probe
+	if res.NoRanges {
+		probe = m.opts.Client.ProbeWhole
+	}
+	info, err := probe(ctx, res.URL, res.Header)
 	if err != nil {
 		fail(err)
 		return

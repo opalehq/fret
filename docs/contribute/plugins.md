@@ -41,7 +41,8 @@ type Debrid interface {
   `Filename`, the `Size` and `MaxSegments` (`1` for a service that accepts a single connection). A
   forwarder fills `Via` with its display name. `Header` holds the headers the file server expects
   (cookie, referer); `Decrypt` returns the keystream of files the carrier encrypts (MEGA), from any
-  offset, so that resume and segments keep working.
+  offset, so that resume and segments keep working. `NoRanges` is for a file server that refuses partial
+  requests instead of ignoring them: Fret then asks for the whole file, on one connection.
 - `AccountInfo` checks an account: `Premium`, `ExpiresAt`, `Username`, and a readable `Detail` (quota,
   points).
 
