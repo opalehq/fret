@@ -28,7 +28,7 @@ folder**.
 - If one fails, the reason names it. The others stay unpacked, and **Unpack** only takes those that remain.
   The parcel stays **Delivered**, even for a damaged archive: the client has checked what it received.
 
-SABnzbd unpacks by itself. What it leaves packed is only unpacked if you ask, in the
+SABnzbd and NZBGet unpack by themselves. What they leave packed is only unpacked if you ask, in the
 [warehouse](warehouse.md#actions).
 
 ## Passwords

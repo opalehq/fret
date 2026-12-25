@@ -58,6 +58,7 @@ internal/
     qbittorrent/       qBittorrent 5.0 and later
     transmission/      Transmission 4.0.1 and later
     sabnzbd/           SABnzbd 4.0 and later
+    nzbget/            NZBGet 24.3 and later
     clientstest/       fake client for tests
   carriers/            resolution chain: forwarder, premium, free, direct
   accounts/            encrypted accounts, periodic checks, forwarder host lists
@@ -289,8 +290,15 @@ into parcels.
   - Trying a failed job again gives it a new id: `Resume` returns it, and the parcel follows.
   - Files are taken out of a job for good, and it does not delete those of a completed job: Fret does
     (`clients/whole.go`).
-- **Storing what usenet delivers**: SABnzbd repairs and unpacks, then has no use for the files, so they move
-  (`move`). It only names a folder (`Content.Whole`), which Fret takes whole if it is that of the job. A
+- **NZBGet**: the same again, over JSON-RPC. It does not say when its history changes, so it is read when a job
+  leaves the queue, after an action of Fret, and every 15 seconds.
+  - A job carries its parcel in a parameter (`Fret`), kept up to the history. `Add` looks for it first.
+  - Two jobs of one name would share a folder, so the second is named `name (2)`; the parameter `Fret-Name`
+    keeps the real one.
+  - It keeps the JSON escapes of a password given with the file: such a password is set once the job is there.
+  - `GroupFinalDelete` is not saved at once, and the job is back after a crash: Fret uses `GroupDelete`.
+- **Storing what usenet delivers**: the client repairs and unpacks, then has no use for the files, so they
+  move (`move`). It only names a folder (`Content.Whole`), which Fret takes whole if it is that of the job. A
   category without a folder per job (`*`) or a sorting rule puts several downloads together: such a folder is
   neither moved nor deleted, and the parcel is held with the reason.
 - A **mapping** translates the folders of the client into those Fret sees; the deepest one wins.
@@ -316,7 +324,7 @@ A torrent is one parcel that may hold many archives (`queue/clientunpack.go`): t
 the parcel, and a new attempt only takes those that remain. An archive with a volume left out of the choice of
 files is ignored. The archives stay for the torrent to be shared, so the content takes its room twice. Discarding
 the boxes only removes the names the warehouse has for them, and does nothing when the client downloads straight
-into it. SABnzbd unpacks by itself: what it leaves packed is only unpacked on request.
+into it. A usenet client unpacks by itself: what it leaves packed is only unpacked on request.
 
 ## Notifications
 

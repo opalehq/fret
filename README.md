@@ -101,8 +101,8 @@ babysit.
 
 ### 🧲 Torrents and usenet
 
-- **The client you already run**: qBittorrent, Transmission and
-  SABnzbd, driven from the dock.
+- **The client you already run**: qBittorrent, Transmission,
+  SABnzbd and NZBGet, driven from the dock.
 - **One place for everything**: magnets, `.torrent` and `.nzb` files next to your
   links, with the choice of the files, trackers and peers.
 - **Stored while shared**: a finished torrent joins the warehouse without taking
@@ -292,7 +292,7 @@ too.
 - Two forwarders (AllDebrid, Real-Debrid) and eight carriers, with folder
   links for four of them
 - Torrents and usenet through the client you already run (qBittorrent,
-  Transmission, SABnzbd), and torrents through a forwarder
+  Transmission, SABnzbd, NZBGet), and torrents through a forwarder
 - Collection (Click'n'Load) and unpacking (ZIP, RAR, 7z)
 - The warehouse: delivered shipments in a searchable register, with the stock
   of the disk, statistics of the deliveries and an optional cleanup

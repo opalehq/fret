@@ -9,6 +9,7 @@ it on the dock and stores the result in the warehouse.
 | **qBittorrent** | 5.0 or later | Magnets and `.torrent` files |
 | **Transmission** | 4.0.1 or later | Magnets and `.torrent` files |
 | **SABnzbd** | 4.0 or later | `.nzb` files |
+| **NZBGet** | 24.3 or later | `.nzb` files |
 
 Without a torrent client, [AllDebrid or Real-Debrid](#through-a-forwarder) can download a torrent for you.
 
@@ -23,6 +24,8 @@ On the **Carriers** screen, under **Clients**, choose your program, fill in its 
 - **Transmission**: turn its remote access on, then give its user name and password, if it has them. Use its
   **IP address**: Transmission may refuse a name it does not know, and an address outside its whitelist.
 - **SABnzbd**: its API key is in its settings, under **General**.
+- **NZBGet**: its user name and password are in its settings, under **Security** (`ControlUsername` and
+  `ControlPassword`). Keep its history on (`KeepHistory`): Fret finds the finished downloads there.
 
 Credentials are encrypted like those of your accounts. Changing the address asks for them again, so that
 they never leave for another machine by mistake.
@@ -82,7 +85,7 @@ pick what leaves. A magnet has to find its files first, which may take a moment.
 by itself at that point: Fret pauses it, and a little of the content may arrive before.
 
 You can still change your mind on the way, from the parcel: take a file out, or let it go first. The
-choice is closed once the parcel is stored. With SABnzbd, a file taken out cannot come back.
+choice is closed once the parcel is stored. With a usenet client, a file taken out cannot come back.
 
 ## Following a download
 
@@ -99,7 +102,7 @@ catches up.
 
 | | A torrent | A `.nzb` |
 | --- | --- | --- |
-| When | Its files are complete | SABnzbd has repaired and unpacked it |
+| When | Its files are complete | The client has repaired and unpacked it |
 | How | Hard links, or a copy to another disk | Moved |
 | In the client | It goes on sharing | Its files have left |
 
@@ -111,8 +114,8 @@ its place.
 
 **Archives inside a torrent** are unpacked next to it: see [Unpacking](unpacking.md#archives-inside-a-torrent).
 
-If SABnzbd puts several downloads in one folder (a sorting rule, or a category without a folder for each
-job), Fret does not touch it, and holds the parcel with the reason.
+If the usenet client puts several downloads in one folder (a sorting rule or script, or a category without a
+folder for each job), Fret does not touch it, and holds the parcel with the reason.
 
 ## Deleting
 
