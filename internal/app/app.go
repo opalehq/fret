@@ -78,7 +78,9 @@ import (
 	"github.com/opalehq/fret/internal/plugin/udrop"
 	"github.com/opalehq/fret/internal/plugin/webshare"
 	"github.com/opalehq/fret/internal/plugin/wetransfer"
+	"github.com/opalehq/fret/internal/plugin/xfilesharing"
 	"github.com/opalehq/fret/internal/plugin/yandexdisk"
+	"github.com/opalehq/fret/internal/plugin/yetishare"
 	"github.com/opalehq/fret/internal/plugin/zoho"
 	"github.com/opalehq/fret/internal/queue"
 	"github.com/opalehq/fret/internal/secret"
@@ -112,7 +114,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	ua := "Fret/" + version
 	pluginWeb := plugin.NewWeb(ua)
 	// Services without account, sorted by title: the list of the Carriers screen follows this order.
-	public := []plugin.Hoster{
+	public := slices.Concat([]plugin.Hoster{
 		androidfilehost.New(pluginWeb),
 		anonymninja.New(pluginWeb),
 		archiveorg.New(pluginWeb),
@@ -150,7 +152,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 		udrop.New(pluginWeb),
 		yandexdisk.New(pluginWeb),
 		zoho.New(pluginWeb),
-	}
+	}, xfilesharing.All(pluginWeb), yetishare.All(pluginWeb))
 	slices.SortFunc(public, func(a, b plugin.Hoster) int {
 		return strings.Compare(strings.ToLower(a.Title()), strings.ToLower(b.Title()))
 	})

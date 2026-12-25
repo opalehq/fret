@@ -58,6 +58,17 @@ type Debrid interface {
   itself (MEGA), or is a subfolder link with `Folder: true` when it does not (Google Drive, MediaFire):
   Fret then opens it in turn. Either way, the warehouse gets the same tree.
 
+### Sites that share a software
+
+Many file hosts run the same software. Before writing a carrier, check whether an engine already covers it:
+
+- **XFileSharing** (`internal/plugin/xfilesharing/`) and **YetiShare** (`internal/plugin/yetishare/`): add the
+  site to `Sites`, with its identifier, title, hosts and free slots.
+- **Nextcloud** and **Seafile**: servers are recognised by the form of their links or by their name. Add to
+  `Clouds` a hosted cloud whose links do not show it.
+
+Only add a site whose free path works without a captcha, checked with a live link.
+
 ## Classifying errors
 
 The dock decides what happens from the error kind, created with `plugin.Errorf(kind, …)` or

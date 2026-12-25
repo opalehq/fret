@@ -59,6 +59,7 @@
 | [transfer.it](#transferit) | Carrier | None | Yes | Public links |
 | [Udrop](#udrop) | Carrier | None |  | Public files |
 | [Zoho WorkDrive](#zoho-workdrive) | Carrier | None | Yes | Public links |
+| [Free file hosts](#free-file-hosts) (13 sites) | Carrier | None | | Limits of each site |
 
 How Fret chooses between them is explained in [Carriers and forwarders](../use/carriers.md).
 
@@ -415,6 +416,29 @@ downloaded: it needs a carrier or a forwarder.
 - **Folders**: files and subfolders are listed.
 - When the owner does not allow downloads, the parcel is held. Password-protected links are not
   supported.
+
+### Free file hosts
+
+These sites run the same kind of software, and Fret follows the free path of their pages:
+
+- **APKadmin**: `apkadmin.com`.
+- **BowFile**: `bowfile.com`.
+- **CyberFile**: `cyberfile.me`.
+- **Dosya.co**: `dosya.co`.
+- **DownloadWella**: `downloadwella.com`.
+- **Hotlink.cc**: `hotlink.cc`.
+- **Mediafile.cc**: `mediafile.cc`.
+- **ModsBase**: `modsbase.com`.
+- **Send.now**: `send.now`.
+- **ShareMods**: `sharemods.com`.
+- **TakeFile**: `takefile.link`.
+- **Upload42**: `upload42.com`.
+- **WetaFiles**: `wetafiles.com`.
+
+- **Free**: countdowns are waited for; past the limit of a site, the parcel is held at customs until it
+  accepts another file. A file it keeps for its subscribers is held ("subscribers only"), and so is a
+  file behind a captcha.
+- Their paid accounts are not supported.
 
 ## Not supported
 
