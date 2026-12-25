@@ -24,9 +24,14 @@ export function readyCount(r: CarriersResponse): number {
 export function noteCarriers(r: CarriersResponse): void {
 	const out: Record<string, string> = {};
 	for (const c of [...r.hosters, ...r.debrids]) out[c.name] = c.title;
-	titles = out;
+	titles = { ...titles, ...out };
 	hosters = r.hosters.map((h) => ({ name: h.name, title: h.title }));
 	ready = readyCount(r);
+}
+
+/** Adds the names of other programs that carry parcels (the clients). */
+export function noteTitles(list: { name: string; title: string }[]): void {
+	titles = { ...titles, ...Object.fromEntries(list.map((x) => [x.name, x.title])) };
 }
 
 /** The carriers ready to deliver (the count of the navigation), null until loaded. */

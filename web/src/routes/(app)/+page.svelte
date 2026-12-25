@@ -5,7 +5,7 @@
 	import { queue } from '#lib/queue.svelte.ts';
 	import { useScene } from '#lib/scene.svelte.ts';
 	import {
-		isActive,
+		atDoor,
 		priorityLabel,
 		stageIds,
 		stageLabel,
@@ -27,9 +27,7 @@
 
 	const settings = $derived(queue.state?.settings);
 	const effective = $derived(queue.state?.effective);
-	const active = $derived(
-		queue.files.filter((f) => isActive(f.status)).sort((a, b) => a.id - b.id)
-	);
+	const active = $derived(queue.files.filter(atDoor).sort((a, b) => a.id - b.id));
 	const doors = $derived(
 		Array.from({ length: Math.max(settings?.slots ?? 0, active.length) }, (_, i) => active[i])
 	);
@@ -47,7 +45,7 @@
 			unpacked: [],
 			returns: []
 		};
-		for (const f of queue.files) if (!isActive(f.status)) out[stageOf(f)].push(f);
+		for (const f of queue.files) if (!atDoor(f)) out[stageOf(f)].push(f);
 		// Latest delivered, unpacked and returned first.
 		for (const s of ['delivered', 'unpacked', 'returns'] as const)
 			out[s].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -200,9 +198,10 @@
 			title={selected.name}
 		>
 			<p class="from">
-				{t('scene.from', {
-					carrier: carrierTitle(selected.hoster)
-				})}{#if selected.status === 'downloading'},
+				{t(selected.clientId ? 'scene.entrusted' : 'scene.from', {
+					carrier: carrierTitle(selected.hoster),
+					name: carrierTitle(selected.hoster)
+				})}{#if selected.status === 'downloading' && (selected.speed > 0 || !selected.clientId)},
 					<span class="mono">{speed(selected.speed)}</span>{/if}
 			</p>
 			<dl class="sheet">
