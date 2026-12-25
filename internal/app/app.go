@@ -25,14 +25,23 @@ import (
 	"github.com/opalehq/fret/internal/notify"
 	"github.com/opalehq/fret/internal/plugin"
 	"github.com/opalehq/fret/internal/plugin/alldebrid"
+	"github.com/opalehq/fret/internal/plugin/androidfilehost"
+	"github.com/opalehq/fret/internal/plugin/anonymninja"
+	"github.com/opalehq/fret/internal/plugin/archiveorg"
 	boxcom "github.com/opalehq/fret/internal/plugin/box"
+	"github.com/opalehq/fret/internal/plugin/civitai"
 	"github.com/opalehq/fret/internal/plugin/cloudmailru"
 	"github.com/opalehq/fret/internal/plugin/cloudup"
 	"github.com/opalehq/fret/internal/plugin/debriditalia"
 	"github.com/opalehq/fret/internal/plugin/debridlink"
+	"github.com/opalehq/fret/internal/plugin/docdroid"
 	"github.com/opalehq/fret/internal/plugin/dropbox"
+	"github.com/opalehq/fret/internal/plugin/easyupload"
+	"github.com/opalehq/fret/internal/plugin/f2h"
 	"github.com/opalehq/fret/internal/plugin/fexnet"
+	"github.com/opalehq/fret/internal/plugin/filedon"
 	"github.com/opalehq/fret/internal/plugin/filesfm"
+	"github.com/opalehq/fret/internal/plugin/filester"
 	"github.com/opalehq/fret/internal/plugin/get24"
 	"github.com/opalehq/fret/internal/plugin/gigafile"
 	"github.com/opalehq/fret/internal/plugin/googledrive"
@@ -46,6 +55,7 @@ import (
 	"github.com/opalehq/fret/internal/plugin/mediafire"
 	"github.com/opalehq/fret/internal/plugin/mega"
 	"github.com/opalehq/fret/internal/plugin/megadebrid"
+	"github.com/opalehq/fret/internal/plugin/moddb"
 	"github.com/opalehq/fret/internal/plugin/nextcloud"
 	"github.com/opalehq/fret/internal/plugin/onedrive"
 	"github.com/opalehq/fret/internal/plugin/onefichier"
@@ -55,12 +65,17 @@ import (
 	"github.com/opalehq/fret/internal/plugin/premiumize"
 	"github.com/opalehq/fret/internal/plugin/rapidgator"
 	"github.com/opalehq/fret/internal/plugin/realdebrid"
+	"github.com/opalehq/fret/internal/plugin/rootz"
 	"github.com/opalehq/fret/internal/plugin/seafile"
+	"github.com/opalehq/fret/internal/plugin/sfile"
 	"github.com/opalehq/fret/internal/plugin/sharepoint"
+	"github.com/opalehq/fret/internal/plugin/simfileshare"
 	"github.com/opalehq/fret/internal/plugin/stackstorage"
 	"github.com/opalehq/fret/internal/plugin/swisstransfer"
+	"github.com/opalehq/fret/internal/plugin/top4top"
 	"github.com/opalehq/fret/internal/plugin/torbox"
 	"github.com/opalehq/fret/internal/plugin/transferit"
+	"github.com/opalehq/fret/internal/plugin/udrop"
 	"github.com/opalehq/fret/internal/plugin/webshare"
 	"github.com/opalehq/fret/internal/plugin/wetransfer"
 	"github.com/opalehq/fret/internal/plugin/yandexdisk"
@@ -98,26 +113,41 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	pluginWeb := plugin.NewWeb(ua)
 	// Services without account, sorted by title: the list of the Carriers screen follows this order.
 	public := []plugin.Hoster{
+		androidfilehost.New(pluginWeb),
+		anonymninja.New(pluginWeb),
+		archiveorg.New(pluginWeb),
 		boxcom.New(pluginWeb),
+		civitai.New(pluginWeb),
 		cloudmailru.New(pluginWeb),
 		cloudup.New(pluginWeb),
+		docdroid.New(pluginWeb),
+		easyupload.New(pluginWeb),
+		f2h.New(pluginWeb),
 		fexnet.New(pluginWeb),
+		filedon.New(pluginWeb),
 		filesfm.New(pluginWeb),
+		filester.New(pluginWeb),
 		gigafile.New(pluginWeb),
 		hidrive.New(pluginWeb),
 		icedrive.New(pluginWeb),
 		icloud.New(pluginWeb),
 		jumpshare.New(pluginWeb),
 		kdrive.New(pluginWeb),
+		moddb.New(pluginWeb),
 		nextcloud.New(pluginWeb),
 		onedrive.New(pluginWeb),
 		opendrive.New(pluginWeb),
 		pcloud.New(pluginWeb),
+		rootz.New(pluginWeb),
 		seafile.New(pluginWeb),
+		sfile.New(pluginWeb),
 		sharepoint.New(pluginWeb),
+		simfileshare.New(pluginWeb),
 		stackstorage.New(pluginWeb),
 		swisstransfer.New(pluginWeb),
+		top4top.New(pluginWeb),
 		transferit.New(pluginWeb),
+		udrop.New(pluginWeb),
 		yandexdisk.New(pluginWeb),
 		zoho.New(pluginWeb),
 	}
