@@ -30,6 +30,7 @@ type clientHarness struct {
 	s    *clients.Service
 	id   int64
 	halt func()
+	fw   *fakeForwarders // none if nil
 }
 
 func newClientHarness(t *testing.T) *clientHarness {
@@ -73,6 +74,9 @@ func (c *clientHarness) start(t *testing.T, st *store.Store, root string) {
 	c.harness = newHarnessWith(t, st, root, nil, func(o *Options) {
 		o.Clients = s
 		o.ClientInterval = 5 * time.Millisecond
+		if c.fw != nil {
+			o.Forwarders = c.fw
+		}
 	})
 	stopped := false
 	c.halt = func() {

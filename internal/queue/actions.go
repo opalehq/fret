@@ -43,7 +43,9 @@ type NewPackage struct {
 	// otherwise the first one able to. All three are left out when empty, Fret 1.2 refuses them.
 	Clients []int64   `json:"clients,omitempty"`
 	Files   []NewFile `json:"files,omitempty"`
-	Choose  bool      `json:"choose,omitempty"` // the torrents wait in their client until their files are chosen
+	// Forwarder is the account given the magnets and the .torrent instead of a client.
+	Forwarder int64 `json:"forwarder,omitempty"`
+	Choose    bool  `json:"choose,omitempty"` // the torrents wait in their client until their files are chosen
 }
 
 // NewFile is the content of a .torrent or a .nzb.
@@ -89,7 +91,7 @@ func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, e
 	if len(links)+len(in.Files) > MaxLinks {
 		return PackageView{}, &InputError{fmt.Sprintf("a package is limited to %d links", MaxLinks)}
 	}
-	files, err := m.newFiles(links, in)
+	files, err := m.newFiles(ctx, links, in)
 	if err != nil {
 		return PackageView{}, err
 	}
@@ -115,9 +117,9 @@ func (m *Manager) carrier(in NewPackage, kind clients.Kind) int64 {
 	return m.opts.Clients.Default(kind)
 }
 
-// newFiles prepares the files of a new package. Without a torrent client, the magnets are left out as
+// newFiles prepares the files of a new package. Without a torrent client nor a forwarder, the magnets are left out as
 // any other text, unless there is nothing else.
-func (m *Manager) newFiles(links []string, in NewPackage) ([]newFile, error) {
+func (m *Manager) newFiles(ctx context.Context, links []string, in NewPackage) ([]newFile, error) {
 	ev := msg("registered", "Registered at the dock")
 	if in.Hold {
 		ev = msg("collected", "Collected: awaiting confirmation")
@@ -127,7 +129,11 @@ func (m *Manager) newFiles(links []string, in NewPackage) ([]newFile, error) {
 			return nil, &InputError{"unknown client"}
 		}
 	}
-	carrier := m.carrier(in, clients.KindTorrent)
+	account, client, err := m.torrentCarrier(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	carried := account != 0 || client != 0
 	var out []newFile
 	magnets := 0
 	for _, link := range links {
@@ -137,15 +143,15 @@ func (m *Manager) newFiles(links []string, in NewPackage) ([]newFile, error) {
 			if err != nil {
 				return nil, &InputError{"invalid magnet link"}
 			}
-			if magnets++; carrier == 0 {
+			if magnets++; !carried {
 				continue
 			}
-			nf.client, nf.name, nf.choose = carrier, t.Name, in.Choose
+			nf.account, nf.client, nf.name, nf.choose = account, client, t.Name, in.Choose
 		}
 		out = append(out, nf)
 	}
-	const needsTorrent = "a magnet link or a .torrent needs a torrent client: add one first"
-	if carrier == 0 && magnets > 0 && len(out) == 0 && len(in.Files) == 0 {
+	const needsTorrent = "a magnet link or a .torrent needs a torrent client or a forwarder: add one first"
+	if !carried && magnets > 0 && len(out) == 0 && len(in.Files) == 0 {
 		return nil, &InputError{needsTorrent}
 	}
 	for _, f := range in.Files {
@@ -171,10 +177,10 @@ func (m *Manager) newFiles(links []string, in NewPackage) ([]newFile, error) {
 			if err != nil {
 				return nil, &InputError{"not a valid .torrent: " + f.Name}
 			}
-			if carrier == 0 {
+			if !carried {
 				return nil, &InputError{needsTorrent}
 			}
-			nf.client, nf.name, nf.choose = carrier, t.Name, in.Choose
+			nf.account, nf.client, nf.name, nf.choose = account, client, t.Name, in.Choose
 		}
 		out = append(out, nf)
 	}
@@ -284,6 +290,7 @@ type newFile struct {
 	// Entrusted to a client instead of a dock door.
 	client  int64
 	payload *NewFile    // content of the .torrent or .nzb, nil for a link
+	account int64       // or to a forwarder, through this account
 	choose  bool        // held until its files are chosen
 	remote  string      // its id there, when the client already has it
 	status  core.Status // to start from, queued if empty
@@ -317,6 +324,10 @@ func (m *Manager) createFile(ctx context.Context, q *db.Queries, nf newFile) (db
 			return db.File{}, err
 		}
 		hoster = c.Driver
+	} else if nf.account > 0 {
+		if hoster, _ = m.opts.Forwarders.Forwarder(ctx, nf.account); hoster == "" {
+			return db.File{}, &InputError{"unknown forwarder"}
+		}
 	} else {
 		hoster = m.resolver.HosterOf(nf.link)
 		if name == "" {
@@ -340,6 +351,11 @@ func (m *Manager) createFile(ctx context.Context, q *db.Queries, nf newFile) (db
 			return db.File{}, err
 		}
 	}
+	if nf.account > 0 {
+		if err := q.SetFileAccount(ctx, db.SetFileAccountParams{AccountID: nf.account, Hoster: hoster, ID: f.ID}); err != nil {
+			return db.File{}, err
+		}
+	}
 	if nf.choose {
 		if err := q.SetFileChoose(ctx, db.SetFileChooseParams{Choose: chooseAsked, ID: f.ID}); err != nil {
 			return db.File{}, err
@@ -360,7 +376,7 @@ func (m *Manager) createFile(ctx context.Context, q *db.Queries, nf newFile) (db
 // links stays unnamed (""): each client words it in its own language ("Shipment of 3 parcels", "Envoi
 // de 3 colis"). So does a magnet that does not say its name, until its client knows it.
 func (nf newFile) defaultPackageName() string {
-	if nf.client > 0 {
+	if nf.client > 0 || nf.account > 0 {
 		return truncateRunes(nf.name, 120)
 	}
 	if n := SafeName(transfer.FilenameFromURL(nf.link)); n != "" {
@@ -483,6 +499,9 @@ func (m *Manager) PauseFile(ctx context.Context, id int64) error {
 	if f.ClientID > 0 {
 		return m.pauseEntrusted(ctx, id)
 	}
+	if f.AccountID > 0 {
+		return m.pauseForwarded(ctx, id)
+	}
 	switch core.Status(f.Status) {
 	case core.StatusQueued, core.StatusRetrying, core.StatusWaiting:
 		return m.transition(ctx, id, core.StatusPaused, msg("paused", "Held at the dock"), update{})
@@ -509,6 +528,11 @@ func (m *Manager) ResumeFile(ctx context.Context, id int64) error {
 		ev = msg("resent", "Sent back to the dock")
 		if f.ClientID > 0 {
 			if err := m.handAgain(ctx, f); err != nil {
+				return err
+			}
+		}
+		if f.AccountID > 0 {
+			if err := m.forwardAgainFrom(ctx, f); err != nil {
 				return err
 			}
 		}
@@ -544,6 +568,16 @@ func (m *Manager) DeleteFile(ctx context.Context, id int64, fate Fate) error {
 		}
 		if err := m.takeBack(ctx, f, fate); err != nil {
 			return err
+		}
+	}
+	if f.AccountID > 0 {
+		m.forwardMu.Lock()
+		defer m.forwardMu.Unlock()
+		if f, err = m.getFile(ctx, id); err != nil {
+			return err
+		}
+		if fate != FateKeep {
+			m.leaveForwarder(ctx, f)
 		}
 	}
 	m.stopJob(id, errDeleted)
@@ -623,14 +657,29 @@ func (m *Manager) ResumePackage(ctx context.Context, id int64) error {
 // DeletePackage deletes a package and all its files. fate says what becomes of the downloads
 // entrusted to a client: when one cannot be removed there, the package stays.
 func (m *Manager) DeletePackage(ctx context.Context, id int64, fate Fate) error {
-	carried := false
-	if err := m.eachFile(ctx, id, func(f db.File) error { carried = carried || f.ClientID > 0; return nil }); err != nil {
+	carried, forwarded := false, false
+	if err := m.eachFile(ctx, id, func(f db.File) error {
+		carried, forwarded = carried || f.ClientID > 0, forwarded || f.AccountID > 0
+		return nil
+	}); err != nil {
 		return err
 	}
 	if carried {
 		m.clientMu.Lock()
 		defer m.clientMu.Unlock()
 		if err := m.eachFile(ctx, id, func(f db.File) error { return m.takeBack(ctx, f, fate) }); err != nil {
+			return err
+		}
+	}
+	if forwarded {
+		m.forwardMu.Lock()
+		defer m.forwardMu.Unlock()
+		if err := m.eachFile(ctx, id, func(f db.File) error {
+			if fate != FateKeep {
+				m.leaveForwarder(ctx, f)
+			}
+			return nil
+		}); err != nil {
 			return err
 		}
 	}

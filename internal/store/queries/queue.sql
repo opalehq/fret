@@ -62,7 +62,7 @@ SELECT * FROM files WHERE status IN (sqlc.slice('statuses')) ORDER BY id;
 -- Next departures through a dock door (a client carries its own files): package priority (express, standard, night), then queue order, then order in package.
 SELECT f.* FROM files f
 JOIN packages p ON p.id = f.package_id
-WHERE f.status = 'queued' AND f.client_id = 0 AND p.held = 0
+WHERE f.status = 'queued' AND f.client_id = 0 AND f.account_id = 0 AND p.held = 0
   AND (p.priority != 'night' OR @allow_night = 1)
 ORDER BY CASE p.priority WHEN 'express' THEN 0 WHEN 'standard' THEN 1 ELSE 2 END,
          p.position, f.position, f.id

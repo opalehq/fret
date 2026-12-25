@@ -219,3 +219,60 @@ func TestAccountsService(t *testing.T) {
 		t.Error("double deletion accepted")
 	}
 }
+
+// torrentDebrid also downloads torrents.
+type torrentDebrid struct{ *fakeDebrid }
+
+func (torrentDebrid) Domain() string { return "own.example" }
+func (torrentDebrid) AddTorrent(context.Context, plugin.TorrentSource, plugin.Account) (string, error) {
+	return "", plugin.Errorf(plugin.ErrAuth, "key refused")
+}
+func (torrentDebrid) Torrent(context.Context, string, plugin.Account) (plugin.Torrent, error) {
+	return plugin.Torrent{}, nil
+}
+func (torrentDebrid) SelectFiles(context.Context, string, []string, plugin.Account) error { return nil }
+func (torrentDebrid) RemoveTorrent(context.Context, string, plugin.Account) error         { return nil }
+
+func TestLinksOfAForwarder(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	reg := plugin.NewRegistry(nil, []plugin.Debrid{e.d1, torrentDebrid{e.d2}})
+	st, err := store.OpenMemory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	box, _ := secret.New(make([]byte, 32))
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	e.acc = accounts.New(st, box, reg, log)
+	e.res = New(reg, e.acc, transfer.NewClient("test"), log)
+	const link = "https://own.example/d/A"
+
+	// Only its forwarder unlocks it, whatever the list of hosters says; never taken for a direct link.
+	first := e.add(t, "first", "good")
+	if _, err := e.res.Resolve(ctx, link, ""); plugin.KindOf(err) != plugin.ErrPermanent || len(e.d1.calls) != 0 {
+		t.Errorf("without its account: %v", err)
+	}
+	fw := e.res.Torrents()
+	if fw.Default(ctx) != 0 {
+		t.Error("a forwarder that takes no torrents is the default")
+	}
+	own := e.add(t, "second", "good")
+	if r, err := e.res.Resolve(ctx, link, ""); err != nil || r.Via != "SECOND" || r.Direct {
+		t.Errorf("with its account: %+v, %v", r, err)
+	}
+	if got := e.res.HosterOf(link); got != "second" {
+		t.Errorf("carrier: %q", got)
+	}
+	if name, _ := fw.Forwarder(ctx, own.ID); fw.Default(ctx) != own.ID || name != "second" {
+		t.Errorf("default %d, name %q", fw.Default(ctx), name)
+	}
+	if name, _ := fw.Forwarder(ctx, first.ID); name != "" {
+		t.Errorf("%q cannot take torrents", name)
+	}
+
+	// A refused key marks the account, as for any other use.
+	if _, err := fw.Add(ctx, own.ID, plugin.TorrentSource{}); err == nil || fw.Default(ctx) != 0 {
+		t.Errorf("refused key: %v, default %d", err, fw.Default(ctx))
+	}
+}

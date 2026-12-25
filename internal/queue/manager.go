@@ -61,14 +61,16 @@ type Options struct {
 	Bus         *events.Bus
 	Log         *slog.Logger
 	Client      *transfer.Client
-	Resolver    Resolver // plugins and accounts; direct links if nil
-	DownloadDir string   // warehouse root
-	Notifier    Notifier // told when a shipment is over; nobody if nil
-	Clients     Clients  // torrent and usenet clients; none if nil
+	Resolver    Resolver   // plugins and accounts; direct links if nil
+	DownloadDir string     // warehouse root
+	Notifier    Notifier   // told when a shipment is over; nobody if nil
+	Clients     Clients    // torrent and usenet clients; none if nil
+	Forwarders  Forwarders // forwarders that download torrents; none if nil
 
 	MinSegmentSize   int64         // minimum segment size (default 8 MiB)
 	MaxAttempts      int64         // attempts before giving up (default 5)
 	ClientInterval   time.Duration // how often the parcels entrusted to clients are looked at (default 1 s)
+	ForwardInterval  time.Duration // how often a torrent is looked at in its forwarder (default 5 s)
 	RetryBase        time.Duration // first delay before a retry, then doubled (default 10 s)
 	RetryMax         time.Duration // maximum delay (default 10 min)
 	MinWait          time.Duration // customs: minimum wait before presenting again (default 30 s)
@@ -95,6 +97,7 @@ type Manager struct {
 	// clientMu keeps a parcel from being handed to its client, followed and deleted at the same time.
 	// Held during requests to the clients; taken before statusMu, never while holding it.
 	clientMu  sync.Mutex
+	forwardMu sync.Mutex    // the same for the torrents given to forwarders; never held with clientMu
 	storeTurn chan struct{} // held while storing the files of a client
 
 	unpackQueue chan unpackRequest
@@ -156,6 +159,9 @@ func New(ctx context.Context, o Options) (*Manager, error) {
 	}
 	if o.ClientInterval <= 0 {
 		o.ClientInterval = time.Second
+	}
+	if o.ForwardInterval <= 0 {
+		o.ForwardInterval = 5 * time.Second
 	}
 	if o.Now == nil {
 		o.Now = time.Now
@@ -249,6 +255,12 @@ func (m *Manager) Run(ctx context.Context) error {
 		close(clientsDone)
 	}()
 	defer func() { <-clientsDone }()
+	forwardersDone := make(chan struct{})
+	go func() {
+		m.runForwarders(ctx)
+		close(forwardersDone)
+	}()
+	defer func() { <-forwardersDone }()
 
 	tick := time.NewTicker(time.Second)
 	progress := time.NewTicker(m.opts.ProgressInterval)
@@ -295,8 +307,8 @@ func (m *Manager) recoverState(ctx context.Context) error {
 		return err
 	}
 	for _, f := range files {
-		if f.ClientID > 0 && core.Status(f.Status) == core.StatusDownloading {
-			continue // its client went on without Fret
+		if (f.ClientID > 0 || f.AccountID > 0) && core.Status(f.Status) == core.StatusDownloading {
+			continue // its client, or its forwarder, went on without Fret
 		}
 		switch core.Status(f.Status) {
 		case core.StatusVerifying, core.StatusExtracting:

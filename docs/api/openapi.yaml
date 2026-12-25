@@ -329,7 +329,8 @@ paths:
                       name: { type: string }
                       data: { type: string, contentEncoding: base64 }
                 clients: { type: array, items: { type: integer }, description: "Clients for the magnets and the files, one per kind; the oldest enabled one of the kind by default" }
-                choose: { type: boolean, description: "The torrents wait in their client until their files are chosen (see choosing)" }
+                forwarder: { type: integer, description: "Forwarder account given the magnets and the .torrent instead of a client. Without it nor a torrent client in clients, the torrentsBy setting decides" }
+                choose: { type: boolean, description: "The torrents wait in their client, or at their forwarder, until their files are chosen (see choosing)" }
                 name: { type: string, maxLength: 120, description: "Empty: the file name for a single link; a shipment of several links stays unnamed" }
                 dir: { type: string, description: "Warehouse subfolder (without \"..\"), \".\" for the root. Empty: the rules of the aisles choose it when the first parcel leaves, or the root" }
                 aisle: { type: string, description: "Name of an aisle, instead of dir" }
@@ -525,6 +526,50 @@ paths:
       responses:
         "204": { description: "Deleted" }
         "502": { $ref: "#/components/responses/Error" }
+
+  /files/{id}/contents:
+    parameters: [{ $ref: "#/components/parameters/FileId" }]
+    get:
+      operationId: getFilesContents
+      tags: [parcels]
+      summary: Files of a torrent held at its forwarder until they are chosen, none otherwise
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  files: { type: array, items: { $ref: "#/components/schemas/DownloadFile" } }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: patchFilesContents
+      tags: [parcels]
+      summary: Chooses files of a torrent held at its forwarder
+      description: >-
+        The files left out of the request do not change. One file at least stays wanted. A forwarder knows no
+        turn: any priority but skip means wanted. Resuming the parcel ends the choice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: object
+                    required: [index, priority]
+                    properties:
+                      index: { type: integer }
+                      priority: { $ref: "#/components/schemas/FilePriority" }
+      responses:
+        "204": { description: "Done" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
 
   /files/{id}/pause:
     post:
@@ -1321,7 +1366,8 @@ components:
         debrid: { type: string }
         clientId: { type: integer, description: "Client carrying the parcel; 0 when it goes through a dock door" }
         remoteId: { type: string, description: "Id of the download in that client; empty until the client has it" }
-        choosing: { type: boolean, description: "Held in its client until its files are chosen; resuming the parcel ends the choice" }
+        forwarderId: { type: integer, description: "Forwarder account downloading this torrent; once it is ready, a parcel per file takes its place. 0 otherwise" }
+        choosing: { type: boolean, description: "Held in its client, or at its forwarder, until its files are chosen; resuming the parcel ends the choice" }
         placed:
           type: string
           enum: ["", link, copy, move, here]
@@ -1471,6 +1517,7 @@ components:
           maximum: 3650
           default: 0
           description: "Days before a stored shipment leaves the register, 0 = never; its files stay"
+        torrentsBy: { type: string, enum: [forwarder, client], default: forwarder, description: "Who carries the torrents when both a forwarder and a torrent client can" }
 
     QueueState:
       type: object
@@ -1635,6 +1682,7 @@ components:
           enum: [key, login_password, login_key, none]
           description: "What an account is made of; none = public links only"
         folders: { type: boolean, description: "Carrier: also opens folder links (consignments)" }
+        torrents: { type: boolean, description: "Forwarder: also downloads torrents" }
         accounts: { type: array, items: { $ref: "#/components/schemas/Account" } }
 
     UnpackSettings:

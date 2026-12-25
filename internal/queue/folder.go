@@ -11,8 +11,7 @@ import (
 
 // unfold breaks up a consignment: the files of a folder link take its place in the shipment,
 // then the folder link itself leaves the dock. A shipment named after the link takes the folder's name.
-func (m *Manager) unfold(ctx context.Context, j *job, f db.File, pkg db.Package, folder *Folder) {
-	status := core.StatusResolving
+func (m *Manager) unfold(ctx context.Context, j *job, f db.File, pkg db.Package, folder *Folder, status core.Status) {
 	label := folder.Name
 	if label == "" {
 		label = hostOf(f.Url)

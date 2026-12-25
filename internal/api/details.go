@@ -124,3 +124,35 @@ func (s *Server) banPeer(w http.ResponseWriter, r *http.Request) error {
 		return s.Clients.BanPeer(ctx, id, in.IP)
 	})
 }
+
+// listContents lists the files of a torrent held at its forwarder until they are chosen.
+func (s *Server) listContents(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	files, err := s.Queue.Contents(r.Context(), id)
+	if err != nil {
+		return queueError(err)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"files": files})
+	return nil
+}
+
+func (s *Server) chooseContents(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Files []clients.FileChoice `json:"files"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	if err := s.Queue.ChooseContents(r.Context(), id, in.Files); err != nil {
+		return queueError(err)
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}

@@ -202,7 +202,7 @@ func (q *Queries) ListClients(ctx context.Context) ([]Client, error) {
 }
 
 const listEntrustedFiles = `-- name: ListEntrustedFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose FROM files
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id FROM files
 WHERE client_id > 0 AND status IN ('queued', 'resolving', 'downloading', 'paused')
 ORDER BY id
 `
@@ -244,6 +244,7 @@ func (q *Queries) ListEntrustedFiles(ctx context.Context) ([]File, error) {
 			&i.RemoteID,
 			&i.Placed,
 			&i.Choose,
+			&i.AccountID,
 		); err != nil {
 			return nil, err
 		}
