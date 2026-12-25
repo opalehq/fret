@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import {
 		api,
 		ApiError,
@@ -164,6 +164,13 @@
 		}))
 	);
 	let picked = $state<string | null>(null);
+	// On a narrow window the scene follows the list, far below a row: bring it into view.
+	async function pick(name: string) {
+		picked = name;
+		await tick();
+		if (window.matchMedia('(max-width: 999px)').matches)
+			document.querySelector('.scene')?.scrollIntoView();
+	}
 	const selected = $derived(
 		picked === 'direct'
 			? null
@@ -237,7 +244,7 @@
 				class:selected={selected?.c.name === r.c.name}
 				type="button"
 				aria-pressed={selected?.c.name === r.c.name}
-				onclick={() => (picked = r.c.name)}
+				onclick={() => pick(r.c.name)}
 			>
 				<span class="main">
 					<span class="name">{r.c.title}</span>
@@ -265,7 +272,7 @@
 			class:selected={picked === 'direct'}
 			type="button"
 			aria-pressed={picked === 'direct'}
-			onclick={() => (picked = 'direct')}
+			onclick={() => pick('direct')}
 		>
 			<span class="main">
 				<span class="name">{t('carrier.direct')}</span>
