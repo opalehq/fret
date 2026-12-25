@@ -19,6 +19,8 @@ import (
 
 const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=debian"
 
+const dotTorrent = "d4:infod6:lengthi1e4:name1:a12:piece lengthi1e6:pieces0:ee"
+
 // clientHarness is a dock with one fake client. restart stops Fret and starts it again on the same
 // data, while the client goes on.
 type clientHarness struct {
@@ -85,7 +87,7 @@ func (c *clientHarness) restart() {
 
 func (c *clientHarness) entrust(link string) FileView {
 	c.t.Helper()
-	p, err := c.m.Entrust(context.Background(), NewPackage{}, Entrusted{Client: c.id, Link: link})
+	p, err := c.m.AddPackage(context.Background(), NewPackage{Client: c.id, Links: []string{link}})
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -124,7 +126,7 @@ func TestEntrustedWaitsForItsClient(t *testing.T) {
 	c := newClientHarness(t)
 	c.fake.Fail(clients.ErrUnreachable)
 	f := c.entrust(magnet)
-	p, err := c.m.Entrust(context.Background(), NewPackage{Name: "file"}, Entrusted{Client: c.id, FileName: "a.torrent", File: []byte("d4:infoe")})
+	p, err := c.m.AddPackage(context.Background(), NewPackage{Client: c.id, Files: []NewFile{{Name: "a.torrent", Data: []byte(dotTorrent)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +398,66 @@ func TestClientInUseIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	var input *InputError
-	if _, err := c.m.Entrust(ctx, NewPackage{}, Entrusted{Client: c.id, Link: magnet}); !errors.As(err, &input) {
+	if _, err := c.m.AddPackage(ctx, NewPackage{Client: c.id, Links: []string{magnet}}); !errors.As(err, &input) {
 		t.Fatalf("entrusted to a deleted client: %v", err)
+	}
+}
+
+func TestOneShipmentThroughDoorsAndClient(t *testing.T) {
+	c := newClientHarness(t)
+	o := newOrigin(t, 1000)
+	p, err := c.m.AddPackage(context.Background(), NewPackage{
+		Links: []string{o.url("a.bin") + "\n" + magnet},
+		Files: []NewFile{{Name: "x.torrent", Data: []byte(dotTorrent)}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Files) != 3 || p.Files[0].ClientID != 0 || p.Files[1].ClientID != c.id || p.Files[2].ClientID != c.id {
+		t.Fatalf("unexpected parcels: %+v", p.Files)
+	}
+	c.waitStatus(p.Files[0].ID, core.StatusFinished)
+	c.waitStatus(p.Files[1].ID, core.StatusDownloading)
+	c.waitStatus(p.Files[2].ID, core.StatusDownloading)
+}
+
+func TestInvalidTorrentsAreRefused(t *testing.T) {
+	c := newClientHarness(t)
+	var input *InputError
+	for _, in := range []NewPackage{
+		{Links: []string{"magnet:?xt=urn:btih:123"}},
+		{Files: []NewFile{{Name: "page.torrent", Data: []byte("<html>")}}},
+	} {
+		if _, err := c.m.AddPackage(context.Background(), in); !errors.As(err, &input) {
+			t.Errorf("%+v: %v", in, err)
+		}
+	}
+}
+
+func TestMagnetWithoutClient(t *testing.T) {
+	h := newHarness(t, nil, "")
+	o := newOrigin(t, 10)
+	var input *InputError
+	if _, err := h.m.AddPackage(context.Background(), NewPackage{Links: []string{magnet}}); !errors.As(err, &input) {
+		t.Fatalf("magnet alone: %v", err)
+	}
+	p, err := h.m.AddPackage(context.Background(), NewPackage{Links: []string{magnet, o.url("a.bin")}})
+	if err != nil || len(p.Files) != 1 {
+		t.Fatalf("%+v, %v", p, err)
+	}
+}
+
+func TestSameTorrentTwiceIsADuplicate(t *testing.T) {
+	c := newClientHarness(t)
+	f := c.entrust(magnet)
+	c.waitStatus(f.ID, core.StatusDownloading)
+	c.fake.SameAs(c.file(f.ID).RemoteID) // another link to the torrent the client has
+	other := c.entrust(magnet + "&tr=udp%3A%2F%2Ftracker")
+	c.waitStatus(other.ID, core.StatusDuplicate)
+	if err := c.m.DeleteFile(context.Background(), other.ID, FateDefault); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := c.fake.Get(c.file(f.ID).RemoteID); !ok {
+		t.Fatal("deleting the duplicate removed the torrent")
 	}
 }

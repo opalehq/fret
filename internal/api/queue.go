@@ -95,7 +95,7 @@ func (s *Server) putQueueSettings(w http.ResponseWriter, r *http.Request) error 
 
 func (s *Server) createPackage(w http.ResponseWriter, r *http.Request) error {
 	var in queue.NewPackage
-	if err := decodeJSON(w, r, &in); err != nil {
+	if err := decodeLarge(w, r, &in, maxPackageSize); err != nil {
 		return err
 	}
 	p, err := s.Queue.AddPackage(r.Context(), in)

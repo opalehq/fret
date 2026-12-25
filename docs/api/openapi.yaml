@@ -308,12 +308,25 @@ paths:
           application/json:
             schema:
               type: object
-              required: [links]
+              description: At least one link or file.
               properties:
                 links:
                   type: array
-                  description: http(s) links; an entry may hold several, separated by whitespace.
+                  description: >-
+                    http(s) and magnet links; an entry may hold several, separated by whitespace. Magnets
+                    are given to a torrent client; without one, they are ignored, or refused when there is
+                    nothing else.
                   items: { type: string }
+                files:
+                  type: array
+                  description: Content of .torrent files, given to a torrent client (32 MiB per request)
+                  items:
+                    type: object
+                    required: [name, data]
+                    properties:
+                      name: { type: string }
+                      data: { type: string, contentEncoding: base64 }
+                client: { type: integer, description: "Client for the magnets and the files; the oldest enabled one by default" }
                 name: { type: string, maxLength: 120, description: "Empty: the file name for a single link; a shipment of several links stays unnamed" }
                 dir: { type: string, description: "Warehouse subfolder (without \"..\"), \".\" for the root. Empty: the rules of the aisles choose it when the first parcel leaves, or the root" }
                 aisle: { type: string, description: "Name of an aisle, instead of dir" }
