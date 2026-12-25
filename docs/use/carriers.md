@@ -51,6 +51,7 @@ at once with the service, then every 12 hours.
 | 1fichier | API key | Your account settings (subscribers only). Without a key: free mode. |
 | Rapidgator | User name and password | Your Rapidgator login. Without an account: see below. |
 | Pixeldrain | API key, optional | pixeldrain.com/user/api_keys. Without a key: free mode. |
+| Webshare | User name and password, optional | Your Webshare login (VIP). Without an account: free mode. |
 
 MEGA, Google Drive, Dropbox, MediaFire and WeTransfer need no account: Fret downloads their **public
 links**, and their tag is stamped **Public links**.
@@ -90,7 +91,8 @@ Without a subscription, some carriers accept only a few parcels at a time from t
 | MEGA | 1 |
 | Rapidgator | 1 |
 | Pixeldrain | 2 |
-| Others | No limit |
+| Webshare | 2 |
+| Others | 1 to 3, or no limit |
 
 The other parcels of this carrier wait their turn **without blocking** the rest of the dock. As soon as
 an approved forwarder or a premium account covers the carrier, the limit is lifted, and the parcels use

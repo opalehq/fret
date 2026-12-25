@@ -438,6 +438,8 @@ export const fr = {
 		'Secret d’une intégration API, à créer dans Settings, Apps sur get24.org. Le colis attend en douane pendant que GeT24 prépare le fichier.',
 	'carrier.help.highway': 'Ton identifiant et ton mot de passe High-Way.me.',
 	'carrier.help.megadebrid': 'Ton identifiant et ton mot de passe Mega-Debrid.',
+	'carrier.help.webshare':
+		'Facultatif : l’identifiant et le mot de passe d’un compte VIP. Sans compte, le mode gratuit est lent et un colis interrompu repart de zéro.',
 	'carrier.help.1fichier':
 		'Clé d’API dans les paramètres de ton compte 1fichier (réservée aux abonnés). Sans clé, Fret utilise le mode gratuit.',
 	'carrier.login': 'Identifiant',

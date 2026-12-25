@@ -430,6 +430,8 @@ export const de = {
 		'Secret einer API-Integration, unter Settings, Apps auf get24.org angelegt. Das Paket wartet beim Zoll, während GeT24 die Datei vorbereitet.',
 	'carrier.help.highway': 'Dein High-Way.me-Benutzername und -Passwort.',
 	'carrier.help.megadebrid': 'Dein Mega-Debrid-Benutzername und -Passwort.',
+	'carrier.help.webshare':
+		'Optional: Benutzername und Passwort eines VIP-Kontos. Ohne Konto ist der Gratismodus langsam und ein unterbrochenes Paket beginnt von vorn.',
 	'carrier.help.1fichier':
 		'API-Schlüssel in den Einstellungen deines 1fichier-Kontos (nur Abonnenten). Ohne Schlüssel nutzt Fret den Gratismodus.',
 	'carrier.login': 'Benutzername',

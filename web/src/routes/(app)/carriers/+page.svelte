@@ -51,7 +51,7 @@
 		dropbox: { help: 'carrier.help.public' },
 		mediafire: { help: 'carrier.help.public' },
 		pixeldrain: { help: 'carrier.help.pixeldrain' },
-		wetransfer: { help: 'carrier.help.public' }
+		webshare: { help: 'carrier.help.webshare' }
 	};
 	const brandOf = (c: CarrierView) => {
 		const b = brand[c.name];

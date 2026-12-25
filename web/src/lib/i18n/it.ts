@@ -432,6 +432,8 @@ export const it = {
 		'Segreto di un’integrazione API, creato in Settings, Apps su get24.org. Il pacco aspetta in dogana mentre GeT24 prepara il file.',
 	'carrier.help.highway': 'Il tuo nome utente e la password High-Way.me.',
 	'carrier.help.megadebrid': 'Il tuo nome utente e la password Mega-Debrid.',
+	'carrier.help.webshare':
+		'Facoltativo: nome utente e password di un account VIP. Senza account, la modalità gratuita è lenta e un pacco interrotto ricomincia da zero.',
 	'carrier.help.1fichier':
 		'Chiave API nelle impostazioni del tuo account 1fichier (solo abbonati). Senza chiave, Fret usa la modalità gratuita.',
 	'carrier.login': 'Nome utente',

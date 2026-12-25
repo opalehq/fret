@@ -21,6 +21,7 @@
 | [MediaFire](#mediafire) | Carrier | None | Yes | Public links |
 | [Pixeldrain](#pixeldrain) | Carrier | Optional API key | Lists | 2 at a time, 1 segment, daily limits |
 | [WeTransfer](#wetransfer) | Carrier | None | Whole transfer | Public links |
+| [Webshare](#webshare) | Carrier | Optional user name and password | Yes | 2 at a time, 1 segment, no resume |
 
 How Fret chooses between them is explained in [Carriers and forwarders](../use/carriers.md).
 
@@ -158,6 +159,15 @@ downloaded: it needs a carrier or a forwarder.
 - **Links**: `wetransfer.com/downloads/…` and `we.tl` short links.
 - The whole transfer is downloaded: a single file as is, several files as one zip archive.
 - **Password-protected transfers**: supported.
+
+### Webshare
+
+- **Links**: `webshare.cz` files (`/#/file/…`) and folders (`/#/folder/…`).
+- **VIP** (optional): your user name and password; uses the official API.
+- **Free**: two files at a time, one slow connection per file. The free servers refuse partial downloads,
+  so an interrupted parcel starts over from zero.
+- **Folders**: files and subfolders are listed.
+- **Password-protected files**: supported.
 
 ## Not supported
 

@@ -428,6 +428,8 @@ export const en = {
 		'Secret of an API integration, created in Settings, Apps at get24.org. The parcel waits at customs while GeT24 prepares the file.',
 	'carrier.help.highway': 'Your High-Way.me user name and password.',
 	'carrier.help.megadebrid': 'Your Mega-Debrid user name and password.',
+	'carrier.help.webshare':
+		'Optional: the user name and password of a VIP account. Without an account, free mode is slow and an interrupted parcel starts over.',
 	'carrier.help.1fichier':
 		'API key in your 1fichier account settings (subscribers only). Without a key, Fret uses free mode.',
 	'carrier.login': 'User name',

@@ -39,6 +39,7 @@ import (
 	"github.com/opalehq/fret/internal/plugin/rapidgator"
 	"github.com/opalehq/fret/internal/plugin/realdebrid"
 	"github.com/opalehq/fret/internal/plugin/torbox"
+	"github.com/opalehq/fret/internal/plugin/webshare"
 	"github.com/opalehq/fret/internal/plugin/wetransfer"
 	"github.com/opalehq/fret/internal/queue"
 	"github.com/opalehq/fret/internal/secret"
@@ -81,6 +82,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 			mediafire.New(pluginWeb),
 			pixeldrain.New(pluginWeb),
 			wetransfer.New(pluginWeb),
+			webshare.New(pluginWeb),
 		},
 		[]plugin.Debrid{
 			alldebrid.New(pluginWeb),
