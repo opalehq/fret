@@ -268,9 +268,13 @@ func (m *Manager) followDownload(ctx context.Context, f db.File, d clients.Downl
 	if err := m.nameEntrusted(ctx, f, d); err != nil {
 		return err
 	}
+	was := f.Status
 	f, err := m.st.GetFile(ctx, f.ID)
 	if err != nil {
 		return err
+	}
+	if f.Status != was {
+		return nil // released by the user meanwhile: what the client said is about before
 	}
 	return m.followNamed(ctx, f, d)
 }
