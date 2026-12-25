@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 	"unicode"
@@ -78,7 +79,13 @@ func (c *apiClient) do(method, path string, body, out any) error {
 	return nil
 }
 
-// cmdAdd: fret add [options] <link>… (or "-" to read links from standard input).
+// isDownloadFile tells a .torrent or a .nzb of this machine from a link to one.
+func isDownloadFile(arg string) bool {
+	ext := strings.ToLower(filepath.Ext(arg))
+	return (ext == ".torrent" || ext == ".nzb") && !strings.Contains(arg, "://") && !strings.HasPrefix(arg, "magnet:")
+}
+
+// cmdAdd: fret add [options] <link or file>… (or "-" to read links from standard input).
 func cmdAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("add", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -87,7 +94,8 @@ func cmdAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	aisle := fs.String("aisle", "", "aisle, by its name")
 	priority := fs.String("priority", "standard", "priority: express | standard | night")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: fret add [options] <link>…   (\"-\" reads links from standard input)")
+		fmt.Fprintln(stderr, "Usage: fret add [options] <link or file>…   (\"-\" reads links from standard input)")
+		fmt.Fprintln(stderr, "A link may be a magnet, a file a .torrent or a .nzb.")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -105,14 +113,29 @@ func cmdAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			links = append(links, sc.Text())
 		}
 	}
-	if len(links) == 0 {
+	var files []queue.NewFile
+	rest := links[:0:0]
+	for _, l := range links {
+		if !isDownloadFile(l) {
+			rest = append(rest, l)
+			continue
+		}
+		data, err := os.ReadFile(l) //nolint:gosec // a file the user names
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		files = append(files, queue.NewFile{Name: filepath.Base(l), Data: data})
+	}
+	links = rest
+	if len(links)+len(files) == 0 {
 		fs.Usage()
 		return 2
 	}
 
 	var pkg queue.PackageView
 	err := newAPIClient().do(http.MethodPost, "/packages", queue.NewPackage{
-		Name: *name, Links: links, Dir: *dir, Aisle: *aisle, Priority: core.Priority(*priority),
+		Name: *name, Links: links, Files: files, Dir: *dir, Aisle: *aisle, Priority: core.Priority(*priority),
 	}, &pkg)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -125,7 +148,11 @@ func cmdAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		if f.Status == core.StatusDuplicate {
 			note = lowerFirst(f.Error)
 		}
-		fmt.Fprintf(stdout, "  %s  %s  (%s)\n", f.Number, f.Name, note)
+		name := f.Name
+		if name == "" {
+			name = "unnamed torrent" // a magnet may not say its name
+		}
+		fmt.Fprintf(stdout, "  %s  %s  (%s)\n", f.Number, name, note)
 	}
 	return 0
 }

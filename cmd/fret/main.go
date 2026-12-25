@@ -28,7 +28,7 @@ const usage = `Fret, self-hosted download manager
 
 Usage:
   fret serve [options]   opens the dock (web UI and API)
-  fret add <link>…       creates a shipment on a running Fret (fret add -h)
+  fret add <link|file>…  creates a shipment on a running Fret (fret add -h)
   fret status            shows the state of the dock
   fret healthcheck       checks that a local Fret answers (for Docker)
   fret version           shows the version
