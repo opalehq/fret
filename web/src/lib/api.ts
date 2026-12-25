@@ -90,6 +90,7 @@ export interface QueueSettings {
 	schedule: ScheduleWindow[];
 	storeAfter: number; // hours before a delivered shipment is stored, 0 = never
 	forgetAfter: number; // days before a stored shipment leaves the register, 0 = never
+	torrentsBy: 'forwarder' | 'client'; // who carries the torrents when both can
 }
 
 export interface EffectiveState {
@@ -120,6 +121,7 @@ export interface FileView {
 	debrid: string;
 	clientId: number; // client carrying it, 0 for a dock door
 	remoteId: string; // its id in that client, '' until the client has it
+	forwarderId: number; // account of the forwarder downloading this torrent, 0 otherwise
 	choosing: boolean; // held until its files are chosen
 	placed: '' | 'link' | 'copy' | 'move' | 'here'; // how a client's files got into the warehouse
 	status: Status;
@@ -299,6 +301,7 @@ export interface CarrierView {
 	hosts?: number;
 	credentials: Credentials;
 	folders?: boolean;
+	torrents?: boolean; // forwarder: also downloads torrents
 	accounts: AccountView[];
 }
 

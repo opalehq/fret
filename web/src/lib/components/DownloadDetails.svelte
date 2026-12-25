@@ -15,16 +15,19 @@
 	import { t, type Key } from '#lib/i18n/index.svelte.ts';
 	import ToneIcon from './ToneIcon.svelte';
 
-	// What is inside a download: its files and, for a torrent, its trackers and its peers, read in its client while the
+	// What is inside a download, or a torrent a forwarder holds until its files are chosen: its files and, for a torrent, its trackers and its peers, read in its client while the
 	// section is on screen.
 	let {
 		client,
-		download,
+		download = '',
+		forwarded,
 		locked = false,
 		ondepart
 	}: {
-		client: ClientView;
-		download: string;
+		client?: ClientView;
+		download?: string;
+		/** Instead of a client: the parcel of the torrent, and its forwarder. */
+		forwarded?: { parcel: number; name: string };
 		/** The files are stored already: they are shown, not chosen. */
 		locked?: boolean;
 		/** Set while the parcel waits for its files to be chosen: lets it leave. */
@@ -34,8 +37,8 @@
 	const REFRESH = 3000;
 	const MAX_ROWS = 100;
 	type Tab = 'files' | 'trackers' | 'peers';
-	const torrent = $derived(client.kind === 'torrent');
-	const tabs = $derived<Tab[]>(torrent ? ['files', 'trackers', 'peers'] : ['files']);
+	const torrent = $derived(client?.kind !== 'usenet');
+	const tabs = $derived<Tab[]>(client && torrent ? ['files', 'trackers', 'peers'] : ['files']);
 	// A usenet client only lists the files of what it has not finished: without any, nothing shows.
 	const title = $derived(t(torrent ? 'details.title' : 'details.titleNzb'));
 
@@ -49,11 +52,17 @@
 	let busy = $state(false);
 	let all = $state(false);
 
-	const name = $derived(clientName(client));
-	const base = $derived(`/clients/${client.id}/downloads/${encodeURIComponent(download)}`);
+	const name = $derived(forwarded?.name ?? (client ? clientName(client) : ''));
+	const base = $derived(
+		forwarded
+			? `/files/${forwarded.parcel}`
+			: `/clients/${client?.id}/downloads/${encodeURIComponent(download)}`
+	);
+	const list = $derived(forwarded ? 'contents' : 'files');
 
 	async function load() {
-		const asked = `${base}/${tab}`;
+		const from = () => `${base}/${tab === 'files' ? list : tab}`;
+		const asked = from();
 		const what = tab;
 		try {
 			const res = await api.get<{
@@ -61,14 +70,14 @@
 				trackers?: TrackerView[];
 				peers?: PeerView[];
 			}>(asked);
-			if (asked !== `${base}/${tab}`) return;
+			if (asked !== from()) return;
 			if (what === 'files') files = res.files ?? [];
 			else if (what === 'trackers') trackers = res.trackers ?? [];
 			else peers = res.peers ?? [];
 			gone = false;
 			unread = '';
 		} catch (err) {
-			if (asked !== `${base}/${tab}`) return;
+			if (asked !== from()) return;
 			gone = err instanceof ApiError && err.status === 404;
 			unread = err instanceof ApiError ? errorMessage(err) : t('error.generic');
 		}
@@ -117,7 +126,7 @@
 	const turn = (f: DownloadFile) => draft[f.index] ?? f.priority;
 	const chosen = $derived((files ?? []).filter((f) => turn(f) !== 'skip'));
 	const changes = $derived((files ?? []).filter((f) => turn(f) !== f.priority));
-	const weight = $derived(chosen.reduce((n, f) => n + f.size, 0));
+	const weight = $derived(chosen.reduce((n, f) => n + Math.max(0, f.size), 0));
 	const choosable = $derived(!locked && (files?.length ?? 0) > 1);
 
 	const take = (f: DownloadFile, on: boolean) =>
@@ -125,7 +134,7 @@
 	const takeAll = (on: boolean) => files?.forEach((f) => take(f, on));
 	const send = async () => {
 		if (changes.length)
-			await api.patch(`${base}/files`, {
+			await api.patch(`${base}/${list}`, {
 				files: changes.map((f) => ({ index: f.index, priority: turn(f) }))
 			});
 	};
@@ -197,7 +206,7 @@
 	}
 	function ban(p: PeerView) {
 		if (!confirm(t('details.banConfirm', { ip: p.ip, name }))) return;
-		void act(() => api.post(`/clients/${client.id}/peers/ban`, { ip: p.ip }));
+		void act(() => api.post(`/clients/${client?.id}/peers/ban`, { ip: p.ip }));
 	}
 	const cut = <T,>(list: T[]) => (all ? list : list.slice(0, MAX_ROWS));
 </script>
@@ -279,13 +288,16 @@
 											><span class="dir">{folder(f.path)}</span>{leaf(f.path)}</span
 										>
 										<span class="mono sub"
-											>{bytes(f.size)} · {out
-												? t('details.priority.skip')
-												: pct(f.progress * 100)}</span
+											>{[
+												f.size >= 0 ? bytes(f.size) : '',
+												out ? t('details.priority.skip') : client ? pct(f.progress * 100) : ''
+											]
+												.filter(Boolean)
+												.join(' · ')}</span
 										>
 									</span>
 								</label>
-								{#if choosable && torrent && !out}
+								{#if choosable && client && torrent && !out}
 									<select
 										class="input turn"
 										class:usual={turn(f) === 'normal'}

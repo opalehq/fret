@@ -309,7 +309,8 @@ export const en = {
 	'shipment.byClient': 'By {name}',
 	'shipment.noClient': 'No torrent client',
 	'shipment.noClientHint':
-		'Torrents travel with your own torrent client. Connect it once and Fret entrusts them to it.',
+		'Torrents travel with your own torrent client, or with AllDebrid or Real-Debrid. Connect one and Fret entrusts them to it.',
+	'shipment.torrentsBy': 'Torrents carried by',
 	'shipment.noUsenet': 'No usenet client',
 	'shipment.noUsenetHint':
 		'A .nzb travels with your own usenet client. Connect it once and Fret entrusts them to it.',
@@ -360,6 +361,7 @@ export const en = {
 	'parcel.deleteWithFiles': 'Delete with its files',
 	'parcel.removeClientConfirm':
 		'Delete {number}? It leaves {name} too. Its files stay on the disk.',
+	'parcel.removeForwarderConfirm': 'Delete {number}? Its torrent leaves {name} too.',
 	'parcel.removeClientFiles':
 		'Delete {number}, its download in {name} and its files? This cannot be undone.',
 	'parcel.torrentFile': '.torrent file',
@@ -411,6 +413,7 @@ export const en = {
 	'history.empty_folder': 'Empty consignment: nothing to carry',
 	'history.unfolded': 'Split from consignment {name}',
 	'history.entrusted': 'Entrusted to the client',
+	'history.forwarded': 'Entrusted to {name}',
 	'history.taken_over': 'Taken over from the client',
 	'history.storing': 'Storing in the warehouse',
 	'history.storing_failed': 'Storing failed',
@@ -659,6 +662,9 @@ export const en = {
 	'settings.doors': 'Dock doors',
 	'settings.segments': 'Segments per parcel',
 	'settings.segmentsHint': 'Parallel connections for a large parcel (1 to 16).',
+	'settings.torrentsRow': 'Torrents carried by',
+	'settings.torrentsHint':
+		'by default, when both are connected; each shipment can choose otherwise',
 	'settings.schedule': 'Dock hours',
 	'settings.scheduleHint':
 		'Weekly slots, in server time (TZ). A slot that ends before it starts runs past midnight.',

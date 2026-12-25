@@ -308,7 +308,8 @@ export const es = {
 	'shipment.byClient': 'Con {name}',
 	'shipment.noClient': 'Sin cliente de torrents',
 	'shipment.noClientHint':
-		'Los torrents viajan con tu propio cliente de torrents. Conéctalo una vez y Fret se los confiará.',
+		'Los torrents viajan con tu propio cliente de torrents, o con AllDebrid o Real-Debrid. Conecta uno y Fret se los confiará.',
+	'shipment.torrentsBy': 'Torrents confiados a',
 	'shipment.noUsenet': 'Sin cliente de usenet',
 	'shipment.noUsenetHint':
 		'Un .nzb viaja con tu propio cliente de usenet. Conéctalo una vez y Fret se los confiará.',
@@ -359,6 +360,7 @@ export const es = {
 	'parcel.deleteWithFiles': 'Eliminar con sus archivos',
 	'parcel.removeClientConfirm':
 		'¿Eliminar {number}? También sale de {name}. Sus archivos se quedan en el disco.',
+	'parcel.removeForwarderConfirm': '¿Eliminar {number}? Su torrent también sale de {name}.',
 	'parcel.removeClientFiles':
 		'¿Eliminar {number}, su descarga en {name} y sus archivos? No se puede deshacer.',
 	'parcel.torrentFile': 'Archivo .torrent',
@@ -410,6 +412,7 @@ export const es = {
 	'history.empty_folder': 'Grupaje vacío: nada que transportar',
 	'history.unfolded': 'Separado del grupaje {name}',
 	'history.entrusted': 'Confiado al cliente',
+	'history.forwarded': 'Confiado a {name}',
 	'history.taken_over': 'Tomado a cargo desde el cliente',
 	'history.storing': 'Guardando en el almacén',
 	'history.storing_failed': 'No se pudo guardar',
@@ -662,6 +665,9 @@ export const es = {
 	'settings.doors': 'Puertas del muelle',
 	'settings.segments': 'Segmentos por paquete',
 	'settings.segmentsHint': 'Conexiones paralelas para un paquete grande (1 a 16).',
+	'settings.torrentsRow': 'Torrents confiados al',
+	'settings.torrentsHint':
+		'por defecto, cuando ambos están conectados; cada envío puede elegir otra cosa',
 	'settings.schedule': 'Horarios del muelle',
 	'settings.scheduleHint':
 		'Franjas semanales, en hora del servidor (TZ). Una franja que termina antes de empezar pasa la medianoche.',

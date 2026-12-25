@@ -312,7 +312,8 @@ export const ru = {
 	'shipment.byClient': 'Через {name}',
 	'shipment.noClient': 'Нет торрент-клиента',
 	'shipment.noClientHint':
-		'Торренты едут с твоим собственным торрент-клиентом. Подключи его один раз, и Fret будет передавать их ему.',
+		'Торренты едут с твоим собственным торрент-клиентом либо через AllDebrid или Real-Debrid. Подключи что-то одно, и Fret будет передавать их туда.',
+	'shipment.torrentsBy': 'Торренты везёт',
 	'shipment.noUsenet': 'Нет клиента usenet',
 	'shipment.noUsenetHint':
 		'Файл .nzb едет с твоим собственным клиентом usenet. Подключи его один раз, и Fret будет передавать их ему.',
@@ -363,6 +364,7 @@ export const ru = {
 	'parcel.deleteWithFiles': 'Удалить вместе с файлами',
 	'parcel.removeClientConfirm':
 		'Удалить {number}? Посылка исчезнет и из {name}. Файлы останутся на диске.',
+	'parcel.removeForwarderConfirm': 'Удалить {number}? Торрент исчезнет и из {name}.',
 	'parcel.removeClientFiles': 'Удалить {number}, загрузку в {name} и файлы? Это нельзя отменить.',
 	'parcel.torrentFile': 'Файл .torrent',
 	'parcel.nzbFile': 'Файл .nzb',
@@ -413,6 +415,7 @@ export const ru = {
 	'history.empty_folder': 'Пустая сборная партия: нечего везти',
 	'history.unfolded': 'Выделена из сборной партии {name}',
 	'history.entrusted': 'Передана клиенту',
+	'history.forwarded': 'Передана: {name}',
 	'history.taken_over': 'Принята от клиента',
 	'history.storing': 'Размещение на складе',
 	'history.storing_failed': 'Разместить не удалось',
@@ -662,6 +665,9 @@ export const ru = {
 	'settings.doors': 'Ворота рампы',
 	'settings.segments': 'Сегменты на посылку',
 	'settings.segmentsHint': 'Параллельные соединения для большой посылки (от 1 до 16).',
+	'settings.torrentsRow': 'Торренты везёт',
+	'settings.torrentsHint':
+		'по умолчанию, когда подключены оба; для каждой отправки можно выбрать иначе',
 	'settings.schedule': 'Расписание рампы',
 	'settings.scheduleHint':
 		'Недельные окна, по времени сервера (TZ). Окно, которое заканчивается раньше начала, переходит через полночь.',

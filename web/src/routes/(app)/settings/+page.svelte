@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { torrentForwarders } from '#lib/carriers.svelte.ts';
+	import { clients } from '#lib/clients.svelte.ts';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -485,6 +487,20 @@
 					onchange={(v) => patchQueue({ open: v }, 'doors')}
 				/>
 				{@render hint(saved.open ? t('settings.dockOpenHint') : t('settings.dockClosedHint'))}
+				{#if torrentForwarders().length && clients.able('torrent').length}
+					<Line label={t('settings.torrentsRow')}>
+						<Choice
+							label={t('settings.torrentsRow')}
+							options={[
+								{ value: 'forwarder' as const, label: t('label.forwarder') },
+								{ value: 'client' as const, label: t('client.kind.torrent') }
+							]}
+							value={saved.torrentsBy}
+							onchoose={(by) => patchQueue({ torrentsBy: by }, 'doors')}
+						/>
+					</Line>
+					{@render hint(t('settings.torrentsHint'))}
+				{/if}
 			</div>
 		</section>
 
