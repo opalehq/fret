@@ -15,6 +15,8 @@ Without a torrent client, [AllDebrid or Real-Debrid](#through-a-forwarder) can d
 
 ## Connecting a client
 
+![The Carriers screen: two clients connected, and the sheet of the selected one with its version, its downloads and its matching folder](../screenshots/clients-dark.png)
+
 On the **Carriers** screen, under **Clients**, choose your program, fill in its **Address** (such as
 `http://192.168.1.10:8080`) and its credentials, then click **Connect**. Fret checks them at once.
 
