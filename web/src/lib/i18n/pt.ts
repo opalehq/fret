@@ -421,6 +421,16 @@ export const pt = {
 	'carrier.removeConfirm': 'Remover a conta {name}? A chave vai ser apagada do Fret.',
 	'carrier.help.alldebrid': 'Cria uma chave em alldebrid.com, na secção «API keys» da tua conta.',
 	'carrier.help.realdebrid': 'Token privado em real-debrid.com/apitoken.',
+	'carrier.help.debridlink': 'Chave API em debrid-link.com/webapp/apikey.',
+	'carrier.help.premiumize': 'Chave API em premiumize.me/account.',
+	'carrier.help.torbox':
+		'Chave API em torbox.app/settings. Por vezes, o TorBox tem de obter primeiro o ficheiro: a encomenda espera então na alfândega.',
+	'carrier.help.linksnappy': 'O teu nome de utilizador e palavra-passe LinkSnappy.',
+	'carrier.help.debriditalia': 'O teu nome de utilizador e palavra-passe DebridItalia.',
+	'carrier.help.get24':
+		'Segredo de uma integração API, criado em Settings, Apps em get24.org. A encomenda espera na alfândega enquanto o GeT24 prepara o ficheiro.',
+	'carrier.help.highway': 'O teu nome de utilizador e palavra-passe High-Way.me.',
+	'carrier.help.megadebrid': 'O teu nome de utilizador e palavra-passe Mega-Debrid.',
 	'carrier.help.1fichier':
 		'Chave API nas definições da tua conta 1fichier (só assinantes). Sem chave, o Fret usa o modo gratuito.',
 	'carrier.login': 'Nome de utilizador',

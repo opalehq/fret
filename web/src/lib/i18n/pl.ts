@@ -420,6 +420,16 @@ export const pl = {
 	'carrier.removeConfirm': 'Usunąć konto {name}? Klucz zostanie skasowany z Fret.',
 	'carrier.help.alldebrid': 'Utwórz klucz na alldebrid.com, w sekcji „API keys” swojego konta.',
 	'carrier.help.realdebrid': 'Prywatny token na real-debrid.com/apitoken.',
+	'carrier.help.debridlink': 'Klucz API na debrid-link.com/webapp/apikey.',
+	'carrier.help.premiumize': 'Klucz API na premiumize.me/account.',
+	'carrier.help.torbox':
+		'Klucz API na torbox.app/settings. TorBox czasem musi najpierw pobrać plik: paczka czeka wtedy na odprawie.',
+	'carrier.help.linksnappy': 'Twoja nazwa użytkownika i hasło LinkSnappy.',
+	'carrier.help.debriditalia': 'Twoja nazwa użytkownika i hasło DebridItalia.',
+	'carrier.help.get24':
+		'Sekret integracji API, utworzony w Settings, Apps na get24.org. Paczka czeka na odprawie, gdy GeT24 przygotowuje plik.',
+	'carrier.help.highway': 'Twoja nazwa użytkownika i hasło High-Way.me.',
+	'carrier.help.megadebrid': 'Twoja nazwa użytkownika i hasło Mega-Debrid.',
 	'carrier.help.1fichier':
 		'Klucz API w ustawieniach konta 1fichier (tylko subskrybenci). Bez klucza Fret używa trybu darmowego.',
 	'carrier.login': 'Nazwa użytkownika',

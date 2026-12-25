@@ -5,6 +5,14 @@
 | [Direct links](#direct-links) | Built in | None | | Segmented when the server allows it |
 | [AllDebrid](#alldebrid) | Forwarder | API key | | Not usable |
 | [Real-Debrid](#real-debrid) | Forwarder | API token | | Not usable |
+| [Debrid-Link](#debrid-link) | Forwarder | API key | | Not usable |
+| [Premiumize.me](#premiumizeme) | Forwarder | API key | | Not usable |
+| [TorBox](#torbox) | Forwarder | API key | | Not usable |
+| [LinkSnappy](#linksnappy) | Forwarder | User name and password | | Not usable |
+| [Mega-Debrid](#mega-debrid) | Forwarder | User name and password | | Not usable |
+| [DebridItalia](#debriditalia) | Forwarder | User name and password | | Not usable |
+| [GeT24](#get24) | Forwarder | API secret | | Not usable |
+| [High-Way.me](#high-wayme) | Forwarder | User name and password | | Not usable |
 | [1fichier](#1fichier) | Carrier | Optional API key | | 1 at a time, imposed wait, 1 segment |
 | [Rapidgator](#rapidgator) | Carrier | User name and password | | Not supported (captcha) |
 | [MEGA](#mega) | Carrier | None | Yes | 1 at a time, transfer quota per IP |
@@ -36,6 +44,54 @@ downloaded: it needs a carrier or a forwarder.
 - Unlocks the links of every hoster Real-Debrid supports, with the number of connections it allows per
   file.
 - Uses the official REST API 1.0.
+
+### Debrid-Link
+
+- **Account**: API key, at debrid-link.com/webapp/apikey.
+- Unlocks the links of the hosters Debrid-Link reports as up, with the number of connections it allows
+  per file.
+- Uses the official API v2.
+
+### Premiumize.me
+
+- **Account**: API key, at premiumize.me/account.
+- Unlocks the links Premiumize.me delivers at once. The services it only fetches into its cloud
+  (Rapidgator, for instance) are left to the next route.
+- Links protected by a password are not supported by its API.
+
+### TorBox
+
+- **Account**: API key, at torbox.app/settings, with a paid plan.
+- Uses its "web downloads": TorBox first fetches the file, unless it already has it. Meanwhile the parcel
+  is held at customs. The file also shows in your TorBox account.
+
+### LinkSnappy
+
+- **Account**: your user name and password.
+- LinkSnappy may first fetch the file; the parcel is then held at customs.
+
+### Mega-Debrid
+
+- **Account**: your user name and password. Each sign-in cancels the previous one of the API.
+- Links protected by a password are left to the next route.
+
+### DebridItalia
+
+- **Account**: your user name and password.
+- Unlocks the links of the hosters DebridItalia lists.
+
+### GeT24
+
+- **Account**: the secret of an API integration, created in **Settings**, **Apps** at get24.org. You can
+  revoke it there at any time.
+- Uses the official API v0, with the number of connections it allows per file. While GeT24 prepares a
+  file, the parcel is held at customs.
+- Links protected by a password are not supported by its API.
+
+### High-Way.me
+
+- **Account**: your user name and password.
+- High-Way.me may first fetch the file; the parcel is then held at customs.
 
 ## Carriers
 

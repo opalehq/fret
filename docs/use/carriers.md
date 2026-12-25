@@ -40,6 +40,14 @@ at once with the service, then every 12 hours.
 | --- | --- | --- |
 | AllDebrid | API key | alldebrid.com, your account, **API keys** section |
 | Real-Debrid | API token | real-debrid.com/apitoken |
+| Debrid-Link | API key | debrid-link.com/webapp/apikey |
+| Premiumize.me | API key | premiumize.me/account |
+| TorBox | API key | torbox.app/settings |
+| LinkSnappy | User name and password | Your LinkSnappy login |
+| Mega-Debrid | User name and password | Your Mega-Debrid login |
+| DebridItalia | User name and password | Your DebridItalia login |
+| GeT24 | API secret | get24.org, **Settings**, **Apps**: create an API integration |
+| High-Way.me | User name and password | Your High-Way.me login |
 | 1fichier | API key | Your account settings (subscribers only). Without a key: free mode. |
 | Rapidgator | User name and password | Your Rapidgator login. Without an account: see below. |
 | Pixeldrain | API key, optional | pixeldrain.com/user/api_keys. Without a key: free mode. |

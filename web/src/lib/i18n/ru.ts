@@ -421,6 +421,16 @@ export const ru = {
 	'carrier.removeConfirm': 'Удалить аккаунт {name}? Ключ будет стёрт из Fret.',
 	'carrier.help.alldebrid': 'Создай ключ на alldebrid.com, в разделе «API keys» своего аккаунта.',
 	'carrier.help.realdebrid': 'Личный токен на real-debrid.com/apitoken.',
+	'carrier.help.debridlink': 'Ключ API на debrid-link.com/webapp/apikey.',
+	'carrier.help.premiumize': 'Ключ API на premiumize.me/account.',
+	'carrier.help.torbox':
+		'Ключ API на torbox.app/settings. Иногда TorBox сначала сам загружает файл: посылка тогда ждёт на таможне.',
+	'carrier.help.linksnappy': 'Твои имя пользователя и пароль LinkSnappy.',
+	'carrier.help.debriditalia': 'Твои имя пользователя и пароль DebridItalia.',
+	'carrier.help.get24':
+		'Секрет интеграции API, созданной в Settings, Apps на get24.org. Посылка ждёт на таможне, пока GeT24 готовит файл.',
+	'carrier.help.highway': 'Твои имя пользователя и пароль High-Way.me.',
+	'carrier.help.megadebrid': 'Твои имя пользователя и пароль Mega-Debrid.',
 	'carrier.help.1fichier':
 		'Ключ API в настройках аккаунта 1fichier (только для подписчиков). Без ключа Fret работает в бесплатном режиме.',
 	'carrier.login': 'Имя пользователя',

@@ -23,14 +23,22 @@ import (
 	"github.com/opalehq/fret/internal/notify"
 	"github.com/opalehq/fret/internal/plugin"
 	"github.com/opalehq/fret/internal/plugin/alldebrid"
+	"github.com/opalehq/fret/internal/plugin/debriditalia"
+	"github.com/opalehq/fret/internal/plugin/debridlink"
 	"github.com/opalehq/fret/internal/plugin/dropbox"
+	"github.com/opalehq/fret/internal/plugin/get24"
 	"github.com/opalehq/fret/internal/plugin/googledrive"
+	"github.com/opalehq/fret/internal/plugin/highway"
+	"github.com/opalehq/fret/internal/plugin/linksnappy"
 	"github.com/opalehq/fret/internal/plugin/mediafire"
 	"github.com/opalehq/fret/internal/plugin/mega"
+	"github.com/opalehq/fret/internal/plugin/megadebrid"
 	"github.com/opalehq/fret/internal/plugin/onefichier"
 	"github.com/opalehq/fret/internal/plugin/pixeldrain"
+	"github.com/opalehq/fret/internal/plugin/premiumize"
 	"github.com/opalehq/fret/internal/plugin/rapidgator"
 	"github.com/opalehq/fret/internal/plugin/realdebrid"
+	"github.com/opalehq/fret/internal/plugin/torbox"
 	"github.com/opalehq/fret/internal/plugin/wetransfer"
 	"github.com/opalehq/fret/internal/queue"
 	"github.com/opalehq/fret/internal/secret"
@@ -74,7 +82,18 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 			pixeldrain.New(pluginWeb),
 			wetransfer.New(pluginWeb),
 		},
-		[]plugin.Debrid{alldebrid.New(pluginWeb), realdebrid.New(pluginWeb)},
+		[]plugin.Debrid{
+			alldebrid.New(pluginWeb),
+			realdebrid.New(pluginWeb),
+			debridlink.New(pluginWeb),
+			premiumize.New(pluginWeb),
+			torbox.New(pluginWeb),
+			linksnappy.New(pluginWeb),
+			megadebrid.New(pluginWeb),
+			debriditalia.New(pluginWeb),
+			get24.New(pluginWeb),
+			highway.New(pluginWeb),
+		},
 	)
 	accs := accounts.New(st, box, registry, log.With("component", "accounts"))
 	client := transfer.NewClient(ua)

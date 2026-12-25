@@ -79,6 +79,9 @@ An unclassified error counts as temporary. Error messages are shown to the user 
 **Reason**: write them in plain English and start with the service name (`"MEGA: transfer quota
 exceeded"`).
 
+The direct link is saved in the database and may appear in the logs: it must never hold the key or the
+password of an account. A service whose only download link carries them does not fit.
+
 ## Helpers
 
 - `plugin.Web` is an HTTP client with short timeouts and Fret's User-Agent. Its `Do` sends JSON or form

@@ -420,6 +420,16 @@ export const es = {
 	'carrier.help.alldebrid':
 		'Crea una clave en alldebrid.com, en la sección «API keys» de tu cuenta.',
 	'carrier.help.realdebrid': 'Token privado en real-debrid.com/apitoken.',
+	'carrier.help.debridlink': 'Clave de API en debrid-link.com/webapp/apikey.',
+	'carrier.help.premiumize': 'Clave de API en premiumize.me/account.',
+	'carrier.help.torbox':
+		'Clave de API en torbox.app/settings. A veces TorBox tiene que obtener antes el archivo: el paquete espera entonces en la aduana.',
+	'carrier.help.linksnappy': 'Tu usuario y contraseña de LinkSnappy.',
+	'carrier.help.debriditalia': 'Tu usuario y contraseña de DebridItalia.',
+	'carrier.help.get24':
+		'Secreto de una integración API, creado en Settings, Apps en get24.org. El paquete espera en la aduana mientras GeT24 prepara el archivo.',
+	'carrier.help.highway': 'Tu usuario y contraseña de High-Way.me.',
+	'carrier.help.megadebrid': 'Tu usuario y contraseña de Mega-Debrid.',
 	'carrier.help.1fichier':
 		'Clave de API en los ajustes de tu cuenta 1fichier (solo suscriptores). Sin clave, Fret usa el modo gratuito.',
 	'carrier.login': 'Usuario',
