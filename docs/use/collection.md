@@ -18,7 +18,8 @@ shipment:
   it.
 
 Fret answers the usual Click'n'Load requests: `/jdcheck.js` (detection), `/flash/add` (plain links) and
-`/flash/addcrypted2` (encrypted links).
+`/flash/addcrypted2` (encrypted links). Magnets among the links are kept when a
+[torrent client or a forwarder](torrents-usenet.md) can carry them.
 
 ## Making it reachable
 

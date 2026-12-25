@@ -1,17 +1,22 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import {
 		api,
 		ApiError,
 		type AccountView,
 		type CarrierView,
-		type CarriersResponse
+		type CarriersResponse,
+		type ClientView,
+		type DriverView
 	} from '#lib/api.ts';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 	import { errorMessage } from '#lib/errors.ts';
 	import { day, NONE } from '#lib/format.ts';
 	import { t, type Key } from '#lib/i18n/index.svelte.ts';
+	import { clientName, clients } from '#lib/clients.svelte.ts';
 	import CarrierPanel from '#lib/components/CarrierPanel.svelte';
+	import ClientPanel from '#lib/components/ClientPanel.svelte';
 	import ToneIcon from '#lib/components/ToneIcon.svelte';
 	import { useScene } from '#lib/scene.svelte.ts';
 	import { NO_FREE, noteCarriers, readyCount } from '#lib/carriers.svelte.ts';
@@ -156,9 +161,57 @@
 			facts: hosterFacts(c)
 		}))
 	);
-	let picked = $state<string | null>(null);
+	// The clients: those connected, then the programs Fret knows how to drive and has no client for.
+	type ClientRow = {
+		key: string;
+		client?: ClientView;
+		driver: DriverView;
+		stamp: string;
+		tone: 'ok' | 'ko' | 'dock' | 'notice';
+	};
+	function clientStamp(c?: ClientView): Pick<ClientRow, 'stamp' | 'tone'> {
+		const s = (id: string, tone: ClientRow['tone']) => ({
+			stamp: t(`client.${id}.stamp` as Key),
+			tone
+		});
+		if (!c) return s('none', 'dock');
+		if (!c.enabled) return s('disabled', 'dock');
+		switch (c.status) {
+			case 'ok':
+				return s('ok', 'ok');
+			case 'unreachable':
+				return s('unreachable', 'notice');
+			case 'refused':
+			case 'unsupported':
+				return s(c.status, 'ko');
+			default:
+				return s('unknown', 'dock');
+		}
+	}
+	const clientRows = $derived<ClientRow[]>([
+		...clients.list.map((client) => ({
+			key: `client-${client.driver}-${client.id}`,
+			client,
+			driver: { name: client.driver, title: client.title, kind: client.kind },
+			...clientStamp(client)
+		})),
+		...clients.drivers
+			.filter((d) => !clients.list.some((c) => c.driver === d.name))
+			.map((driver) => ({ key: `client-${driver.name}`, driver, ...clientStamp() }))
+	]);
+
+	// "?client=<kind>" opens a client: the new shipment sends here when a torrent or a .nzb has none.
+	const wanted = page.url.searchParams.get('client');
+	let picked = $state<string | null>(wanted === null ? null : 'client');
+	const pickedClient = $derived(
+		picked?.startsWith('client')
+			? (clientRows.find((r) => r.key === picked) ??
+					clientRows.find((r) => r.driver.kind === wanted) ??
+					clientRows.find((r) => r.key.startsWith(picked!)))
+			: undefined
+	);
 	const selected = $derived(
-		picked === 'direct'
+		picked === 'direct' || pickedClient
 			? null
 			: ([...debridRows, ...hosterRows].find((r) => r.c.name === picked) ??
 					debridRows[0] ??
@@ -186,7 +239,16 @@
 <svelte:head><title>{t('nav.carriers')} · Fret</title></svelte:head>
 
 {#snippet stage()}
-	{#if selected}
+	{#if pickedClient}
+		{#key pickedClient.key}
+			<ClientPanel
+				client={pickedClient.client}
+				driver={pickedClient.driver}
+				stamp={pickedClient.stamp}
+				tone={pickedClient.tone}
+			/>
+		{/key}
+	{:else if selected}
 		{#key selected.c.name}
 			<CarrierPanel
 				carrier={selected.c}
@@ -247,6 +309,29 @@
 		</h2>
 		{@render list(debridRows)}
 	</section>
+
+	{#if clientRows.length}
+		<section aria-labelledby="h-cli">
+			<h2 class="caps head" id="h-cli">
+				<span>{t('client.title')}</span><span class="hint">{t('client.hint')}</span>
+			</h2>
+			{#each clientRows as r (r.key)}
+				<button
+					class="row"
+					class:selected={pickedClient?.key === r.key}
+					type="button"
+					aria-pressed={pickedClient?.key === r.key}
+					onclick={() => (picked = r.key)}
+				>
+					<span class="main">
+						<span class="name">{r.client ? clientName(r.client) : r.driver.title}</span>
+						<span class="sub">{t(`client.kind.${r.driver.kind}` as Key)}</span>
+					</span>
+					<span class="state tone-{r.tone}"><ToneIcon tone={r.tone} />{r.stamp}</span>
+				</button>
+			{/each}
+		</section>
+	{/if}
 
 	<section aria-labelledby="h-car">
 		<h2 class="caps head" id="h-car">

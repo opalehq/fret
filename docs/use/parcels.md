@@ -37,6 +37,10 @@ The buttons, under the shipment, depend on the status of the parcel:
 
 A shipment left without any parcel disappears.
 
+A parcel entrusted to a client also shows its files, and a torrent its trackers and peers:
+see [Torrents and usenet](torrents-usenet.md#following-a-download). What **Delete** does in the client is
+in [Deleting](torrents-usenet.md#deleting).
+
 ### Unpacking pending
 
 When an archive could not be unpacked (missing password, missing volume), the page shows **Unpacking

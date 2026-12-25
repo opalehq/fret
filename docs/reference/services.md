@@ -5,6 +5,10 @@
 | [Direct links](#direct-links) | Built in | None | | Segmented when the server allows it |
 | [AllDebrid](#alldebrid) | Forwarder | API key | | Not usable |
 | [Real-Debrid](#real-debrid) | Forwarder | API token | | Not usable |
+| [qBittorrent](#qbittorrent) | Client | User name and password, or API key | | |
+| [Transmission](#transmission) | Client | User name and password, if it has them | | |
+| [SABnzbd](#sabnzbd) | Client | API key | | |
+| [NZBGet](#nzbget) | Client | User name and password | | |
 | [1fichier](#1fichier) | Carrier | Optional API key | | 1 at a time, imposed wait, 1 segment |
 | [Rapidgator](#rapidgator) | Carrier | User name and password | | Not supported (captcha) |
 | [MEGA](#mega) | Carrier | None | Yes | 1 at a time, transfer quota per IP |
@@ -28,6 +32,7 @@ downloaded: it needs a carrier or a forwarder.
 
 - **Account**: API key, created on alldebrid.com in the **API keys** section of your account.
 - Unlocks the links of every hoster AllDebrid supports; their list is refreshed every 6 hours.
+- Downloads [torrents](../use/torrents-usenet.md#through-a-forwarder): magnets and `.torrent` files.
 - Uses the official API v4.
 
 ### Real-Debrid
@@ -35,7 +40,36 @@ downloaded: it needs a carrier or a forwarder.
 - **Account**: API token, at real-debrid.com/apitoken.
 - Unlocks the links of every hoster Real-Debrid supports, with the number of connections it allows per
   file.
+- Downloads [torrents](../use/torrents-usenet.md#through-a-forwarder): magnets and `.torrent` files.
 - Uses the official REST API 1.0.
+
+## Clients
+
+Your own programs, driven by Fret: see [Torrents and usenet](../use/torrents-usenet.md).
+
+### qBittorrent
+
+- **Version**: 5.0 or later, with its Web interface turned on.
+- **Carries**: magnets and `.torrent` files.
+
+### Transmission
+
+- **Version**: 4.0.1 or later, with its remote access turned on. In 4.0.0, a magnet stops by itself once its
+  files are known.
+- **Carries**: magnets and `.torrent` files.
+- **Not offered by Transmission**: adding or banning a peer. Its files have two priorities, normal and high.
+
+### SABnzbd
+
+- **Version**: 4.0 or later.
+- **Carries**: `.nzb` files.
+
+### NZBGet
+
+- **Version**: 24.3 or later, from [nzbget.com](https://nzbget.com). Older ones can damage files: 24.0 says it has
+  repaired some that are still broken.
+- **Carries**: `.nzb` files.
+- **Files of a download**: only those it still has to receive are listed.
 
 ## Carriers
 
@@ -105,5 +139,5 @@ downloaded: it needs a carrier or a forwarder.
 
 ## Not supported
 
-Torrents and magnet links, captchas, and hosters without a carrier unless a forwarder supports them.
+Captchas, and hosters without a carrier unless a forwarder supports them.
 New carriers and forwarders are welcome: see [Writing a plugin](../contribute/plugins.md).

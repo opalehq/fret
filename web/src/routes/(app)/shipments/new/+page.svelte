@@ -8,6 +8,7 @@
 		type Aisle,
 		type AisleSettings,
 		type CheckResult,
+		type ClientView,
 		type FileView,
 		type PackageView
 	} from '#lib/api.ts';
@@ -17,8 +18,11 @@
 	import { priorityHint, priorityIds, priorityLabel, type Priority } from '#lib/statuses.ts';
 	import { errorMessage } from '#lib/errors.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import { carrierTitle } from '#lib/carriers.svelte.ts';
+	import { carrierTitle, torrentForwarders } from '#lib/carriers.svelte.ts';
+	import { clientName, clients } from '#lib/clients.svelte.ts';
+	import { queue } from '#lib/queue.svelte.ts';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
+	import ToneIcon from '#lib/components/ToneIcon.svelte';
 	import ParcelScene from '#lib/components/ParcelScene.svelte';
 
 	let text = $state('');
@@ -47,9 +51,86 @@
 		url: string;
 		name: string;
 		host: string;
+		/** What carries it, instead of a carrier: a client of this kind, or a forwarder for a torrent. */
+		by?: Kind;
+		file?: boolean;
 	}
 
-	// Same rule as the server (queue.ParseLinks): http(s) links, no duplicates, the rest is ignored.
+	// Torrents and .nzb files travel with a client of their kind, torrents with a forwarder too: the default
+	// one, or the one picked here.
+	interface Hand {
+		id: number;
+		name: string;
+		forwarder: boolean;
+	}
+	const key = (h: Hand) => (h.forwarder ? 'f' : 'c') + h.id;
+	type Kind = ClientView['kind'];
+	const kinds: Kind[] = ['torrent', 'usenet'];
+	let choice = $state<Partial<Record<Kind, string>>>({});
+	const byClient = (kind: Kind): Hand[] =>
+		clients.able(kind).map((c) => ({ id: c.id, name: clientName(c), forwarder: false }));
+	const able = $derived.by(() => {
+		const own = byClient('torrent');
+		const forwarders = torrentForwarders().map((f) => ({ ...f, forwarder: true }));
+		const clientFirst = queue.state?.settings.torrentsBy === 'client';
+		return {
+			torrent: clientFirst ? [...own, ...forwarders] : [...forwarders, ...own],
+			usenet: byClient('usenet')
+		};
+	});
+	const carrier = (kind: Kind) => able[kind].find((h) => key(h) === choice[kind]) ?? able[kind][0];
+	const has = (kind: Kind) => items.some((l) => l.by === kind);
+
+	// The .torrent and .nzb files added to the shipment, kept as base64 until they are sent.
+	interface Attached {
+		key: string;
+		name: string;
+		by: Kind;
+		data: string;
+	}
+	let attached = $state<Attached[]>([]);
+	const extension = (by: Kind) => (by === 'usenet' ? '.nzb' : '.torrent');
+	let picker = $state<HTMLInputElement>();
+	let dragging = $state(false);
+	let choose = $state(false); // the files of the torrents are chosen before they leave
+
+	const readBase64 = (f: File) =>
+		new Promise<string>((done, fail) => {
+			const r = new FileReader();
+			r.onload = () => done(String(r.result).replace(/^[^,]*,/, ''));
+			r.onerror = () => fail(r.error);
+			r.readAsDataURL(f);
+		});
+	async function attach(list: FileList | null | undefined) {
+		error = '';
+		for (const f of list ?? []) {
+			const [, stem, ext] = /^(.*)\.(torrent|nzb)$/i.exec(f.name) ?? [];
+			if (!ext) {
+				error = t('shipment.badTorrent', { name: f.name });
+				continue;
+			}
+			const key = `${f.name}:${f.size}:${f.lastModified}`;
+			if (attached.some((x) => x.key === key)) continue;
+			const by = ext.toLowerCase() === 'nzb' ? 'usenet' : 'torrent';
+			attached.push({ key, name: stem, by, data: await readBase64(f) });
+		}
+		if (picker) picker.value = '';
+	}
+	const carriesFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+	function onDrag(e: DragEvent) {
+		if (!carriesFiles(e)) return;
+		e.preventDefault();
+		dragging = true;
+	}
+	function onDrop(e: DragEvent) {
+		if (!carriesFiles(e)) return;
+		e.preventDefault();
+		dragging = false;
+		void attach(e.dataTransfer?.files);
+	}
+
+	// Same rule as the server (queue.ParseLinks): http(s) links and magnets, no duplicates, the rest
+	// is ignored.
 	const parsed = $derived.by(() => {
 		const links: Parsed[] = [];
 		// Variables local to the computation: no reactivity needed.
@@ -62,6 +143,13 @@
 				u = new URL(tok);
 			} catch {
 				ignored++;
+				continue;
+			}
+			if (u.protocol === 'magnet:') {
+				if (seen.has(tok)) continue;
+				seen.add(tok);
+				const name = u.searchParams.get('dn')?.trim() || t('shipment.magnet');
+				links.push({ url: tok, name, host: '', by: 'torrent' });
 				continue;
 			}
 			if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.hostname) {
@@ -81,6 +169,14 @@
 		return { links, ignored };
 	});
 
+	// Everything the shipment is made of, the files last as they came.
+	const items = $derived<Parsed[]>([
+		...parsed.links,
+		...attached.map((f) => ({ url: f.key, name: f.name, host: '', by: f.by, file: true }))
+	]);
+	// Without a client of their kind, they cannot leave.
+	const stranded = $derived(items.filter((l) => l.by && !carrier(l.by)));
+
 	// Links are checked with the carriers 0.7 s after the last keystroke.
 
 	let checks = $state(new Map<string, CheckResult>());
@@ -88,7 +184,10 @@
 	let checkTimer: ReturnType<typeof setTimeout> | undefined;
 	let checkSeq = 0;
 	$effect(() => {
-		const urls = parsed.links.map((l) => l.url).filter((u) => !checks.has(u));
+		const urls = parsed.links
+			.filter((l) => !l.by)
+			.map((l) => l.url)
+			.filter((u) => !checks.has(u));
 		clearTimeout(checkTimer);
 		if (!urls.length) return;
 		checkTimer = setTimeout(async () => {
@@ -112,7 +211,9 @@
 	});
 
 	const offline = $derived(parsed.links.filter((l) => checks.get(l.url)?.online === 'offline'));
-	const sendable = $derived(parsed.links.filter((l) => checks.get(l.url)?.online !== 'offline'));
+	const sendable = $derived(
+		items.filter((l) => (l.by ? !!carrier(l.by) : checks.get(l.url)?.online !== 'offline'))
+	);
 	const totalSize = $derived(
 		sendable.reduce((n, l) => {
 			const s = checks.get(l.url)?.size ?? -1;
@@ -121,11 +222,17 @@
 	);
 	const count = $derived(sendable.length);
 	const hosts = $derived([
-		...new Set(parsed.links.map((l) => carrierTitle(checks.get(l.url)?.hoster || l.host)))
+		...new Set(
+			items
+				.filter((l) => !l.by || carrier(l.by))
+				.map((l) =>
+					l.by ? carrier(l.by)!.name : carrierTitle(checks.get(l.url)?.hoster || l.host)
+				)
+		)
 	]);
 	const defaultName = $derived(
 		count === 1
-			? parsed.links[0].name
+			? sendable[0].name
 			: count > 1
 				? t('shipment.defaultName', { n: count })
 				: t('shipment.new')
@@ -136,6 +243,7 @@
 		if (!count) return;
 		busy = true;
 		error = '';
+		const hands = kinds.filter(has).flatMap((k) => carrier(k) ?? []);
 		try {
 			await api.post<PackageView>('/packages', {
 				name,
@@ -144,7 +252,17 @@
 				aisle: aisle?.name ?? '',
 				priority,
 				password,
-				links: sendable.map((l) => l.url)
+				links: sendable.filter((l) => !l.file).map((l) => l.url),
+				...(sendable.some((l) => l.by)
+					? {
+							clients: hands.filter((h) => !h.forwarder).map((h) => h.id),
+							forwarder: hands.find((h) => h.forwarder)?.id,
+							choose,
+							files: attached
+								.filter((f) => carrier(f.by))
+								.map((f) => ({ name: f.name + extension(f.by), data: f.data }))
+						}
+					: {})
 			});
 			await goto(resolve('/(app)'));
 		} catch (err) {
@@ -157,7 +275,7 @@
 	// The line above the title: what the paste gave.
 	const kicker = $derived(
 		[
-			t('shipment.detected', { n: parsed.links.length }),
+			t('shipment.detected', { n: items.length }),
 			parsed.ignored ? t('shipment.ignored', { n: parsed.ignored }) : '',
 			checking ? t('common.checking') : ''
 		]
@@ -250,35 +368,72 @@
 	subtitle={t('shipment.subtitle')}
 />
 
-<form class="ship" onsubmit={ship}>
+<form
+	class="ship"
+	onsubmit={ship}
+	ondragover={onDrag}
+	ondragleave={() => (dragging = false)}
+	ondrop={onDrop}
+>
 	<section>
 		<label class="caps head" for="links">{t('shipment.linksLabel')}</label>
 		<!-- svelte-ignore a11y_autofocus -->
 		<textarea
 			id="links"
 			class="input"
+			class:dragging
 			bind:value={text}
 			onkeydown={onKey}
 			autofocus
 			spellcheck="false"
-			placeholder="https://example.com/file.zip&#10;https://example.com/other-file.iso"></textarea>
+			placeholder="https://example.com/file.zip&#10;magnet:?xt=urn:btih:…"></textarea>
+		<div class="add">
+			<input
+				class="sr-only"
+				type="file"
+				accept=".torrent,.nzb,application/x-bittorrent,application/x-nzb"
+				multiple
+				tabindex="-1"
+				aria-hidden="true"
+				bind:this={picker}
+				onchange={(e) => attach(e.currentTarget.files)}
+			/>
+			<button class="btn btn-sm" type="button" onclick={() => picker?.click()}
+				>{t('shipment.addTorrent')}</button
+			>
+			{#if dragging}<span class="hint">{t('shipment.dropTorrent')}</span>{/if}
+		</div>
 
-		{#if parsed.links.length}
+		{#if items.length}
 			<div class="rows">
-				{#each parsed.links as l (l.url)}
+				{#each items as l (l.url)}
 					{@const c = checks.get(l.url)}
 					<div class="row" title={c?.note || l.url}>
 						<span class="tag" aria-hidden="true"><i></i><i class="bars"></i></span>
 						<span class="main">
 							<span class="name">{c?.name || l.name}</span>
 							<span class="mono sub"
-								>{carrierTitle(c?.hoster || l.host)}{c && c.size > 0
+								>{l.by
+									? l.file
+										? extension(l.by)
+										: 'magnet'
+									: carrierTitle(c?.hoster || l.host)}{c && c.size > 0
 									? ` · ${bytes(c.size)}`
 									: ''}</span
 							>
 						</span>
 						<span class="state">
-							{#if !c}
+							{#if l.by && carrier(l.by)}
+								<span class="mono wait"
+									>{t('shipment.byClient', { name: carrier(l.by)!.name })}</span
+								>
+							{:else if l.by}
+								<span class="ko"
+									><ToneIcon tone="ko" />{t(
+										l.by === 'usenet' ? 'shipment.noUsenet' : 'shipment.noClient'
+									)}</span
+								>
+							{:else if !c}
 								<span class="mono wait">{t('common.checking')}</span>
 							{:else if c.online === 'online'}
 								<span class="ok">
@@ -315,9 +470,48 @@
 								<span class="mono wait">{t('shipment.unknown')}</span>
 							{/if}
 						</span>
+						{#if l.file}
+							<button
+								class="btn btn-sm btn-ghost out"
+								type="button"
+								aria-label={t('shipment.removeItem', { name: l.name })}
+								title={t('shipment.removeItem', { name: l.name })}
+								onclick={() => (attached = attached.filter((f) => f.key !== l.url))}
+								><svg
+									width="14"
+									height="14"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.8"
+									stroke-linecap="round"
+									aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg
+								></button
+							>
+						{/if}
 					</div>
 				{/each}
 			</div>
+		{/if}
+		{#if able.torrent.length && has('torrent')}
+			<label class="choose">
+				<input type="checkbox" bind:checked={choose} aria-describedby="choose-hint" />
+				<span
+					>{t('shipment.choose')}<span class="hint" id="choose-hint"
+						>{t('shipment.chooseHint')}</span
+					></span
+				>
+			</label>
+		{/if}
+		{#if clients.loaded}
+			{#each kinds.filter((k) => stranded.some((l) => l.by === k)) as kind (kind)}
+				<div class="connect">
+					<p>{t(kind === 'usenet' ? 'shipment.noUsenetHint' : 'shipment.noClientHint')}</p>
+					<a class="btn btn-sm" href="{resolve('/(app)/carriers')}?client={kind}"
+						>{t('shipment.connectClient')}</a
+					>
+				</div>
+			{/each}
 		{/if}
 	</section>
 
@@ -358,6 +552,25 @@
 						: t('shipment.dirHint')}</span
 			>
 		</div>
+		{#each kinds.filter((k) => able[k].length > 1 && has(k)) as kind (kind)}
+			<div class="field">
+				<label for="client-{kind}"
+					>{able[kind].some((h) => h.forwarder)
+						? t('shipment.torrentsBy')
+						: t(`client.kind.${kind}`)}</label
+				>
+				<select
+					id="client-{kind}"
+					class="input"
+					value={key(carrier(kind)!)}
+					onchange={(e) => (choice[kind] = e.currentTarget.value)}
+				>
+					{#each able[kind] as h (key(h))}
+						<option value={key(h)}>{h.name}</option>
+					{/each}
+				</select>
+			</div>
+		{/each}
 		<div class="field">
 			<label for="password">{t('common.password')}</label>
 			<input
@@ -404,6 +617,9 @@
 					: t('shipment.ship')}<kbd>{mac ? '⌘↵' : 'Ctrl ↵'}</kbd>
 		</button>
 		<a class="btn" href={resolve('/(app)')}>{t('common.cancel')}</a>
+		{#if stranded.length && count}
+			<span class="foot">{t('shipment.left', { n: stranded.length })}.</span>
+		{/if}
 		{#if offline.length}
 			<span class="foot">{t('shipment.dropped', { n: offline.length })}.</span>
 		{/if}
@@ -436,6 +652,62 @@
 		font-family: var(--font-mono);
 		font-size: 13px;
 		line-height: 20px;
+	}
+	textarea.dragging {
+		border-color: var(--accent);
+	}
+	.add {
+		margin-top: 10px;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.add .hint {
+		font-size: 13px;
+		color: var(--text-2);
+	}
+	.out {
+		margin: 0 -8px 0 -6px;
+		padding: 0 8px;
+	}
+	.choose {
+		display: flex;
+		gap: 12px;
+		margin-top: 14px;
+		padding: 0 14px;
+		font-size: 15px;
+		line-height: 20px;
+		cursor: pointer;
+	}
+	.choose input {
+		flex: none;
+		width: 18px;
+		height: 18px;
+		margin: 1px 0 0;
+		accent-color: var(--accent);
+	}
+	.choose .hint {
+		display: block;
+		font-size: 13px;
+		line-height: 18px;
+		color: var(--text-2);
+	}
+	.connect {
+		margin-top: 10px;
+		padding: 0 14px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 24px;
+		flex-wrap: wrap;
+	}
+	.connect p {
+		flex: 1 1 300px;
+		margin: 0;
+		max-width: 56ch;
+		font-size: 14px;
+		line-height: 20px;
+		color: var(--text-2);
 	}
 	.rows {
 		margin-top: 10px;

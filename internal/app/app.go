@@ -18,6 +18,11 @@ import (
 	"github.com/opalehq/fret/internal/auth"
 	"github.com/opalehq/fret/internal/carriers"
 	"github.com/opalehq/fret/internal/clicknload"
+	"github.com/opalehq/fret/internal/clients"
+	"github.com/opalehq/fret/internal/clients/nzbget"
+	"github.com/opalehq/fret/internal/clients/qbittorrent"
+	"github.com/opalehq/fret/internal/clients/sabnzbd"
+	"github.com/opalehq/fret/internal/clients/transmission"
 	"github.com/opalehq/fret/internal/config"
 	"github.com/opalehq/fret/internal/events"
 	"github.com/opalehq/fret/internal/notify"
@@ -83,6 +88,13 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	if err != nil {
 		return err
 	}
+	remote, err := clients.New(ctx, clients.Options{
+		Store: st, Box: box, Bus: bus, Log: log.With("component", "clients"),
+		Drivers: []clients.Driver{qbittorrent.New(ua), transmission.New(ua), sabnzbd.New(ua), nzbget.New(ua)},
+	})
+	if err != nil {
+		return err
+	}
 	q, err := queue.New(ctx, queue.Options{
 		Store:       st,
 		Bus:         bus,
@@ -91,6 +103,8 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 		Resolver:    resolver,
 		DownloadDir: cfg.DownloadDir,
 		Notifier:    notifier,
+		Clients:     remote,
+		Forwarders:  resolver.Torrents(),
 	})
 	if err != nil {
 		return err
@@ -107,6 +121,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 		Notify:      notifier,
 		Accounts:    accs,
 		Carriers:    resolver,
+		Clients:     remote,
 		Auth:        auth.New(st),
 		AuthMode:    cfg.Auth,
 		Bus:         bus,
@@ -136,6 +151,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	go srv.RunPurge(purgeCtx)
 	go accs.Run(purgeCtx)
 	go notifier.Run(purgeCtx)
+	go remote.Run(purgeCtx)
 	go func() {
 		if err := collect.Run(purgeCtx, cfg.CollectAddr); err != nil {
 			// Port taken (JDownloader, pyLoad…): Fret runs without collection.

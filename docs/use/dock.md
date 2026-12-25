@@ -9,7 +9,8 @@ live; there is nothing to refresh.
 
 The title says what matters on the dock right now, in two tones: "4 parcels" then "in transit." (or
 "at the dock.", "delivered.", "returned."). Under it, a line gives the total speed, the free doors
-and the expected time of the last arrival.
+and the expected time of the last arrival among the parcels in transit. Torrents and usenet count in the
+speed and the time; the gauge only limits the doors.
 
 Above the title, a line of capitals sums up the state of the dock:
 
@@ -38,6 +39,9 @@ Some carriers also limit how many parcels they accept at once **without a subscr
 time for free 1fichier and MEGA, for instance. Their other parcels wait for their turn without
 blocking the rest of the dock. A forwarder or a premium account that covers the carrier lifts this
 limit. See [Carriers and forwarders](carriers.md#doors-per-carrier).
+
+Parcels entrusted to [a client](torrents-usenet.md) or a forwarder's torrents take no door: they
+are listed under **In transit**.
 
 ## The lists
 

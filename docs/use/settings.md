@@ -28,6 +28,9 @@ The **gauge** is the maximum total speed of the dock, shared by every transfer. 
   until it restarts.
 - **Dock open**: when off, no parcel leaves and the parcels in transit go back to the dock with their
   progress. Same as **Close the dock** under the lists of the dock.
+- **Torrents carried by**: shown when both a torrent client and a forwarder are connected. Who takes the
+  torrents by default; each shipment can choose otherwise. See
+  [Torrents and usenet](torrents-usenet.md#through-a-forwarder).
 
 ## Dock hours
 

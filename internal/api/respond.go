@@ -9,7 +9,10 @@ import (
 	"net/http"
 )
 
-const maxBodySize = 1 << 20 // 1 MiB: plenty for a list of links
+const (
+	maxBodySize    = 1 << 20  // 1 MiB: plenty for a list of links
+	maxPackageSize = 64 << 20 // a shipment may bring .torrent and .nzb files
+)
 
 // apiError is the API's single error format: {"error": {"code": "...", "message": "..."}}.
 type apiError struct {
@@ -49,7 +52,11 @@ func (s *Server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 
 // decodeJSON reads a strict JSON body (unknown fields refused, size limited).
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
-	r.Body = http.MaxBytesReader(w, r.Body, maxBodySize)
+	return decodeLarge(w, r, dst, maxBodySize)
+}
+
+func decodeLarge(w http.ResponseWriter, r *http.Request, dst any, limit int64) error {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {

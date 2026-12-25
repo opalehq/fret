@@ -146,7 +146,7 @@ func TestStatisticsOutliveTheShipment(t *testing.T) {
 	h.waitStatus(p.Files[1].ID, core.StatusOffline)
 	dup := h.add("", o.url("a.bin"))
 	h.waitStatus(dup.Files[0].ID, core.StatusDuplicate)
-	if err := h.m.DeletePackage(ctx, p.ID); err != nil {
+	if err := h.m.DeletePackage(ctx, p.ID, FateDefault); err != nil {
 		t.Fatal(err)
 	}
 	s, err := h.m.Statistics(ctx, StatsMonth)

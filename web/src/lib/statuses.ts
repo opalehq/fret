@@ -66,10 +66,19 @@ export function stageOf(f: { status: Status; unpacked?: boolean }): Stage {
 	}
 }
 
-/** Does the file occupy a dock door? */
+/** Is the parcel on its way? */
 export function isActive(s: Status): boolean {
 	return s === 'resolving' || s === 'waiting' || s === 'downloading' || s === 'verifying';
 }
+
+type Carried = { clientId: number; forwarderId: number };
+
+/** Is it in other hands than the dock's: a client, or a forwarder downloading a torrent? */
+export const entrusted = (f: Carried): boolean => !!(f.clientId || f.forwarderId);
+
+/** Is it at a dock door? An entrusted parcel travels without one. */
+export const atDoor = (f: { status: Status } & Carried): boolean =>
+	!entrusted(f) && isActive(f.status);
 
 export const canPause = (s: Status) =>
 	s === 'queued' || s === 'retrying' || s === 'waiting' || isActive(s);

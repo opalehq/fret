@@ -118,15 +118,16 @@ func (m *Manager) runUnpacker(ctx context.Context) {
 			return
 		case req := <-m.unpackQueue:
 			if req.force || m.UnpackSettings().Auto {
-				m.unpackPackage(ctx, req.pkgID)
+				m.unpackPackage(ctx, req.pkgID, req.force)
 			}
 			m.release(req.pkgID)
 		}
 	}
 }
 
-// unpackPackage unpacks the complete archives of a package.
-func (m *Manager) unpackPackage(ctx context.Context, pkgID int64) {
+// unpackPackage unpacks the complete archives of a package. Usenet clients unpack by themselves: the
+// archives they leave are only unpacked on request.
+func (m *Manager) unpackPackage(ctx context.Context, pkgID int64, force bool) {
 	pkg, err := m.st.GetPackage(ctx, pkgID)
 	if err != nil {
 		return // package deleted meanwhile
@@ -141,6 +142,13 @@ func (m *Manager) unpackPackage(ctx context.Context, pkgID int64) {
 	var subdirs []string
 	for _, f := range files {
 		if f.Name == "" {
+			continue
+		}
+		if f.ClientID > 0 {
+			if core.Status(f.Status) == core.StatusFinished && f.Archives > 0 && f.Unpacked == 0 && f.UnpackError == "" &&
+				(force || f.Placed != placedMove) && ctx.Err() == nil {
+				m.unpackEntrusted(ctx, pkg, f)
+			}
 			continue
 		}
 		if byName[f.Subdir] == nil {
@@ -194,27 +202,7 @@ func (m *Manager) unpackSet(ctx context.Context, pkg db.Package, subdir string, 
 	}
 
 	dir := filepath.Join(m.root, filepath.FromSlash(pkg.DestDir), filepath.FromSlash(subdir))
-	settings := m.UnpackSettings()
-	passwords := []string{pkg.Password}
-	for _, p := range settings.Passwords {
-		if p != pkg.Password {
-			passwords = append(passwords, p)
-		}
-	}
-	if pkg.Password != "" {
-		passwords = append(passwords, "")
-	}
-
-	var (
-		res unpack.Result
-		err error
-	)
-	for _, pw := range passwords {
-		res, err = unpack.Extract(ctx, set, dir, dir, pw, nil)
-		if !errors.Is(err, unpack.ErrPassword) {
-			break
-		}
-	}
+	res, err := m.extract(ctx, pkg, set, dir)
 
 	now := m.now().Unix()
 	switch {
@@ -231,7 +219,7 @@ func (m *Manager) unpackSet(ctx context.Context, pkg db.Package, subdir string, 
 			_ = m.st.SetFileUnpack(bg, db.SetFileUnpackParams{Unpacked: 1, UpdatedAt: now, ID: f.ID})
 			_ = m.transition(bg, f.ID, core.StatusFinished, ev, update{})
 		}
-		if settings.DeleteArchives {
+		if m.UnpackSettings().DeleteArchives {
 			for _, f := range vols {
 				if rerr := os.Remove(filepath.Join(dir, f.Name)); rerr == nil {
 					ev := msg("cartons", "Boxes discarded")
@@ -255,6 +243,26 @@ func (m *Manager) unpackSet(ctx context.Context, pkg db.Package, subdir string, 
 		}
 		m.log.Warn("unpacking failed", "archive", set.First, "err", err)
 	}
+}
+
+// extract unpacks an archive where it is, trying the password of the package, then the known ones.
+func (m *Manager) extract(ctx context.Context, pkg db.Package, set unpack.Set, dir string) (res unpack.Result, err error) {
+	passwords := []string{pkg.Password}
+	for _, p := range m.UnpackSettings().Passwords {
+		if p != pkg.Password {
+			passwords = append(passwords, p)
+		}
+	}
+	if pkg.Password != "" {
+		passwords = append(passwords, "")
+	}
+	for _, pw := range passwords {
+		res, err = unpack.Extract(ctx, set, dir, dir, pw, nil)
+		if !errors.Is(err, unpack.ErrPassword) {
+			break
+		}
+	}
+	return res, err
 }
 
 func unpackReason(err error) string {

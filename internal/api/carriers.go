@@ -50,7 +50,8 @@ type carrierView struct {
 	Hosts     int      `json:"hosts,omitempty"` // forwarder: known supported domains
 	// Credentials: what an account is made of (key, login_password, login_key), or none.
 	Credentials plugin.Credentials `json:"credentials"`
-	Folders     bool               `json:"folders,omitempty"` // carrier: also opens folder links
+	Folders     bool               `json:"folders,omitempty"`  // carrier: also opens folder links
+	Torrents    bool               `json:"torrents,omitempty"` // forwarder: also downloads torrents
 	Accounts    []accounts.View    `json:"accounts"`
 }
 
@@ -69,8 +70,9 @@ func (s *Server) listCarriers(w http.ResponseWriter, r *http.Request) error {
 		Hosters []carrierView `json:"hosters"`
 	}{Debrids: []carrierView{}, Hosters: []carrierView{}}
 	for _, d := range reg.Debrids() {
+		_, torrents := d.(plugin.Torrents)
 		v := carrierView{
-			Name: d.Name(), Title: d.Title(), Hosts: s.Accounts.HostsCount(d.Name()),
+			Name: d.Name(), Title: d.Title(), Torrents: torrents, Hosts: s.Accounts.HostsCount(d.Name()),
 			Credentials: plugin.CredentialsOf(d), Accounts: byPlugin[d.Name()],
 		}
 		if v.Accounts == nil {

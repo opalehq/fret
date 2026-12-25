@@ -19,11 +19,17 @@ type FileView struct {
 	Received    int64       `json:"received"`
 	Speed       int64       `json:"speed"` // bytes/s, in transit only
 	Hoster      string      `json:"hoster"`
-	Debrid      string      `json:"debrid"` // forwarder used, "" otherwise
+	Debrid      string      `json:"debrid"`      // forwarder used, "" otherwise
+	ClientID    int64       `json:"clientId"`    // client carrying it, 0 for a dock door
+	RemoteID    string      `json:"remoteId"`    // its id there, "" until the client has it
+	ForwarderID int64       `json:"forwarderId"` // account of the forwarder downloading this torrent, 0 otherwise
+	Choosing    bool        `json:"choosing"`    // held by its client until its files are chosen
+	Placed      string      `json:"placed"`      // how its files got into the warehouse: link, copy, move, here
 	Status      core.Status `json:"status"`
 	Error       string      `json:"error"`
 	Attempts    int64       `json:"attempts"`
 	WaitUntil   *time.Time  `json:"waitUntil"`
+	Archives    int64       `json:"archives"`    // archives inside the files of a client
 	Unpacked    bool        `json:"unpacked"`    // archive unpacked
 	UnpackError string      `json:"unpackError"` // reason the unpacking failed
 	CreatedAt   time.Time   `json:"createdAt"`
@@ -104,9 +110,10 @@ func unix(t int64) time.Time { return time.Unix(t, 0).UTC() }
 func fileView(f db.File) FileView {
 	v := FileView{
 		ID: f.ID, Number: core.ParcelNumber(f.ID), PackageID: f.PackageID, URL: f.Url, Name: f.Name, Subdir: f.Subdir,
-		Size: f.Size, Received: f.Received, Hoster: f.Hoster, Debrid: f.Debrid, Status: core.Status(f.Status), Error: f.Error,
+		Size: f.Size, Received: f.Received, Hoster: f.Hoster, Debrid: f.Debrid,
+		ClientID: f.ClientID, RemoteID: f.RemoteID, ForwarderID: f.AccountID, Choosing: f.Choose == chooseWaiting && core.Status(f.Status) == core.StatusPaused, Placed: f.Placed, Status: core.Status(f.Status), Error: f.Error,
 		Attempts: f.Attempts, CreatedAt: unix(f.CreatedAt), UpdatedAt: unix(f.UpdatedAt),
-		Unpacked: f.Unpacked == 1, UnpackError: f.UnpackError,
+		Archives: f.Archives, Unpacked: f.Unpacked == 1, UnpackError: f.UnpackError,
 	}
 	if f.WaitUntil > 0 && (v.Status == core.StatusRetrying || v.Status == core.StatusWaiting) {
 		w := unix(f.WaitUntil)

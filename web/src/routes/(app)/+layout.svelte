@@ -8,6 +8,7 @@
 	import { setAuthState } from '#lib/auth.ts';
 	import { speed } from '#lib/format.ts';
 	import { live } from '#lib/live.svelte.ts';
+	import { clients } from '#lib/clients.svelte.ts';
 	import { queue } from '#lib/queue.svelte.ts';
 	import { scene } from '#lib/scene.svelte.ts';
 	import Logo from '#lib/components/Logo.svelte';
@@ -19,6 +20,7 @@
 	const dockHref = resolve('/(app)');
 	const warehouseHref = resolve('/(app)/warehouse');
 	const settingsHref = resolve('/(app)/settings');
+	const carriersHref = resolve('/(app)/carriers');
 	// The words of the navigation, each with its count in superscript, as in S.O.K: the parcels on
 	// the dock, the shipments in stock, the carriers ready to deliver.
 	let stored = $state<number | null>(null);
@@ -33,16 +35,18 @@
 	const nav = $derived([
 		{ href: dockHref, label: t('nav.dock'), count: queue.loaded ? queue.files.length : null },
 		{ href: warehouseHref, label: t('nav.warehouse'), count: stored },
-		{ href: resolve('/(app)/carriers'), label: t('nav.carriers'), count: readyCarriers() }
+		{ href: carriersHref, label: t('nav.carriers'), count: readyCarriers() }
 	]);
 
-	// A parcel page belongs to the dock, the statistics to the warehouse.
+	// A parcel page belongs to the dock, the statistics to the warehouse, a client to the carriers.
 	const current = $derived(
 		page.route.id?.startsWith('/(app)/parcels')
 			? dockHref
 			: page.route.id?.startsWith('/(app)/warehouse')
 				? warehouseHref
-				: page.url.pathname
+				: page.route.id?.startsWith('/(app)/clients')
+					? carriersHref
+					: page.url.pathname
 	);
 
 	const linkLabel = $derived(t(`link.${live.state}`));
@@ -51,6 +55,7 @@
 		void loadCarrierTitles();
 		void loadStored();
 		queue.start();
+		clients.start();
 		live.connect();
 		const stops = [
 			live.on('package.stored', () => void loadStored()),
@@ -60,6 +65,7 @@
 		return () => {
 			stops.forEach((stop) => stop());
 			queue.stop();
+			clients.stop();
 			live.disconnect();
 		};
 	});

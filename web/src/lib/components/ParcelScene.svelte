@@ -34,7 +34,10 @@
 </div>
 <div class="floor" aria-hidden="true"></div>
 <div class="caps">{caption}</div>
-{#if title}<h2 class="display title">{title}</h2>{/if}
+{#if title}<!-- A file name breaks after its dots and dashes, not in the middle of a word. -->
+	<h2 class="display title">
+		{#each title.split(/(?<=[._-])/) as part, i (i)}{part}<wbr />{/each}
+	</h2>{/if}
 {@render children?.()}
 
 <style>

@@ -54,6 +54,12 @@ internal/
     onefichier/ rapidgator/ mega/ googledrive/     carriers
     dropbox/ mediafire/ pixeldrain/ wetransfer/
     plugintest/        fake service for plugin tests
+  clients/             torrent and usenet clients: connection, live view, folder mappings
+    qbittorrent/       qBittorrent 5.0 and later
+    transmission/      Transmission 4.0.1 and later
+    sabnzbd/           SABnzbd 4.0 and later
+    nzbget/            NZBGet 24.3 and later
+    clientstest/       fake client for tests
   carriers/            resolution chain: forwarder, premium, free, direct
   accounts/            encrypted accounts, periodic checks, forwarder host lists
   clicknload/          collection server (Click'n'Load)
@@ -76,13 +82,19 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
   source, created_at,                 status, error, attempts,
   stored_at, auto_aisle, notify       wait_until, unpacked,
                                       unpack_error, checksum,
-                                      etag, last_modified
+                                      etag, last_modified,
+                                      client_id, remote_id, placed,
+                                      choose, account_id, archives
       │                                     │
       1 ── n  unpacked_items                1 ── n   file_events (tracking history)
               path                                   status, code, args, message, created_at
 
 deliveries    delivered_at, hoster, debrid, bytes (delivery log, tied to no shipment)
 notifications target, body, attempts, next_at, created_at (messages waiting to be sent)
+clients       driver, label, url, encrypted credentials, mappings, enabled
+client_payloads file_id, name, data (content of a .torrent or .nzb given to a client or a forwarder)
+client_archives file_id, dir, volumes, unpacked (archives inside what a client delivered)
+forwarder_files file_id, idx, ref, path, size, wanted (files of a torrent to choose at its forwarder)
 accounts      kind, plugin, label, encrypted credentials, status, premium, expiry
 settings      JSON values by key: queue.settings, unpack.settings, aisles.settings, collect.settings, notify.settings (encrypted), auth…
 sessions      token hash, expiry
@@ -107,6 +119,8 @@ queued ─▶ resolving ─▶ downloading ─▶ verifying ─▶ finished ─�
              ├─▶ waiting   (customs, back to queued when due)
              ├─▶ offline   (return to sender)
              └─▶ paused    (held)
+paused ─▶ offline (entrusted parcel removed from its client)
+verifying ─▶ paused, queued (files of a client not visible, or client away)
 retrying (missed delivery) ─▶ queued when due      corrupted · duplicate
 ```
 
@@ -201,6 +215,95 @@ progress is grouped and published 4 times per second. The SSE handler forwards t
 Accounts (`internal/accounts`) are encrypted with AES-256-GCM, checked when added and every 12 hours.
 Forwarder host lists are cached for 6 hours.
 
+A link on a forwarder's own domain (`Torrents.Domain`) skips the chain: only an account of that forwarder
+unlocks it.
+
+## Torrents at a forwarder
+
+A forwarder that implements `plugin.Torrents` downloads torrents itself. `queue/forwarders.go` gives it the
+magnet or the `.torrent`, follows it, then replaces the parcel with one parcel per file, as for a consignment.
+
+- **The wait** (`files.account_id`) takes no dock door and ignores the dock hours; the files that come out of
+  it are ordinary links and obey both. An outage of the forwarder changes nothing, and the wait goes on after a
+  restart: the id of the torrent there is saved as soon as it is known.
+- **Who carries a torrent**: the forwarder or the client named in the request, otherwise the `torrentsBy` setting
+  when both can (the forwarder unless changed).
+- **Pace**: each torrent is read every 5 seconds, and all of them together at most twice a second.
+- **Files chosen before departure**: the list is kept in `forwarder_files` while the parcel is held. Real-Debrid
+  asks for the choice before it downloads. AllDebrid takes a torrent whole, so its files are chosen once ready
+  and the others are never fetched.
+- **Holding** a parcel only holds it here. **Deleting** it deletes the torrent there, if the forwarder answers.
+- **Real-Debrid** makes a new torrent each time it is given one. After a lost answer, `AddTorrent` takes up the
+  one with the same hash still waiting for its files, never one already started: it may be the user's.
+  It gives one link per chosen file, in their order; with another count, the links hold archives, and the
+  names come once unlocked.
+
+## External clients
+
+Fret drives torrent and usenet clients the user already runs; it does not become one. A `clients.Driver`
+speaks to one program, `clients.Service` keeps the connections, and `queue/clients.go` turns downloads
+into parcels.
+
+- **The live view is never stored.** The service reads each client every 2 seconds while someone needs it
+  (the clients page, a parcel under way), every 30 seconds otherwise, and answers from that reading.
+  Downloads added without Fret show there; **taking charge** of one makes it a shipment.
+- **An entrusted parcel** (`files.client_id`) takes no dock door and ignores the gauge and the dock hours.
+  A loop of its own hands it over, then follows it, so that a slow client never holds the dock up.
+- **Nothing is lost** when the client or Fret stops. A parcel waits for a client that does not answer, and
+  one already handed over keeps its status. `Driver.Add` can be repeated: after a crash or a lost answer,
+  it returns the id of the download the client already has.
+- **A download is gone** only after a minute missing from a client that answers, since a client loads its
+  list little by little at startup. A reading started before a change by Fret says nothing about it.
+- **Deleting** a parcel removes the download from its client and keeps its files, unless asked otherwise.
+  If the client does not answer, the parcel stays.
+- **Changes show late.** A client publishes its state a second or two after an action, so what Fret has
+  just changed is not read again for 3 seconds: a pause would look undone, and be undone for good.
+- **A shipment mixes** links and torrents: `AddPackage` sends the links through the doors, the magnets,
+  the `.torrent` and the `.nzb` to a client of their kind. The same torrent under two links ends as a duplicate.
+- **qBittorrent**: Fret names a torrent by its v1 hash, since a hybrid one changes its id once its metadata
+  is known. An action on an unknown torrent answers "Ok", so Fret looks it up first. Refused credentials
+  are not tried again for an hour: five failures block the address.
+- **Storing** (`queue/clientstore.go`): once a torrent is complete, its files are gathered in `name.fret`
+  as hard links, then renamed. Sharing goes on and the disk is not used twice. Any file that cannot be
+  linked (another disk, rights) is copied, one parcel at a time. Files are taken one by one from the list
+  of the torrent, never the folder qBittorrent names: without a folder of its own, that is the folder of
+  every download. A client that downloads straight into the warehouse has nothing to store (`here`).
+- **Deleting the files** of a stored torrent leaves the client's: they are two names of the same data.
+  With `here` there is one name only, so Fret refuses unless the torrent goes too.
+- **What is inside a torrent** (`clients/details.go`): its files, trackers and peers are asked to the client
+  at each request and never stored. A driver offers them through `FileChooser`, `Swarm` and `PeerEditor`,
+  apart from `Client`, since not every program has them; the API tells the interface which ones it may show.
+  One file at least stays wanted: qBittorrent calls a torrent without any complete. Once a parcel is stored, its choice of files is closed.
+- **Files chosen before departure** (`files.choose`): a `.torrent` is given stopped. A magnet has to start
+  to find its files, so qBittorrent is told to stop at that moment (`stopCondition`); if it does not, Fret
+  pauses it. The parcel is held, and releasing it ends the choice.
+- The address of a **tracker** often holds a personal key: the interface shows its host, and the API reads
+  it in the body of a request, never in a URL that a proxy would log.
+- **Transmission**: driven through its first dialect (`method` and `arguments`), which 4.0 and 4.1 both speak. It
+  answers 409 with a session token to send back. An empty list of files means all of them, and an action on
+  an unknown torrent succeeds, so Fret checks both first. It has no stop once the files of a magnet are
+  known, so Fret pauses it when it sees them.
+- **SABnzbd**: the same `Client`, with a key only. Its history is asked whole when it changed (`last_history_update`)
+  or while a job is being unpacked, which it does not announce.
+  - It recognises nothing given twice, so a job is first named after its parcel (`fret-fr-0042 name`), then
+    renamed once its id is known. `Add` looks for that name first.
+  - Trying a failed job again gives it a new id: `Resume` returns it, and the parcel follows.
+  - Files are taken out of a job for good, and it does not delete those of a completed job: Fret does
+    (`clients/whole.go`).
+- **NZBGet**: the same again, over JSON-RPC. It does not say when its history changes, so it is read when a job
+  leaves the queue, after an action of Fret, and every 15 seconds.
+  - A job carries its parcel in a parameter (`Fret`), kept up to the history. `Add` looks for it first.
+  - Two jobs of one name would share a folder, so the second is named `name (2)`; the parameter `Fret-Name`
+    keeps the real one.
+  - It keeps the JSON escapes of a password given with the file: such a password is set once the job is there.
+  - `GroupFinalDelete` is not saved at once, and the job is back after a crash: Fret uses `GroupDelete`.
+- **Storing what usenet delivers**: the client repairs and unpacks, then has no use for the files, so they
+  move (`move`). It only names a folder (`Content.Whole`), which Fret takes whole if it is that of the job. A
+  category without a folder per job (`*`) or a sorting rule puts several downloads together: such a folder is
+  neither moved nor deleted, and the parcel is held with the reason.
+- A **mapping** translates the folders of the client into those Fret sees; the deepest one wins.
+- A stored password or key is never sent to a new address: editing the address asks for it again.
+
 ## Collection
 
 `internal/clicknload` serves `/jdcheck.js`, `/crossdomain.xml`, `/flash/add` and `/flash/addcrypted2`.
@@ -215,6 +318,13 @@ A single unpacker examines a shipment when one of its parcels is delivered, and 
 startup and when automatic unpacking is turned on. Archives are detected by name, folder by folder; an archive is
 unpacked when all its volumes are delivered, into a temporary folder, then moved into place without
 overwriting. Paths that escape the folder make the archive refused; symbolic links are skipped.
+
+A torrent is one parcel that may hold many archives (`queue/clientunpack.go`): they are listed in
+`client_archives` when it is stored, and each is unpacked in its own folder. One that fails leaves its reason on
+the parcel, and a new attempt only takes those that remain. An archive with a volume left out of the choice of
+files is ignored. The archives stay for the torrent to be shared, so the content takes its room twice. Discarding
+the boxes only removes the names the warehouse has for them, and does nothing when the client downloads straight
+into it. A usenet client unpacks by itself: what it leaves packed is only unpacked on request.
 
 ## Notifications
 
@@ -264,9 +374,13 @@ See [Security](../operate/security.md).
 ## Interface
 
 - One SPA: SvelteKit pages for the dock, new shipment, parcel, warehouse (register and statistics),
-  carriers and settings, plus the sign-in and first-run pages.
+  carriers, what a client holds (`/clients/[id]`) and settings, plus the sign-in and first-run pages.
 - A single store (`queue.svelte.ts`) loads `/queue`, then applies the SSE events; on every reconnection
-  it reloads the whole state.
+  it reloads the whole state. `clients.svelte.ts` does the same for the external clients. What a client
+  holds is not in the stream: its page reads it every 2 s, only while it is visible. So does `DownloadDetails.svelte`,
+  every 3 s, for the files, trackers and peers of a torrent.
+- A parcel entrusted to a client or waiting at a forwarder is on its way without a door: use `atDoor`, not `isActive`, to know
+  who occupies one.
 - i18n: eight dictionaries (`en`, `fr`, `de`, `es`, `it`, `pl`, `pt` for Portugal, `ru`). `en.ts` is
   the reference and the fallback; the others have exactly the same keys (checked by TypeScript with
   `satisfies`). The first browser language Fret speaks decides, otherwise English, unless chosen in

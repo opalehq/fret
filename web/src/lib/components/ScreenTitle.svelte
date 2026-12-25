@@ -20,14 +20,16 @@
 		lead?: Snippet;
 		aside?: Snippet;
 	} = $props();
+
+	// A tail that starts with a punctuation mark joins the title.
+	const gap = $derived(muted && !/^[.,;:!?]/.test(muted) ? ' ' : '');
 </script>
 
 <div class="ttl">
 	<div>
 		{#if kicker}<p class="caps kicker">{kicker}</p>{/if}
 		<h1 class="display">
-			{title}{#if muted}<span class="muted" class:joined={/^[.,;:!?]/.test(muted)}>{muted}</span
-				>{/if}
+			{title}{#if muted}{gap}<span class="muted">{muted}</span>{/if}
 		</h1>
 		{#if lead}<p>{@render lead()}</p>{:else if subtitle}<p>{subtitle}</p>{/if}
 	</div>
@@ -55,11 +57,7 @@
 		letter-spacing: 0.08em;
 	}
 	.muted {
-		margin-left: 0.24em;
 		color: var(--text-2);
-	}
-	.muted.joined {
-		margin-left: 0;
 	}
 	/* The line under the title, as in S.O.K: 15px, muted, its figures in the ink of the text. */
 	p {

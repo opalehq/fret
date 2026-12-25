@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/opalehq/fret/internal/plugin"
@@ -33,13 +34,20 @@ type apiError struct {
 }
 
 func (d *Debrid) call(ctx context.Context, method, path string, form url.Values, key string, out any) error {
-	resp, err := d.Web.Do(ctx, plugin.Request{Method: method, URL: d.Base + path, Form: form, Bearer: key})
+	return d.request(ctx, plugin.Request{Method: method, URL: d.Base + path, Form: form, Bearer: key}, out)
+}
+
+func (d *Debrid) request(ctx context.Context, r plugin.Request, out any) error {
+	resp, err := d.Web.Do(ctx, r)
 	if err != nil {
 		return err
 	}
 	if resp.Status >= 400 {
 		var e apiError
 		if json.Unmarshal(resp.Body, &e) == nil && e.Code != nil {
+			if *e.Code == 21 && strings.HasPrefix(r.URL, d.Base+"/torrents/") {
+				return plugin.WaitFor(tooMany, "Real-Debrid: %s", e.Error)
+			}
 			return mapError(*e.Code, e.Error)
 		}
 		if resp.Status == http.StatusForbidden {
@@ -47,7 +55,7 @@ func (d *Debrid) call(ctx context.Context, method, path string, form url.Values,
 		}
 		return plugin.HTTPStatusError(resp.Status, "Real-Debrid")
 	}
-	if out != nil {
+	if out != nil && resp.Status != http.StatusNoContent {
 		return resp.DecodeJSON(out)
 	}
 	return nil
@@ -61,8 +69,12 @@ func mapError(code int, msg string) error {
 		e.Kind = plugin.ErrAuth // token, access denied, account locked, IP refused…
 	case 16, 28, 37:
 		e.Kind = plugin.ErrUnsupported
-	case 24, 35:
-		e.Kind = plugin.ErrOffline // file unavailable or removed
+	case 7, 24, 35:
+		e.Kind = plugin.ErrOffline // unknown, unavailable or removed
+	case 29, 30:
+		e.Kind = plugin.ErrPermanent // torrent too big or invalid
+	case 33:
+		e.Kind, e.Err = plugin.ErrPermanent, errActive
 	case 13:
 		e.Kind = plugin.ErrPassword
 	case 18, 20, 21, 23, 36:

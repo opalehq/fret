@@ -4,7 +4,7 @@ Fret has two levels of configuration:
 
 - **startup options**, read once when Fret starts: addresses, folders, authentication, logs. They are
   set with environment variables or options of `fret serve`, and need a restart to change;
-- **everything else** (doors, gauge, dock hours, accounts, aisles, notifications, collection,
+- **everything else** (doors, gauge, dock hours, accounts, clients, aisles, notifications, collection,
   unpacking…), stored in the database and changed live in [Settings](../use/settings.md) or through the API.
 
 ## Startup options
@@ -39,6 +39,9 @@ itself, which is what you want behind a [reverse proxy](reverse-proxy.md) on the
 Fret creates both folders if they do not exist. The data folder must be writable, otherwise Fret stops
 at startup. What it holds is described in [Backup and restore](backup.md).
 
+To store what a torrent or usenet client downloads, Fret must also see the folder of that client: see
+[Matching folders](../use/torrents-usenet.md#matching-folders).
+
 ### Authentication
 
 - `password` (default): a single password, chosen on the first visit, protects the interface and the
@@ -66,6 +69,7 @@ Logs may contain file names and links: check them before sharing them in a bug r
 | Dock doors | [Settings › Dock doors](../use/settings.md#dock-doors) | 3 |
 | Segments per parcel | [Settings › Dock doors](../use/settings.md#dock-doors) | 4 |
 | Gauge | [Settings › Gauge](../use/settings.md#gauge) | No limit |
+| Torrents carried by | [Settings › Dock doors](../use/settings.md#dock-doors) | The forwarder, when there is one |
 | Dock open | Dock band, Settings | Open |
 | Dock hours | [Settings › Dock hours](../use/dock-hours.md) | None |
 | Store delivered shipments | [Settings › Warehouse](../use/settings.md#warehouse) | After 24 hours |
@@ -75,6 +79,8 @@ Logs may contain file names and links: check them before sharing them in a bug r
 | Unpacking | [Settings › Collection and unpacking](../use/unpacking.md#options) | Automatic, archives kept |
 | Notifications | [Settings › Notifications](../use/notifications.md) | Off |
 | Accounts | [Carriers](../use/carriers.md) | None |
+| Clients | [Carriers](../use/torrents-usenet.md#connecting-a-client) | None |
 
 They are also available through the API: `GET` and `PUT` on `/settings/queue`, `/settings/aisles`,
-`/settings/unpack`, `/settings/collect` and `/settings/notifications`. See the [API reference](/api/).
+`/settings/unpack`, `/settings/collect` and `/settings/notifications`; accounts and clients have their own routes, `/accounts`
+and `/clients`. See the [API reference](/api/).

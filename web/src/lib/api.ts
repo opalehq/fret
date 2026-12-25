@@ -90,6 +90,7 @@ export interface QueueSettings {
 	schedule: ScheduleWindow[];
 	storeAfter: number; // hours before a delivered shipment is stored, 0 = never
 	forgetAfter: number; // days before a stored shipment leaves the register, 0 = never
+	torrentsBy: 'forwarder' | 'client'; // who carries the torrents when both can
 }
 
 export interface EffectiveState {
@@ -118,10 +119,16 @@ export interface FileView {
 	speed: number;
 	hoster: string;
 	debrid: string;
+	clientId: number; // client carrying it, 0 for a dock door
+	remoteId: string; // its id in that client, '' until the client has it
+	forwarderId: number; // account of the forwarder downloading this torrent, 0 otherwise
+	choosing: boolean; // held until its files are chosen
+	placed: '' | 'link' | 'copy' | 'move' | 'here'; // how a client's files got into the warehouse
 	status: Status;
 	error: string;
 	attempts: number;
 	waitUntil: string | null;
+	archives: number; // archives inside a client's files
 	unpacked: boolean;
 	unpackError: string;
 	createdAt: string;
@@ -170,6 +177,95 @@ export interface FileDetail {
 	history: EventView[];
 }
 
+export interface ClientMapping {
+	client: string; // folder as the client names it
+	local: string; // same folder as Fret sees it
+}
+
+export interface ClientView {
+	id: number;
+	driver: string;
+	kind: 'torrent' | 'usenet';
+	title: string;
+	label: string;
+	url: string;
+	login: string;
+	hasSecret: boolean;
+	mappings: ClientMapping[];
+	enabled: boolean;
+	status: 'unknown' | 'ok' | 'unreachable' | 'refused' | 'unsupported';
+	version: string;
+	error: string;
+	checkedAt: string | null;
+	priorities: FilePriority[]; // those a wanted file can have
+	editPeers: boolean; // peers can be added and banned
+}
+
+export interface DriverView {
+	name: string;
+	title: string;
+	kind: 'torrent' | 'usenet';
+}
+
+export interface ClientsResponse {
+	drivers: DriverView[];
+	clients: ClientView[];
+}
+
+export interface DownloadsResponse {
+	client: ClientView;
+	readAt: string | null; // null: never read since Fret started
+	downloads: DownloadView[];
+}
+
+/** The turn of a file in its download; skip: not downloaded. */
+export type FilePriority = 'skip' | 'normal' | 'high' | 'max';
+export interface DownloadFile {
+	index: number;
+	path: string;
+	size: number;
+	progress: number; // from 0 to 1
+	priority: FilePriority;
+}
+export interface TrackerView {
+	url: string; // DHT, PeX or LSD when builtIn
+	builtIn: boolean;
+	tier: number;
+	state: 'off' | 'waiting' | 'working' | 'updating' | 'failing';
+	message: string;
+	seeds: number; // -1: unknown
+	peers: number; // -1: unknown
+}
+export interface PeerView {
+	address: string;
+	ip: string; // '' when it cannot be banned
+	client: string;
+	country: string;
+	progress: number; // from 0 to 1
+	speed: number;
+	upSpeed: number;
+	received: number;
+	uploaded: number;
+}
+export interface DownloadView {
+	id: string;
+	name: string;
+	state:
+		'metadata' | 'queued' | 'downloading' | 'processing' | 'paused' | 'seeding' | 'done' | 'error';
+	error: string;
+	size: number; // -1: unknown
+	received: number;
+	uploaded: number;
+	speed: number;
+	upSpeed: number;
+	ratio: number;
+	complete: boolean;
+	path: string;
+	addedAt: string;
+	link: string;
+	fileId: number; // its parcel, 0 when it was added without Fret
+}
+
 export interface ProgressEvent {
 	files: { id: number; received: number; size: number; speed: number }[];
 	speed: number;
@@ -208,6 +304,7 @@ export interface CarrierView {
 	hosts?: number;
 	credentials: Credentials;
 	folders?: boolean;
+	torrents?: boolean; // forwarder: also downloads torrents
 	accounts: AccountView[];
 }
 

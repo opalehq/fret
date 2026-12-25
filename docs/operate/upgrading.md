@@ -11,7 +11,7 @@ docker compose pull
 docker compose up -d
 ```
 
-To stay on a minor version, pin the tag: `ghcr.io/opalehq/fret:1.2` receives the `1.2.x` fixes only.
+To stay on a minor version, pin the tag: `ghcr.io/opalehq/fret:1.3` receives the `1.3.x` fixes only.
 
 ## With Docker
 

@@ -17,9 +17,11 @@ UPDATE packages SET dest_dir = ?, auto_aisle = 0 WHERE id = ?;
 UPDATE packages SET password = ? WHERE id = ?;
 
 -- name: ListUnpackCandidates :many
--- Packages with delivered files not yet unpacked and without unpack error.
+-- Packages with delivered files not yet unpacked and without unpack error. What a client moved in, it
+-- has unpacked itself.
 SELECT DISTINCT package_id FROM files
-WHERE status = 'finished' AND unpacked = 0 AND unpack_error = '';
+WHERE status = 'finished' AND unpacked = 0 AND unpack_error = ''
+  AND (client_id = 0 OR (archives > 0 AND placed != 'move'));
 
 -- name: GetPackage :one
 SELECT * FROM packages WHERE id = ?;
@@ -59,10 +61,10 @@ SELECT * FROM files WHERE package_id = ? ORDER BY position, id;
 SELECT * FROM files WHERE status IN (sqlc.slice('statuses')) ORDER BY id;
 
 -- name: NextQueuedFiles :many
--- Next departures: package priority (express, standard, night), then queue order, then order in package.
+-- Next departures through a dock door (a client carries its own files): package priority (express, standard, night), then queue order, then order in package.
 SELECT f.* FROM files f
 JOIN packages p ON p.id = f.package_id
-WHERE f.status = 'queued' AND p.held = 0
+WHERE f.status = 'queued' AND f.client_id = 0 AND f.account_id = 0 AND p.held = 0
   AND (p.priority != 'night' OR @allow_night = 1)
 ORDER BY CASE p.priority WHEN 'express' THEN 0 WHEN 'standard' THEN 1 ELSE 2 END,
          p.position, f.position, f.id

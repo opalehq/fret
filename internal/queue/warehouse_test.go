@@ -166,7 +166,7 @@ func TestDeletePackageFiles(t *testing.T) {
 	// The same link in another shipment is "already in the warehouse": it points at p's file.
 	dup := h.add("", srv.URL+"/volumes.7z.001")
 	h.waitStatus(dup.Files[0].ID, core.StatusDuplicate)
-	if err := h.m.DeletePackageFiles(ctx, dup.ID); err != nil {
+	if err := h.m.DeletePackageFiles(ctx, dup.ID, FateDefault); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(h.root, "box", "volumes.7z.001")); err != nil {
@@ -176,7 +176,7 @@ func TestDeletePackageFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(h.root, "keep.txt"), []byte("not Fret's"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.m.DeletePackageFiles(ctx, p.ID); err != nil {
+	if err := h.m.DeletePackageFiles(ctx, p.ID, FateDefault); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(h.root, "box")); !os.IsNotExist(err) {

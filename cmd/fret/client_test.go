@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -125,5 +128,38 @@ func TestAddAisle(t *testing.T) {
 	}
 	if got.Aisle != "Films" || got.Dir != "" || len(got.Links) != 1 {
 		t.Errorf("sent %+v", got)
+	}
+}
+
+func TestAddFilesAndMagnets(t *testing.T) {
+	var got queue.NewPackage
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+			t.Error(err)
+		}
+		_ = json.NewEncoder(w).Encode(queue.PackageView{Files: []queue.FileView{{Number: "FR-0001", Status: core.StatusQueued}}})
+	}))
+	defer srv.Close()
+	t.Setenv("FRET_URL", srv.URL)
+	dir := t.TempDir()
+	torrent, nzb := filepath.Join(dir, "a b.TORRENT"), filepath.Join(dir, "c.nzb")
+	for _, p := range []string{torrent, nzb} {
+		if err := os.WriteFile(p, []byte("content"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	links := []string{"magnet:?xt=urn:btih:abc&dn=x.torrent", "https://example.com/x.torrent"}
+	var stdout, stderr bytes.Buffer
+	if code := cmdAdd(append([]string{torrent, nzb}, links...), nil, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+	if !slices.Equal(got.Links, links) || len(got.Files) != 2 || got.Files[0].Name != "a b.TORRENT" || string(got.Files[1].Data) != "content" {
+		t.Errorf("sent %+v", got)
+	}
+	if !strings.Contains(stdout.String(), "unnamed torrent") {
+		t.Errorf("output: %s", stdout.String())
+	}
+	if code := cmdAdd([]string{filepath.Join(dir, "missing.nzb")}, nil, &stdout, &stderr); code != 1 {
+		t.Errorf("missing file: exit %d", code)
 	}
 }

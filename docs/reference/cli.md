@@ -2,7 +2,7 @@
 
 ```txt
 fret serve [options]   opens the dock (web UI and API)
-fret add <link>…       creates a shipment on a running Fret
+fret add <link|file>…  creates a shipment on a running Fret
 fret status            shows the state of the dock
 fret healthcheck       checks that a local Fret answers (for Docker)
 fret version           shows the version
@@ -35,7 +35,7 @@ Each option is described in [Configuration](../operate/configuration.md). `fret 
 Creates a shipment on a running Fret, through its API.
 
 ```txt
-fret add [options] <link>…
+fret add [options] <link|file>…
 fret add [options] -
 ```
 
@@ -45,6 +45,9 @@ fret add [options] -
 | `-dir` | the [aisles](../use/warehouse.md#aisles) decide, or the warehouse root | Warehouse subfolder, such as `series/doc`, or `.` for the root |
 | `-aisle` | none | Aisle, by its name; not with `-dir` |
 | `-priority` | `standard` | `express`, `standard` or `night` (Overnight) |
+
+A link may be a **magnet**, and an argument that ends with `.torrent` or `.nzb` is read as a file of this
+machine. Who carries them is decided as in the interface: see [Torrents and usenet](../use/torrents-usenet.md).
 
 Options come **before** the links. With `-` as the only link, the links are read from the standard
 input, one per line (any text is accepted, as in [New shipment](../use/new-shipment.md)).
@@ -76,7 +79,7 @@ if it answers within 3 seconds. The Docker image uses it as its health check.
 
 ## fret version
 
-Prints `fret <version>`, for example `fret 1.2.0` (`fret v1.2.0` in the Docker image). A build from the
+Prints `fret <version>`, for example `fret 1.3.0` (`fret v1.3.0` in the Docker image). A build from the
 sources prints the output of `git describe` with `make build` (`fret v1.0.1-3-g1a2b3c4`), or `dev-<commit>`
 with a plain `go build`.
 

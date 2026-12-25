@@ -53,7 +53,7 @@ func (m *Manager) work(ctx context.Context, j *job) {
 		return
 	}
 	if res.Folder != nil {
-		m.unfold(ctx, j, f, pkg, res.Folder)
+		m.unfold(ctx, j, f, pkg, res.Folder, status)
 		return
 	}
 	if res.Via != "" {

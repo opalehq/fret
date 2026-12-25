@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -29,13 +30,15 @@ func NewWeb(userAgent string) *Web {
 
 // Request describes a call.
 type Request struct {
-	Method string
-	URL    string
-	Bearer string     // API key, sent as "Authorization: Bearer"
-	Form   url.Values // application/x-www-form-urlencoded body
-	JSON   any        // JSON body
-	Header http.Header
-	Client *http.Client // specific client (cookies), otherwise the one from Web
+	Method      string
+	URL         string
+	Bearer      string     // API key, sent as "Authorization: Bearer"
+	Form        url.Values // application/x-www-form-urlencoded body
+	JSON        any        // JSON body
+	Body        []byte     // any other body, of type ContentType
+	ContentType string
+	Header      http.Header
+	Client      *http.Client // specific client (cookies), otherwise the one from Web
 	// SkipFile leaves the body unread when the answer is a file rather than a page or JSON
 	// (some links answer either a confirmation page or the file itself).
 	SkipFile bool
@@ -64,6 +67,8 @@ func (w *Web) Do(ctx context.Context, r Request) (*Response, error) {
 		}
 		body = strings.NewReader(string(b))
 		ctype = "application/json"
+	case r.Body != nil:
+		body, ctype = bytes.NewReader(r.Body), r.ContentType
 	}
 	method := r.Method
 	if method == "" {

@@ -21,10 +21,11 @@ type Settings struct {
 	Schedule    []Window `json:"schedule"`    // dock hours
 	StoreAfter  int      `json:"storeAfter"`  // hours before a delivered shipment is stored in the warehouse, 0 = never
 	ForgetAfter int      `json:"forgetAfter"` // days before a stored shipment leaves the register, 0 = never
+	TorrentsBy  string   `json:"torrentsBy"`  // who carries the torrents when both can: "forwarder" or "client"
 }
 
 // DefaultSettings are the settings of a new dock.
-var DefaultSettings = Settings{Open: true, Slots: 3, SpeedLimit: 0, Segments: 4, Schedule: []Window{}, StoreAfter: 24}
+var DefaultSettings = Settings{Open: true, Slots: 3, SpeedLimit: 0, Segments: 4, Schedule: []Window{}, StoreAfter: 24, TorrentsBy: TorrentsByForwarder}
 
 // MaxStoreAfter bounds the storing delay: 30 days.
 const MaxStoreAfter = 720
@@ -52,6 +53,8 @@ func (s Settings) Validate() error {
 		return &SettingsError{"the storing delay must be between 0 (never) and 720 hours"}
 	case s.ForgetAfter < 0 || s.ForgetAfter > MaxForgetAfter:
 		return &SettingsError{"the register cleanup must be between 0 (never) and 3650 days"}
+	case s.TorrentsBy != TorrentsByForwarder && s.TorrentsBy != TorrentsByClient:
+		return &SettingsError{"torrents are carried by forwarder or client"}
 	case len(s.Schedule) > 50:
 		return &SettingsError{"50 schedule windows at most"}
 	}

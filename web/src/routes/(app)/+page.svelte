@@ -5,7 +5,8 @@
 	import { queue } from '#lib/queue.svelte.ts';
 	import { useScene } from '#lib/scene.svelte.ts';
 	import {
-		isActive,
+		atDoor,
+		entrusted,
 		priorityLabel,
 		stageIds,
 		stageLabel,
@@ -27,9 +28,7 @@
 
 	const settings = $derived(queue.state?.settings);
 	const effective = $derived(queue.state?.effective);
-	const active = $derived(
-		queue.files.filter((f) => isActive(f.status)).sort((a, b) => a.id - b.id)
-	);
+	const active = $derived(queue.files.filter(atDoor).sort((a, b) => a.id - b.id));
 	const doors = $derived(
 		Array.from({ length: Math.max(settings?.slots ?? 0, active.length) }, (_, i) => active[i])
 	);
@@ -47,7 +46,7 @@
 			unpacked: [],
 			returns: []
 		};
-		for (const f of queue.files) if (!isActive(f.status)) out[stageOf(f)].push(f);
+		for (const f of queue.files) if (!atDoor(f)) out[stageOf(f)].push(f);
 		// Latest delivered, unpacked and returned first.
 		for (const s of ['delivered', 'unpacked', 'returns'] as const)
 			out[s].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -67,9 +66,6 @@
 	);
 	const selectedDoor = $derived(selected ? doorOf(selected) : null);
 
-	const remaining = $derived(
-		active.reduce((n, f) => n + (f.size > 0 ? Math.max(0, f.size - f.received) : 0), 0)
-	);
 	const inTransit = $derived(queue.files.filter((f) => stageOf(f) === 'transit').length);
 	// Title: what most matters on the dock right now, in that order.
 	const headline = $derived.by(() => {
@@ -83,7 +79,19 @@
 		const [n, key] = rows.find(([n]) => n > 0) ?? [0, 'dock.titleTail.dock'];
 		return { n, tail: t(key, { n }) };
 	});
-	const eta = $derived(arrival(remaining, queue.state?.speed ?? 0));
+	const left = (f: FileView) => (f.size > 0 ? Math.max(0, f.size - f.received) : 0);
+	// Seconds until the last parcel in transit arrives. The doors share their speed; each entrusted
+	// parcel has its own, and one that does not move leaves the time unknown.
+	const secondsLeft = $derived.by(() => {
+		const speedAtDoors = active.reduce((n, f) => n + f.speed, 0);
+		const leftAtDoors = active.reduce((n, f) => n + left(f), 0);
+		const times = leftAtDoors > 0 ? [leftAtDoors / speedAtDoors] : [];
+		for (const f of queue.files)
+			if (entrusted(f) && f.status === 'downloading' && (f.size <= 0 || left(f) > 0))
+				times.push(f.size > 0 ? left(f) / f.speed : Infinity);
+		return Math.max(0, ...times);
+	});
+	const eta = $derived(Number.isFinite(secondsLeft) ? arrival(secondsLeft, 1) : NONE);
 	const freeDoors = $derived(settings ? Math.max(0, settings.slots - active.length) : 0);
 	const leadParts = $derived.by(() => {
 		const out: Part[] = [];
@@ -200,9 +208,10 @@
 			title={selected.name}
 		>
 			<p class="from">
-				{t('scene.from', {
-					carrier: carrierTitle(selected.hoster)
-				})}{#if selected.status === 'downloading'},
+				{t(entrusted(selected) ? 'scene.entrusted' : 'scene.from', {
+					carrier: carrierTitle(selected.hoster),
+					name: carrierTitle(selected.hoster)
+				})}{#if selected.status === 'downloading' && (selected.speed > 0 || !entrusted(selected))},
 					<span class="mono">{speed(selected.speed)}</span>{/if}
 			</p>
 			<dl class="sheet">
@@ -520,6 +529,7 @@
 		margin-top: 18px;
 	}
 	.open {
+		flex: none;
 		margin-top: 20px;
 	}
 	@media (max-width: 760px) {

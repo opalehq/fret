@@ -160,7 +160,9 @@
 	const unpackFailed = (p: PackageView) => p.files.some((f) => f.unpackError);
 	const canUnpack = (p: PackageView) =>
 		p.files.some(
-			(f) => f.status === 'finished' && (f.unpackError || (!f.unpacked && archiveRe.test(f.name)))
+			(f) =>
+				f.status === 'finished' &&
+				(f.unpackError || (!f.unpacked && (f.clientId ? f.archives > 0 : archiveRe.test(f.name))))
 		);
 
 	async function act(p: PackageView, fn: () => Promise<unknown>, after: 'reload' | 'drop') {
@@ -194,7 +196,17 @@
 	function deleteFiles(p: PackageView) {
 		if (!confirm(t('warehouse.deleteConfirm', { name: shipmentName(p), weight: bytes(weight(p)) })))
 			return;
-		act(p, () => api.delete(`/packages/${p.id}?files=true`), 'drop');
+		void act(p, () => deleteWithFiles(p), 'drop');
+	}
+	// A client that downloads straight into the warehouse has no other copy: ask again, for both.
+	async function deleteWithFiles(p: PackageView) {
+		try {
+			await api.delete(`/packages/${p.id}?files=true`);
+		} catch (err) {
+			if (!(err instanceof ApiError) || err.code !== 'shared_with_client') throw err;
+			if (!confirm(t('warehouse.deleteShared', { name: shipmentName(p) }))) throw err;
+			await api.delete(`/packages/${p.id}?files=true&client=files`);
+		}
 	}
 
 	const storeAfter = $derived(queue.state?.settings.storeAfter);

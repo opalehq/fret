@@ -42,6 +42,9 @@ func (r *Resolver) HosterOf(link string) string {
 	if h := r.reg.HosterFor(link); h != nil {
 		return h.Name()
 	}
+	if d := r.ownerOf(hostname(link)); d != nil {
+		return d.Name()
+	}
 	return hostname(link)
 }
 
@@ -62,6 +65,9 @@ func (r *Resolver) SlotLimit(ctx context.Context, hoster string) int {
 func (r *Resolver) Resolve(ctx context.Context, link, password string) (queue.Resolution, error) {
 	host := hostname(link)
 	h := r.reg.HosterFor(link)
+	if d := r.ownerOf(host); d != nil {
+		return r.unlockOwn(ctx, d, link, password)
+	}
 
 	// A folder is opened by its carrier: its files then travel one by one, each by the best route.
 	if f, ok := folderOf(h, link); ok {

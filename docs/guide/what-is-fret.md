@@ -48,6 +48,7 @@ ones:
 | Speed limit | Gauge | `speedLimit` |
 | File hoster (1fichier, MEGA…) | Carrier | `hoster` |
 | Debrid service (AllDebrid…) | Forwarder | `debrid` |
+| Torrent or usenet program | Client | `clients` |
 | Download folder | Warehouse | `dir`, `FRET_DOWNLOAD_DIR` |
 | Click'n'Load | Collection | `collect` |
 | Extraction | Unpacking | `unpack` |
@@ -61,6 +62,8 @@ Every term is explained in the [glossary](../reference/glossary.md), and every p
 - **Forwarders**: AllDebrid and Real-Debrid, which unlock links from every hoster they support.
 - **Carriers**: 1fichier, Rapidgator, MEGA, Google Drive, Dropbox, MediaFire, Pixeldrain and WeTransfer,
   including **folder links** for MEGA, Google Drive, MediaFire and Pixeldrain.
+- **Torrents and usenet**: [qBittorrent, Transmission, SABnzbd and NZBGet](../use/torrents-usenet.md), the
+  clients you already run, driven by Fret; or torrents through your forwarder.
 - **Collection**: websites and browser extensions that send links with Click'n'Load.
 - **Unpacking**: ZIP, RAR (RAR5 and multi-volume) and 7z (including `.001` volumes).
 - **Warehouse**: [aisles](../use/warehouse.md#aisles) that sort the shipments by rules, a searchable
@@ -72,9 +75,9 @@ The details of each service are in [Supported services](../reference/services.md
 
 ## What Fret does not do
 
-Fret focuses on direct downloads for one person. It does **not** handle:
+Fret serves one person. It does **not** handle:
 
-- **torrents** and magnet links;
+- **torrents or usenet by itself**: it needs your client, or a forwarder for torrents;
 - **captchas**: a hoster whose free mode needs one (Rapidgator) only works with an account or a
   forwarder;
 - **several users**: one password protects the whole dock;
