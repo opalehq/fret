@@ -9,6 +9,21 @@ import (
 	"context"
 )
 
+const addClientArchive = `-- name: AddClientArchive :exec
+INSERT INTO client_archives (file_id, dir, volumes) VALUES (?, ?, ?)
+`
+
+type AddClientArchiveParams struct {
+	FileID  int64
+	Dir     string
+	Volumes string
+}
+
+func (q *Queries) AddClientArchive(ctx context.Context, arg AddClientArchiveParams) error {
+	_, err := q.db.ExecContext(ctx, addClientArchive, arg.FileID, arg.Dir, arg.Volumes)
+	return err
+}
+
 const addClientPayload = `-- name: AddClientPayload :exec
 INSERT INTO client_payloads (file_id, name, data) VALUES (?, ?, ?)
 `
@@ -62,6 +77,15 @@ func (q *Queries) CreateClient(ctx context.Context, arg CreateClientParams) (Cli
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const deleteClientArchives = `-- name: DeleteClientArchives :exec
+DELETE FROM client_archives WHERE file_id = ?
+`
+
+func (q *Queries) DeleteClientArchives(ctx context.Context, fileID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteClientArchives, fileID)
+	return err
 }
 
 const deleteClientPayload = `-- name: DeleteClientPayload :exec
@@ -129,6 +153,40 @@ func (q *Queries) LastFileEventCode(ctx context.Context, fileID int64) (string, 
 	var code string
 	err := row.Scan(&code)
 	return code, err
+}
+
+const listClientArchives = `-- name: ListClientArchives :many
+SELECT id, file_id, dir, volumes, unpacked FROM client_archives WHERE file_id = ? AND unpacked = 0 ORDER BY id
+`
+
+// Archives of a parcel still to unpack.
+func (q *Queries) ListClientArchives(ctx context.Context, fileID int64) ([]ClientArchive, error) {
+	rows, err := q.db.QueryContext(ctx, listClientArchives, fileID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClientArchive{}
+	for rows.Next() {
+		var i ClientArchive
+		if err := rows.Scan(
+			&i.ID,
+			&i.FileID,
+			&i.Dir,
+			&i.Volumes,
+			&i.Unpacked,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listClientFiles = `-- name: ListClientFiles :many
@@ -202,7 +260,7 @@ func (q *Queries) ListClients(ctx context.Context) ([]Client, error) {
 }
 
 const listEntrustedFiles = `-- name: ListEntrustedFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id FROM files
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id, archives FROM files
 WHERE client_id > 0 AND status IN ('queued', 'resolving', 'downloading', 'paused')
 ORDER BY id
 `
@@ -245,6 +303,7 @@ func (q *Queries) ListEntrustedFiles(ctx context.Context) ([]File, error) {
 			&i.Placed,
 			&i.Choose,
 			&i.AccountID,
+			&i.Archives,
 		); err != nil {
 			return nil, err
 		}
@@ -257,6 +316,29 @@ func (q *Queries) ListEntrustedFiles(ctx context.Context) ([]File, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const setClientArchiveUnpacked = `-- name: SetClientArchiveUnpacked :exec
+UPDATE client_archives SET unpacked = 1 WHERE id = ?
+`
+
+func (q *Queries) SetClientArchiveUnpacked(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, setClientArchiveUnpacked, id)
+	return err
+}
+
+const setFileArchives = `-- name: SetFileArchives :exec
+UPDATE files SET archives = ? WHERE id = ?
+`
+
+type SetFileArchivesParams struct {
+	Archives int64
+	ID       int64
+}
+
+func (q *Queries) SetFileArchives(ctx context.Context, arg SetFileArchivesParams) error {
+	_, err := q.db.ExecContext(ctx, setFileArchives, arg.Archives, arg.ID)
+	return err
 }
 
 const setFileChoose = `-- name: SetFileChoose :exec

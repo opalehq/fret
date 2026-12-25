@@ -82,7 +82,7 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
                                       unpack_error, checksum,
                                       etag, last_modified,
                                       client_id, remote_id, placed,
-                                      choose, account_id
+                                      choose, account_id, archives
       │                                     │
       1 ── n  unpacked_items                1 ── n   file_events (tracking history)
               path                                   status, code, args, message, created_at
@@ -91,6 +91,7 @@ deliveries    delivered_at, hoster, debrid, bytes (delivery log, tied to no ship
 notifications target, body, attempts, next_at, created_at (messages waiting to be sent)
 clients       driver, label, url, encrypted credentials, mappings, enabled
 client_payloads file_id, name, data (content of a .torrent or .nzb given to a client or a forwarder)
+client_archives file_id, dir, volumes, unpacked (archives inside what a client delivered)
 forwarder_files file_id, idx, ref, path, size, wanted (files of a torrent to choose at its forwarder)
 accounts      kind, plugin, label, encrypted credentials, status, premium, expiry
 settings      JSON values by key: queue.settings, unpack.settings, aisles.settings, collect.settings, notify.settings (encrypted), auth…
@@ -304,6 +305,13 @@ A single unpacker examines a shipment when one of its parcels is delivered, and 
 startup and when automatic unpacking is turned on. Archives are detected by name, folder by folder; an archive is
 unpacked when all its volumes are delivered, into a temporary folder, then moved into place without
 overwriting. Paths that escape the folder make the archive refused; symbolic links are skipped.
+
+A torrent is one parcel that may hold many archives (`queue/clientunpack.go`): they are listed in
+`client_archives` when it is stored, and each is unpacked in its own folder. One that fails leaves its reason on
+the parcel, and a new attempt only takes those that remain. An archive with a volume left out of the choice of
+files is ignored. The archives stay for the torrent to be shared, so the content takes its room twice. Discarding
+the boxes only removes the names the warehouse has for them, and does nothing when the client downloads straight
+into it. SABnzbd unpacks by itself: what it leaves packed is only unpacked on request.
 
 ## Notifications
 

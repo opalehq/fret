@@ -160,7 +160,9 @@
 	const unpackFailed = (p: PackageView) => p.files.some((f) => f.unpackError);
 	const canUnpack = (p: PackageView) =>
 		p.files.some(
-			(f) => f.status === 'finished' && (f.unpackError || (!f.unpacked && archiveRe.test(f.name)))
+			(f) =>
+				f.status === 'finished' &&
+				(f.unpackError || (!f.unpacked && (f.clientId ? f.archives > 0 : archiveRe.test(f.name))))
 		);
 
 	async function act(p: PackageView, fn: () => Promise<unknown>, after: 'reload' | 'drop') {

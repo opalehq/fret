@@ -128,6 +128,7 @@ export interface FileView {
 	error: string;
 	attempts: number;
 	waitUntil: string | null;
+	archives: number; // archives inside a client's files
 	unpacked: boolean;
 	unpackError: string;
 	createdAt: string;

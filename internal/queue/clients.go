@@ -113,7 +113,7 @@ func (m *Manager) CheckChoosable(ctx context.Context, clientID int64, remoteID s
 	if errors.Is(err, ErrNotFound) {
 		return nil
 	}
-	if s := core.Status(f.Status); err == nil && (s == core.StatusVerifying || s == core.StatusFinished) {
+	if s := core.Status(f.Status); err == nil && (s == core.StatusVerifying || s == core.StatusExtracting || s == core.StatusFinished) {
 		return ErrPlaced
 	}
 	return err
@@ -540,7 +540,7 @@ func (m *Manager) takeBack(ctx context.Context, f db.File, fate Fate) error {
 	}
 	if fate == FateDefault {
 		fate = FateRemove
-		if core.Status(f.Status).Terminal() {
+		if s := core.Status(f.Status); s.Terminal() || s == core.StatusExtracting {
 			fate = FateKeep
 		}
 	}

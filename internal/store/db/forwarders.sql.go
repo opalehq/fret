@@ -62,7 +62,7 @@ func (q *Queries) FindForwardedFile(ctx context.Context, arg FindForwardedFilePa
 }
 
 const listForwardedFiles = `-- name: ListForwardedFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id FROM files
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id, archives FROM files
 WHERE account_id > 0 AND status IN ('queued', 'resolving', 'downloading')
 ORDER BY id
 `
@@ -105,6 +105,7 @@ func (q *Queries) ListForwardedFiles(ctx context.Context) ([]File, error) {
 			&i.Placed,
 			&i.Choose,
 			&i.AccountID,
+			&i.Archives,
 		); err != nil {
 			return nil, err
 		}
