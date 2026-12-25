@@ -35,6 +35,7 @@
 		return i18n.has(key) ? t(key) : '';
 	});
 
+	const ports: Record<string, number> = { transmission: 9091, nzbget: 6789 };
 	// SABnzbd only has a key, qBittorrent takes one instead of a password.
 	const keyOnly = $derived(driver.name === 'sabnzbd');
 	const keyToo = $derived(driver.name === 'qbittorrent');
@@ -194,7 +195,7 @@
 				inputmode="url"
 				spellcheck="false"
 				autocomplete="off"
-				placeholder="http://192.168.1.10:{driver.name === 'transmission' ? 9091 : 8080}"
+				placeholder="http://192.168.1.10:{ports[driver.name] ?? 8080}"
 				bind:value={url}
 			/>
 		</div>
