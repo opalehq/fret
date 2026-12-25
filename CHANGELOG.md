@@ -1,5 +1,34 @@
 # Changelog
 
+# [1.3.0](https://github.com/opalehq/fret/compare/v1.2.0...v1.3.0) (2026-12-25)
+
+### Bug Fixes
+
+* **queue:** count torrents and usenet in the speed of the dock ([9deb07e](https://github.com/opalehq/fret/commit/9deb07eecf0bac1fd232144b6ae80573794f877f))
+* **queue:** keep a parcel released while its client is read ([7cf0793](https://github.com/opalehq/fret/commit/7cf079345ec4f2f03550d282f3967084c8b73cd4))
+* **ui:** break long titles and file names between words ([576a2fe](https://github.com/opalehq/fret/commit/576a2fe156f5061d7e93df46560dcb4c30ee9814))
+* **ui:** keep the height of the open parcel button on short screens ([72d9177](https://github.com/opalehq/fret/commit/72d9177f864d7a2ca0b89058d7dc9783519837eb))
+
+### Features
+
+* **api:** choose the files of a torrent, manage trackers and peers ([5e9726c](https://github.com/opalehq/fret/commit/5e9726ca0885b9ff28851b189852921bef9024e6))
+* **api:** tell what each torrent client lets Fret do ([2a87a6b](https://github.com/opalehq/fret/commit/2a87a6b9d74a41a8ea7a0cc78547a38af021ae91))
+* **cli:** add torrent and nzb files from the command line ([0f33a12](https://github.com/opalehq/fret/commit/0f33a12023eda9d949c39168d69c901e19b7595e))
+* connect to external torrent and usenet clients ([a290f4c](https://github.com/opalehq/fret/commit/a290f4cece1083da81c12712a6de0eb6dfa294b2))
+* drive qBittorrent ([9c23da8](https://github.com/opalehq/fret/commit/9c23da8fb9e2045462a9babd1c2b9ec448144609))
+* **plugin:** download torrents through AllDebrid and Real-Debrid ([78df059](https://github.com/opalehq/fret/commit/78df059f4377f4ec940bdc7094ccfed51cca1b9d))
+* **queue:** entrust nzb files to NZBGet ([8c603d9](https://github.com/opalehq/fret/commit/8c603d95361f8cafb588308fdb7f466d1c01ab80))
+* **queue:** entrust nzb files to SABnzbd ([27b4528](https://github.com/opalehq/fret/commit/27b4528377132af2f40c64a8f8cc1204d082d72b))
+* **queue:** entrust parcels to external clients ([fa91b96](https://github.com/opalehq/fret/commit/fa91b96812a2eeb96224d30523f24c38a9aee7c1))
+* **queue:** entrust torrents to a forwarder ([a5ee016](https://github.com/opalehq/fret/commit/a5ee016a870d282ca97749289d0ce7a33fdd6549))
+* **queue:** entrust torrents to Transmission ([4f84327](https://github.com/opalehq/fret/commit/4f843276218091774f17b2b7ff661ba9857fd889))
+* **ui:** add nzb files and manage SABnzbd ([ab63d68](https://github.com/opalehq/fret/commit/ab63d688963e57a8730eea9a893574fd74f70066))
+* **ui:** add torrents and manage external clients ([1a5d96a](https://github.com/opalehq/fret/commit/1a5d96abeb66c57ba7fef808b12b431dca3381a0))
+* **ui:** send torrents through a forwarder ([fba63fc](https://github.com/opalehq/fret/commit/fba63fca4524de3c1e023d55a8d5c9f7f133b8a5))
+* **ui:** show what is inside a torrent and choose its files ([00e9008](https://github.com/opalehq/fret/commit/00e9008f0a386db79b81d053e3b8e9916d10e6ca))
+* **unpack:** unpack the archives inside torrents ([51f9143](https://github.com/opalehq/fret/commit/51f91431ff7a94669ad55798fbb37dd213511d07))
+* **warehouse:** store torrents while they go on sharing ([3178455](https://github.com/opalehq/fret/commit/31784553c13d3294956afdff6666c905ed254475))
+
 # [1.2.0](https://github.com/opalehq/fret/compare/v1.1.0...v1.2.0) (2026-12-24)
 
 ### Features
