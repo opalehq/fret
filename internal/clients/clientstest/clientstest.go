@@ -28,6 +28,7 @@ type Client struct {
 	adds      int               // downloads really added
 	deleted   []string          // ids removed with their files
 	conn      clients.Conn
+	contents  map[string]clients.Content
 }
 
 // past is a download as it was before its last change.
@@ -43,7 +44,7 @@ var (
 
 // New returns an empty client.
 func New() *Client {
-	return &Client{downloads: map[string]clients.Download{}, keys: map[string]string{}, before: map[string]past{}}
+	return &Client{downloads: map[string]clients.Download{}, keys: map[string]string{}, before: map[string]past{}, contents: map[string]clients.Content{}}
 }
 
 func (c *Client) Name() string       { return Name }
@@ -93,6 +94,27 @@ func (c *Client) set(fn func()) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	fn()
+}
+
+// Deliver completes a download with these files.
+func (c *Client) Deliver(id string, content clients.Content) {
+	c.set(func() {
+		d := c.downloads[id]
+		d.ID, d.State, d.Complete, d.Received = id, clients.StateSeeding, true, d.Size
+		c.downloads[id], c.contents[id] = d, content
+	})
+}
+
+func (c *Client) Content(_ context.Context, id string) (clients.Content, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.err != nil {
+		return clients.Content{}, c.err
+	}
+	if _, ok := c.downloads[id]; !ok {
+		return clients.Content{}, clients.ErrNoDownload
+	}
+	return c.contents[id], nil
 }
 
 // Get returns a download.

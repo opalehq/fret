@@ -64,6 +64,15 @@ func (q *Queries) CreateClient(ctx context.Context, arg CreateClientParams) (Cli
 	return i, err
 }
 
+const deleteClientPayload = `-- name: DeleteClientPayload :exec
+DELETE FROM client_payloads WHERE file_id = ?
+`
+
+func (q *Queries) DeleteClientPayload(ctx context.Context, fileID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteClientPayload, fileID)
+	return err
+}
+
 const deleteUnusedClient = `-- name: DeleteUnusedClient :execrows
 DELETE FROM clients
 WHERE clients.id = ? AND NOT EXISTS (
@@ -109,6 +118,17 @@ func (q *Queries) GetClientPayload(ctx context.Context, fileID int64) (ClientPay
 	var i ClientPayload
 	err := row.Scan(&i.FileID, &i.Name, &i.Data)
 	return i, err
+}
+
+const lastFileEventCode = `-- name: LastFileEventCode :one
+SELECT code FROM file_events WHERE file_id = ? ORDER BY id DESC LIMIT 1
+`
+
+func (q *Queries) LastFileEventCode(ctx context.Context, fileID int64) (string, error) {
+	row := q.db.QueryRowContext(ctx, lastFileEventCode, fileID)
+	var code string
+	err := row.Scan(&code)
+	return code, err
 }
 
 const listClientFiles = `-- name: ListClientFiles :many
@@ -182,7 +202,7 @@ func (q *Queries) ListClients(ctx context.Context) ([]Client, error) {
 }
 
 const listEntrustedFiles = `-- name: ListEntrustedFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id FROM files
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed FROM files
 WHERE client_id > 0 AND status IN ('queued', 'resolving', 'downloading', 'paused')
 ORDER BY id
 `
@@ -222,6 +242,7 @@ func (q *Queries) ListEntrustedFiles(ctx context.Context) ([]File, error) {
 			&i.LastModified,
 			&i.ClientID,
 			&i.RemoteID,
+			&i.Placed,
 		); err != nil {
 			return nil, err
 		}
@@ -248,6 +269,20 @@ type SetFileClientParams struct {
 
 func (q *Queries) SetFileClient(ctx context.Context, arg SetFileClientParams) error {
 	_, err := q.db.ExecContext(ctx, setFileClient, arg.ClientID, arg.RemoteID, arg.ID)
+	return err
+}
+
+const setFilePlaced = `-- name: SetFilePlaced :exec
+UPDATE files SET placed = ? WHERE id = ?
+`
+
+type SetFilePlacedParams struct {
+	Placed string
+	ID     int64
+}
+
+func (q *Queries) SetFilePlaced(ctx context.Context, arg SetFilePlacedParams) error {
+	_, err := q.db.ExecContext(ctx, setFilePlaced, arg.Placed, arg.ID)
 	return err
 }
 

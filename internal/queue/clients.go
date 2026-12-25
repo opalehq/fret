@@ -26,6 +26,8 @@ type Clients interface {
 	Ready(id int64) bool
 	Lookup(id int64, remoteID string) (clients.Download, clients.Presence)
 	Add(ctx context.Context, id int64, it clients.Item) (string, error)
+	Content(ctx context.Context, id int64, remoteID string) (clients.Content, error)
+	Exists(id int64) bool
 	Pause(ctx context.Context, id int64, remoteID string) error
 	Resume(ctx context.Context, id int64, remoteID string) error
 	Remove(ctx context.Context, id int64, remoteID string, deleteFiles bool) error
@@ -266,6 +268,15 @@ func (m *Manager) followDownload(ctx context.Context, f db.File, d clients.Downl
 	if err := m.nameEntrusted(ctx, f, d); err != nil {
 		return err
 	}
+	f, err := m.st.GetFile(ctx, f.ID)
+	if err != nil {
+		return err
+	}
+	return m.followNamed(ctx, f, d)
+}
+
+// followNamed goes on once the name and the size are saved.
+func (m *Manager) followNamed(ctx context.Context, f db.File, d clients.Download) error {
 	m.trackEntrusted(ctx, f, d)
 	paused := core.Status(f.Status) == core.StatusPaused
 	switch {
@@ -289,6 +300,15 @@ func (m *Manager) followDownload(ctx context.Context, f db.File, d clients.Downl
 		return m.transition(ctx, f.ID, core.StatusPaused, msg("client_error", "Stopped by the client: "+reason, "reason", reason), update{Error: reason})
 	case d.State == clients.StatePaused && !paused && !d.Complete:
 		return m.transition(ctx, f.ID, core.StatusPaused, msg("client_paused", "Held in the client"), update{})
+	case d.Complete && !paused:
+		return m.startStoring(ctx, f)
+	case d.Complete:
+		// Held by the user or because storing failed, it stays held. Held by the client, it finished since.
+		code, err := m.st.LastFileEventCode(ctx, f.ID)
+		if err != nil || code != "client_paused" && code != "client_error" {
+			return err
+		}
+		return m.transition(ctx, f.ID, core.StatusQueued, msg("client_resumed", "Released in the client"), update{})
 	case d.State != clients.StatePaused && paused:
 		return m.transition(ctx, f.ID, core.StatusQueued, msg("client_resumed", "Released in the client"), update{})
 	}

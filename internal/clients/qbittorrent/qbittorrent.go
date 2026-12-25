@@ -393,6 +393,55 @@ func (c *client) act(ctx context.Context, action, id string, form url.Values) er
 	return err
 }
 
+// Content places the files from content_path, which is the file, the folder they share, or the folder of
+// every download when they share none.
+func (c *client) Content(ctx context.Context, id string) (clients.Content, error) {
+	hash, t, err := c.find(ctx, func(h string, t *torrent) bool { return t.id(h) == id })
+	if err != nil {
+		return clients.Content{}, err
+	}
+	if hash == "" {
+		return clients.Content{}, clients.ErrNoDownload
+	}
+	r, err := c.get(ctx, "torrents/files?hash="+hash)
+	if err != nil {
+		return clients.Content{}, err
+	}
+	var files []struct {
+		Name     string  `json:"name"`
+		Size     int64   `json:"size"`
+		Progress float64 `json:"progress"`
+		Priority int     `json:"priority"`
+	}
+	if r.status != http.StatusOK || json.Unmarshal(r.body, &files) != nil {
+		return clients.Content{}, fmt.Errorf("%w: unreadable list of files", clients.ErrUnreachable)
+	}
+	out := clients.Content{Files: make([]clients.File, 0, len(files))}
+	for _, f := range files {
+		out.Files = append(out.Files, clients.File{Path: f.Name, Size: f.Size, Progress: f.Progress, Wanted: f.Priority > 0})
+	}
+	common := ""
+	if len(files) == 1 {
+		common = files[0].Name
+	} else if len(files) > 1 {
+		root, _, nested := strings.Cut(files[0].Name, "/")
+		for _, f := range files {
+			nested = nested && strings.HasPrefix(f.Name, root+"/")
+		}
+		if nested {
+			common = root
+		}
+	}
+	// On Windows, the separators of content_path may differ, not its length.
+	out.Dir = t.Path
+	if n := len(t.Path) - len(common); common != "" && n > 0 && strings.ReplaceAll(t.Path[n:], `\`, "/") == strings.ReplaceAll(common, `\`, "/") {
+		out.Dir = t.Path[:n]
+	} else if common != "" {
+		return clients.Content{}, fmt.Errorf("%w: unexpected content path %s", clients.ErrUnreachable, t.Path)
+	}
+	return out, nil
+}
+
 func (c *client) Pause(ctx context.Context, id string) error {
 	return c.act(ctx, "stop", id, url.Values{})
 }

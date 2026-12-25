@@ -81,6 +81,7 @@ type File struct {
 	LastModified string
 	ClientID     int64
 	RemoteID     string
+	Placed       string
 }
 
 type FileEvent struct {

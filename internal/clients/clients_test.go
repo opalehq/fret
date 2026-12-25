@@ -168,7 +168,14 @@ func TestDisabledClientIsLeftAlone(t *testing.T) {
 	}
 }
 
-func TestLocalPath(t *testing.T) {
+// localPath asks for the content of a download whose folder is dir for the client.
+func (e *setup) localPath(id int64, dir string) (string, error) {
+	e.fake.Deliver("x", clients.Content{Dir: dir})
+	c, err := e.s.Content(context.Background(), id, "x")
+	return c.Dir, err
+}
+
+func TestFoldersAreTranslated(t *testing.T) {
 	e := start(t)
 	v := e.create()
 	_, err := e.s.Update(context.Background(), v.ID, clients.Input{Mappings: &[]clients.Mapping{
@@ -192,12 +199,12 @@ func TestLocalPath(t *testing.T) {
 		`\\nas\share\h.mkv`:         "/mnt/share/h.mkv",
 		`/downloads/back\slash.mkv`: `/mnt/data/back\slash.mkv`,
 	} {
-		if got, err := e.s.LocalPath(v.ID, in); err != nil || got != filepath.FromSlash(want) {
+		if got, err := e.localPath(v.ID, in); err != nil || got != filepath.FromSlash(want) {
 			t.Errorf("%s: %q, %v, want %q", in, got, err, want)
 		}
 	}
 	for _, in := range []string{"", "relative/x", `E:\other\x`} {
-		if got, err := e.s.LocalPath(v.ID, in); err == nil {
+		if got, err := e.localPath(v.ID, in); err == nil {
 			t.Errorf("%q gave %q, want an error", in, got)
 		}
 	}

@@ -43,6 +43,7 @@ info:
     | `not_storable` | 409 | The shipment still has parcels that are not delivered |
     | `client_in_use` | 409 | The client still carries parcels |
     | `already_taken` | 409 | This download already belongs to a shipment |
+    | `shared_with_client` | 409 | The client downloads straight into the warehouse: delete with `client=files` |
     | `download_is_parcel` | 409 | The download is a parcel on its way: delete the parcel instead |
     | `setup_required` | 409 | No password set yet |
     | `already_set_up` | 409 | The password is already set |
@@ -373,7 +374,8 @@ paths:
           description: >-
             true also deletes what the shipment put in the warehouse: its delivered parcels and what
             their unpacking placed (parcels "already in the warehouse" belong to another shipment and are
-            kept); folders left empty are removed. Refused (409) while a parcel is moving.
+            kept); folders left empty are removed. Refused (409) while a parcel is moving, or
+            when a client still uses these very files and `client` is not `files`.
           schema: { type: boolean }
         - $ref: "#/components/parameters/Fate"
       responses:
@@ -1110,6 +1112,12 @@ components:
         debrid: { type: string }
         clientId: { type: integer, description: "Client carrying the parcel; 0 when it goes through a dock door" }
         remoteId: { type: string, description: "Id of the download in that client; empty until the client has it" }
+        placed:
+          type: string
+          enum: ["", link, copy, move, here]
+          description: >-
+            How the files of a client got into the warehouse: hard links, copies, a move, or `here` when the
+            client downloads straight into it. Empty for a parcel that came through a dock door.
         status: { $ref: "#/components/schemas/Status" }
         error: { type: string }
         attempts: { type: integer }
