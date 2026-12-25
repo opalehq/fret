@@ -369,7 +369,7 @@
 		<DownloadDetails
 			{client}
 			download={file.remoteId}
-			locked={file.status === 'finished' || file.status === 'verifying'}
+			locked={['verifying', 'extracting', 'finished'].includes(file.status)}
 			ondepart={file.choosing ? () => api.post(`/files/${id}/resume`).then(load) : undefined}
 		/>
 	{/if}

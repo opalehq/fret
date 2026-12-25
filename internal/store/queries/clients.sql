@@ -51,3 +51,19 @@ SELECT code FROM file_events WHERE file_id = ? ORDER BY id DESC LIMIT 1;
 
 -- name: SetFileChoose :exec
 UPDATE files SET choose = ? WHERE id = ?;
+
+-- name: SetFileArchives :exec
+UPDATE files SET archives = ? WHERE id = ?;
+
+-- name: AddClientArchive :exec
+INSERT INTO client_archives (file_id, dir, volumes) VALUES (?, ?, ?);
+
+-- name: DeleteClientArchives :exec
+DELETE FROM client_archives WHERE file_id = ?;
+
+-- name: ListClientArchives :many
+-- Archives of a parcel still to unpack.
+SELECT * FROM client_archives WHERE file_id = ? AND unpacked = 0 ORDER BY id;
+
+-- name: SetClientArchiveUnpacked :exec
+UPDATE client_archives SET unpacked = 1 WHERE id = ?;

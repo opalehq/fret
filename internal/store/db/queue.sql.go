@@ -118,7 +118,7 @@ const createFile = `-- name: CreateFile :one
 
 INSERT INTO files (package_id, url, name, subdir, status, error, position, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id
+RETURNING id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id, archives
 `
 
 type CreateFileParams struct {
@@ -175,6 +175,7 @@ func (q *Queries) CreateFile(ctx context.Context, arg CreateFileParams) (File, e
 		&i.Placed,
 		&i.Choose,
 		&i.AccountID,
+		&i.Archives,
 	)
 	return i, err
 }
@@ -450,7 +451,7 @@ func (q *Queries) ForgetStoredPackages(ctx context.Context, arg ForgetStoredPack
 }
 
 const getFile = `-- name: GetFile :one
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id FROM files WHERE id = ?
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id, archives FROM files WHERE id = ?
 `
 
 func (q *Queries) GetFile(ctx context.Context, id int64) (File, error) {
@@ -484,6 +485,7 @@ func (q *Queries) GetFile(ctx context.Context, id int64) (File, error) {
 		&i.Placed,
 		&i.Choose,
 		&i.AccountID,
+		&i.Archives,
 	)
 	return i, err
 }
@@ -536,7 +538,7 @@ func (q *Queries) InsertSegment(ctx context.Context, arg InsertSegmentParams) er
 }
 
 const listDockFiles = `-- name: ListDockFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id FROM files
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id, archives FROM files
 WHERE package_id IN (SELECT id FROM packages WHERE stored_at = 0)
 ORDER BY package_id, position, id
 `
@@ -578,6 +580,7 @@ func (q *Queries) ListDockFiles(ctx context.Context) ([]File, error) {
 			&i.Placed,
 			&i.Choose,
 			&i.AccountID,
+			&i.Archives,
 		); err != nil {
 			return nil, err
 		}
@@ -669,7 +672,7 @@ func (q *Queries) ListFileEvents(ctx context.Context, fileID int64) ([]FileEvent
 }
 
 const listFilesByStatus = `-- name: ListFilesByStatus :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id FROM files WHERE status IN (/*SLICE:statuses*/?) ORDER BY id
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id, archives FROM files WHERE status IN (/*SLICE:statuses*/?) ORDER BY id
 `
 
 func (q *Queries) ListFilesByStatus(ctx context.Context, statuses []string) ([]File, error) {
@@ -719,6 +722,7 @@ func (q *Queries) ListFilesByStatus(ctx context.Context, statuses []string) ([]F
 			&i.Placed,
 			&i.Choose,
 			&i.AccountID,
+			&i.Archives,
 		); err != nil {
 			return nil, err
 		}
@@ -734,7 +738,7 @@ func (q *Queries) ListFilesByStatus(ctx context.Context, statuses []string) ([]F
 }
 
 const listPackageFiles = `-- name: ListPackageFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id FROM files WHERE package_id = ? ORDER BY position, id
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir, etag, last_modified, client_id, remote_id, placed, choose, account_id, archives FROM files WHERE package_id = ? ORDER BY position, id
 `
 
 func (q *Queries) ListPackageFiles(ctx context.Context, packageID int64) ([]File, error) {
@@ -774,6 +778,7 @@ func (q *Queries) ListPackageFiles(ctx context.Context, packageID int64) ([]File
 			&i.Placed,
 			&i.Choose,
 			&i.AccountID,
+			&i.Archives,
 		); err != nil {
 			return nil, err
 		}
@@ -933,10 +938,12 @@ func (q *Queries) ListStoredPackages(ctx context.Context, arg ListStoredPackages
 
 const listUnpackCandidates = `-- name: ListUnpackCandidates :many
 SELECT DISTINCT package_id FROM files
-WHERE status = 'finished' AND client_id = 0 AND unpacked = 0 AND unpack_error = ''
+WHERE status = 'finished' AND unpacked = 0 AND unpack_error = ''
+  AND (client_id = 0 OR (archives > 0 AND placed != 'move'))
 `
 
-// Packages with delivered files not yet unpacked and without unpack error.
+// Packages with delivered files not yet unpacked and without unpack error. What a client moved in, it
+// has unpacked itself.
 func (q *Queries) ListUnpackCandidates(ctx context.Context) ([]int64, error) {
 	rows, err := q.db.QueryContext(ctx, listUnpackCandidates)
 	if err != nil {
@@ -988,7 +995,7 @@ func (q *Queries) ListUnpackedItems(ctx context.Context, packageID int64) ([]str
 }
 
 const nextQueuedFiles = `-- name: NextQueuedFiles :many
-SELECT f.id, f.package_id, f.url, f.name, f.size, f.received, f.hoster, f.debrid, f.status, f.error, f.checksum, f.resolved_url, f.attempts, f.wait_until, f.position, f.created_at, f.updated_at, f.unpacked, f.unpack_error, f.subdir, f.etag, f.last_modified, f.client_id, f.remote_id, f.placed, f.choose, f.account_id FROM files f
+SELECT f.id, f.package_id, f.url, f.name, f.size, f.received, f.hoster, f.debrid, f.status, f.error, f.checksum, f.resolved_url, f.attempts, f.wait_until, f.position, f.created_at, f.updated_at, f.unpacked, f.unpack_error, f.subdir, f.etag, f.last_modified, f.client_id, f.remote_id, f.placed, f.choose, f.account_id, f.archives FROM files f
 JOIN packages p ON p.id = f.package_id
 WHERE f.status = 'queued' AND f.client_id = 0 AND f.account_id = 0 AND p.held = 0
   AND (p.priority != 'night' OR ?1 = 1)
@@ -1040,6 +1047,7 @@ func (q *Queries) NextQueuedFiles(ctx context.Context, arg NextQueuedFilesParams
 			&i.Placed,
 			&i.Choose,
 			&i.AccountID,
+			&i.Archives,
 		); err != nil {
 			return nil, err
 		}

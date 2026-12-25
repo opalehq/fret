@@ -17,9 +17,11 @@ UPDATE packages SET dest_dir = ?, auto_aisle = 0 WHERE id = ?;
 UPDATE packages SET password = ? WHERE id = ?;
 
 -- name: ListUnpackCandidates :many
--- Packages with delivered files not yet unpacked and without unpack error.
+-- Packages with delivered files not yet unpacked and without unpack error. What a client moved in, it
+-- has unpacked itself.
 SELECT DISTINCT package_id FROM files
-WHERE status = 'finished' AND client_id = 0 AND unpacked = 0 AND unpack_error = '';
+WHERE status = 'finished' AND unpacked = 0 AND unpack_error = ''
+  AND (client_id = 0 OR (archives > 0 AND placed != 'move'));
 
 -- name: GetPackage :one
 SELECT * FROM packages WHERE id = ?;

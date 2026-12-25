@@ -1378,7 +1378,8 @@ components:
         error: { type: string }
         attempts: { type: integer }
         waitUntil: { type: [string, "null"], format: date-time }
-        unpacked: { type: boolean }
+        archives: { type: integer, description: "Archives inside the files a client delivered; 0 for a parcel that came through a dock door" }
+        unpacked: { type: boolean, description: "Every archive of the parcel is unpacked" }
         unpackError: { type: string }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }

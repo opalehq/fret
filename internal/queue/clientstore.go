@@ -97,6 +97,8 @@ func (m *Manager) storeEntrusted(ctx context.Context, f db.File) {
 		to, ev, u = core.StatusPaused, msg("storing_failed", "Held: storing failed"), update{Error: err.Error()}
 	}
 	bg := context.WithoutCancel(ctx)
+	m.hold(f.PackageID) // nothing is reported before the unpacker knows
+	defer m.release(f.PackageID)
 	if err := m.transition(bg, f.ID, to, ev, u); err != nil {
 		if !errors.Is(err, ErrNotFound) {
 			m.log.Error("storing a parcel of a client", "file", f.ID, "err", err)
@@ -106,6 +108,7 @@ func (m *Manager) storeEntrusted(ctx context.Context, f db.File) {
 	if to == core.StatusFinished {
 		_ = m.st.DeleteClientPayload(bg, f.ID)
 		m.log.Info("parcel of a client stored", "file", core.ParcelNumber(f.ID), "name", f.Name, "size", f.Size)
+		m.signalUnpack(f.PackageID)
 	}
 }
 
@@ -151,6 +154,9 @@ func (m *Manager) placeEntrusted(ctx context.Context, f *db.File) error {
 		return err
 	}
 	if err := m.st.SetFileReceived(ctx, db.SetFileReceivedParams{Received: size, UpdatedAt: m.now().Unix(), ID: f.ID}); err != nil {
+		return err
+	}
+	if err := m.noteArchives(ctx, f.ID, archivesIn(content, name, items)); err != nil {
 		return err
 	}
 	final, err := m.finalPath(ctx, *f)
@@ -423,7 +429,8 @@ func (m *Manager) SharesFiles(ctx context.Context, id int64) (bool, error) {
 }
 
 func (m *Manager) shared(f db.File) bool {
-	if f.Placed != placedHere || core.Status(f.Status) != core.StatusFinished || m.opts.Clients == nil {
+	stored := core.Status(f.Status) == core.StatusFinished || core.Status(f.Status) == core.StatusExtracting
+	if f.Placed != placedHere || !stored || m.opts.Clients == nil {
 		return false
 	}
 	_, presence := m.opts.Clients.Lookup(f.ClientID, f.RemoteID)

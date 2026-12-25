@@ -42,6 +42,14 @@ type Client struct {
 	CreatedAt   int64
 }
 
+type ClientArchive struct {
+	ID       int64
+	FileID   int64
+	Dir      string
+	Volumes  string
+	Unpacked int64
+}
+
 type ClientPayload struct {
 	FileID int64
 	Name   string
@@ -84,6 +92,7 @@ type File struct {
 	Placed       string
 	Choose       int64
 	AccountID    int64
+	Archives     int64
 }
 
 type FileEvent struct {
