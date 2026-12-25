@@ -88,6 +88,9 @@ exceeded"`).
 - For carriers without an API, `plugin.Forms`, `plugin.FindForm`, `plugin.Attrs`, `plugin.ParseSize`
   and `plugin.Text` read HTML forms, attributes and sizes; `plugin.IsFile` and
   `plugin.DispositionName` tell a file from a web page and read its name.
+- `Web.FileAt` reads the name and size of a file from the headers of its direct link, and
+  `plugin.OfflineInfo` turns an `ErrOffline` into the answer `Check` must give for a dead link.
+  `plugin.Sleep` waits for a short countdown; leave the long ones to the dock with `plugin.WaitFor`.
 - Expose the base address of the service in a field (`Base`, `API`…) so that tests can point it at a
   fake server.
 
