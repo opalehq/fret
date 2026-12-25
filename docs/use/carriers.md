@@ -3,9 +3,11 @@
 Fret reaches files through two kinds of services:
 
 - **Carriers** are the file hosters themselves: 1fichier, Rapidgator, MEGA, Google Drive, Dropbox,
-  MediaFire, Pixeldrain, WeTransfer. Fret knows how to talk to each of them, with or without an
-  account.
-- **Forwarders** are debrid services: AllDebrid and Real-Debrid. With a paid subscription, they unlock
+  OneDrive, Nextcloud, WeTransfer, Internet Archive and about forty others, listed in
+  [Supported services](../reference/services.md). Fret knows how to talk to each of them, with or without
+  an account.
+- **Forwarders** are debrid services: AllDebrid, Real-Debrid, Debrid-Link, Premiumize.me, TorBox,
+  LinkSnappy, Mega-Debrid, DebridItalia, GeT24 and High-Way.me. With a paid subscription, they unlock
   links from many hosters (including hosters Fret has no carrier for) and deliver them at full speed.
 
 Any other `http` or `https` link is downloaded as a **direct link**.

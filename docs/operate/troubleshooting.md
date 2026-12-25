@@ -111,6 +111,11 @@ They follow the time zone of the server. Set `TZ` (for instance `TZ=Europe/Paris
   **held, subscribers only**. An API key with a subscription, or a forwarder, solves it.
 - **MediaFire** sometimes answers `403` to automated clients, and the parcel ends as a **return to
   sender**. **Send back to the dock** a bit later usually works.
+- **Webshare** without a VIP account cannot resume: a parcel that is interrupted starts over from zero.
+- **TorBox** fetches some files on its side first: the parcel is **held at customs** meanwhile, and Fret
+  looks again every minute.
+- **Mega-Debrid** bans an IP address for some minutes after four refused logins: check the password before
+  you press **Test** again.
 - **Rapidgator** needs an account or a forwarder (its free mode asks for a captcha).
 
 More in [Supported services](../reference/services.md).

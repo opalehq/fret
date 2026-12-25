@@ -58,9 +58,11 @@ Every term is explained in the [glossary](../reference/glossary.md), and every p
 ## What Fret supports
 
 - **Direct links**: any `http` or `https` link that leads to a file.
-- **Forwarders**: AllDebrid and Real-Debrid, which unlock links from every hoster they support.
-- **Carriers**: 1fichier, Rapidgator, MEGA, Google Drive, Dropbox, MediaFire, Pixeldrain and WeTransfer,
-  including **folder links** for MEGA, Google Drive, MediaFire and Pixeldrain.
+- **Forwarders**: AllDebrid, Real-Debrid, Debrid-Link, Premiumize.me, TorBox, LinkSnappy, Mega-Debrid,
+  DebridItalia, GeT24 and High-Way.me, which unlock links from every hoster they support.
+- **Carriers**: 1fichier, Rapidgator, MEGA, Google Drive, Dropbox, OneDrive, SharePoint, Nextcloud, Box,
+  pCloud, WeTransfer, SwissTransfer, Internet Archive and
+  [about forty others](../reference/services.md), including **folder links** for most cloud storages.
 - **Collection**: websites and browser extensions that send links with Click'n'Load.
 - **Unpacking**: ZIP, RAR (RAR5 and multi-volume) and 7z (including `.001` volumes).
 - **Warehouse**: [aisles](../use/warehouse.md#aisles) that sort the shipments by rules, a searchable
