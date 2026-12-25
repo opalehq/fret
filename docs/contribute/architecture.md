@@ -82,7 +82,7 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
                                       unpack_error, checksum,
                                       etag, last_modified,
                                       client_id, remote_id, placed,
-                                      choose
+                                      choose, account_id
       │                                     │
       1 ── n  unpacked_items                1 ── n   file_events (tracking history)
               path                                   status, code, args, message, created_at
@@ -90,7 +90,8 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
 deliveries    delivered_at, hoster, debrid, bytes (delivery log, tied to no shipment)
 notifications target, body, attempts, next_at, created_at (messages waiting to be sent)
 clients       driver, label, url, encrypted credentials, mappings, enabled
-client_payloads file_id, name, data (content of a .torrent or .nzb given to a client)
+client_payloads file_id, name, data (content of a .torrent or .nzb given to a client or a forwarder)
+forwarder_files file_id, idx, ref, path, size, wanted (files of a torrent to choose at its forwarder)
 accounts      kind, plugin, label, encrypted credentials, status, premium, expiry
 settings      JSON values by key: queue.settings, unpack.settings, aisles.settings, collect.settings, notify.settings (encrypted), auth…
 sessions      token hash, expiry
@@ -210,6 +211,29 @@ progress is grouped and published 4 times per second. The SSE handler forwards t
 
 Accounts (`internal/accounts`) are encrypted with AES-256-GCM, checked when added and every 12 hours.
 Forwarder host lists are cached for 6 hours.
+
+A link on a forwarder's own domain (`Torrents.Domain`) skips the chain: only an account of that forwarder
+unlocks it.
+
+## Torrents at a forwarder
+
+A forwarder that implements `plugin.Torrents` downloads torrents itself. `queue/forwarders.go` gives it the
+magnet or the `.torrent`, follows it, then replaces the parcel with one parcel per file, as for a consignment.
+
+- **The wait** (`files.account_id`) takes no dock door and ignores the dock hours; the files that come out of
+  it are ordinary links and obey both. An outage of the forwarder changes nothing, and the wait goes on after a
+  restart: the id of the torrent there is saved as soon as it is known.
+- **Who carries a torrent**: the forwarder or the client named in the request, otherwise the `torrentsBy` setting
+  when both can (the forwarder unless changed).
+- **Pace**: each torrent is read every 5 seconds, and all of them together at most twice a second.
+- **Files chosen before departure**: the list is kept in `forwarder_files` while the parcel is held. Real-Debrid
+  asks for the choice before it downloads. AllDebrid takes a torrent whole, so its files are chosen once ready
+  and the others are never fetched.
+- **Holding** a parcel only holds it here. **Deleting** it deletes the torrent there, if the forwarder answers.
+- **Real-Debrid** makes a new torrent each time it is given one. After a lost answer, `AddTorrent` takes up the
+  one with the same hash still waiting for its files, never one already started: it may be the user's.
+  It gives one link per chosen file, in their order; with another count, the links hold archives, and the
+  names come once unlocked.
 
 ## External clients
 
@@ -334,7 +358,7 @@ See [Security](../operate/security.md).
   it reloads the whole state. `clients.svelte.ts` does the same for the external clients. What a client
   holds is not in the stream: its page reads it every 2 s, only while it is visible. So does `DownloadDetails.svelte`,
   every 3 s, for the files, trackers and peers of a torrent.
-- A parcel entrusted to a client is on its way without a door: use `atDoor`, not `isActive`, to know
+- A parcel entrusted to a client or waiting at a forwarder is on its way without a door: use `atDoor`, not `isActive`, to know
   who occupies one.
 - i18n: eight dictionaries (`en`, `fr`, `de`, `es`, `it`, `pl`, `pt` for Portugal, `ru`). `en.ts` is
   the reference and the fallback; the others have exactly the same keys (checked by TypeScript with

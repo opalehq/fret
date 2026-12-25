@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { FileView } from '#lib/api.ts';
 	import { bytes, clock, parcelDir, pct, percent, speed } from '#lib/format.ts';
-	import { stageOf, statusLabel } from '#lib/statuses.ts';
+	import { entrusted, stageOf, statusLabel } from '#lib/statuses.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { carrierTitle } from '#lib/carriers.svelte.ts';
 
@@ -29,7 +29,7 @@
 	);
 	const info = $derived.by(() => {
 		if (file.status === 'downloading')
-			return file.speed > 0 || !file.clientId ? speed(file.speed) : '';
+			return file.speed > 0 || !entrusted(file) ? speed(file.speed) : '';
 		if (file.status === 'retrying' && file.waitUntil)
 			return t('card.retryAt', { time: clock(file.waitUntil) });
 		if (file.status === 'waiting' && file.waitUntil)

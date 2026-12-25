@@ -310,7 +310,8 @@ export const it = {
 	'shipment.byClient': 'Con {name}',
 	'shipment.noClient': 'Nessun client torrent',
 	'shipment.noClientHint':
-		'I torrent viaggiano con il tuo client torrent. Collegalo una volta e Fret glieli affiderà.',
+		'I torrent viaggiano con il tuo client torrent, oppure con AllDebrid o Real-Debrid. Collegane uno e Fret glieli affiderà.',
+	'shipment.torrentsBy': 'Torrent affidati a',
 	'shipment.noUsenet': 'Nessun client usenet',
 	'shipment.noUsenetHint':
 		'Un .nzb viaggia con il tuo client usenet. Collegalo una volta e Fret glieli affiderà.',
@@ -362,6 +363,7 @@ export const it = {
 	'parcel.deleteWithFiles': 'Elimina con i suoi file',
 	'parcel.removeClientConfirm':
 		'Eliminare {number}? Lascia anche {name}. I suoi file restano sul disco.',
+	'parcel.removeForwarderConfirm': 'Eliminare {number}? Il suo torrent lascia anche {name}.',
 	'parcel.removeClientFiles':
 		'Eliminare {number}, il suo download in {name} e i suoi file? Non si può annullare.',
 	'parcel.torrentFile': 'File .torrent',
@@ -413,6 +415,7 @@ export const it = {
 	'history.empty_folder': 'Collettame vuoto: niente da trasportare',
 	'history.unfolded': 'Estratto dal collettame {name}',
 	'history.entrusted': 'Affidato al client',
+	'history.forwarded': 'Affidato a {name}',
 	'history.taken_over': 'Preso in carico dal client',
 	'history.storing': 'Sistemazione in magazzino',
 	'history.storing_failed': 'Sistemazione non riuscita',
@@ -664,6 +667,9 @@ export const it = {
 	'settings.doors': 'Porte della banchina',
 	'settings.segments': 'Segmenti per pacco',
 	'settings.segmentsHint': 'Connessioni parallele per un pacco grande (da 1 a 16).',
+	'settings.torrentsRow': 'Torrent affidati al',
+	'settings.torrentsHint':
+		'come predefinito, quando sono collegati entrambi; ogni spedizione può scegliere diversamente',
 	'settings.schedule': 'Orari della banchina',
 	'settings.scheduleHint':
 		'Fasce settimanali, nell’ora del server (TZ). Una fascia che finisce prima di iniziare va oltre la mezzanotte.',

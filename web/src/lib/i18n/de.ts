@@ -310,7 +310,8 @@ export const de = {
 	'shipment.byClient': 'Mit {name}',
 	'shipment.noClient': 'Kein Torrent-Client',
 	'shipment.noClientHint':
-		'Torrents reisen mit deinem eigenen Torrent-Client. Verbinde ihn einmal, dann vertraut Fret sie ihm an.',
+		'Torrents reisen mit deinem eigenen Torrent-Client oder mit AllDebrid oder Real-Debrid. Verbinde einen davon, dann vertraut Fret sie ihm an.',
+	'shipment.torrentsBy': 'Torrents übernimmt',
 	'shipment.noUsenet': 'Kein Usenet-Client',
 	'shipment.noUsenetHint':
 		'Eine .nzb reist mit deinem eigenen Usenet-Client. Verbinde ihn einmal, dann vertraut Fret sie ihm an.',
@@ -361,6 +362,7 @@ export const de = {
 	'parcel.deleteWithFiles': 'Mit Dateien löschen',
 	'parcel.removeClientConfirm':
 		'{number} löschen? Es verlässt auch {name}. Die Dateien bleiben auf der Festplatte.',
+	'parcel.removeForwarderConfirm': '{number} löschen? Der Torrent verlässt auch {name}.',
 	'parcel.removeClientFiles':
 		'{number}, den Download in {name} und die Dateien löschen? Das lässt sich nicht rückgängig machen.',
 	'parcel.torrentFile': '.torrent-Datei',
@@ -412,6 +414,7 @@ export const de = {
 	'history.empty_folder': 'Leere Sammelsendung: nichts zu transportieren',
 	'history.unfolded': 'Aus Sammelsendung {name} aufgeteilt',
 	'history.entrusted': 'Dem Client anvertraut',
+	'history.forwarded': '{name} anvertraut',
 	'history.taken_over': 'Vom Client übernommen',
 	'history.storing': 'Wird eingelagert',
 	'history.storing_failed': 'Einlagern fehlgeschlagen',
@@ -663,6 +666,9 @@ export const de = {
 	'settings.doors': 'Rampentore',
 	'settings.segments': 'Segmente pro Paket',
 	'settings.segmentsHint': 'Parallele Verbindungen für ein großes Paket (1 bis 16).',
+	'settings.torrentsRow': 'Torrents übernimmt',
+	'settings.torrentsHint':
+		'standardmäßig, wenn beide verbunden sind; jede Sendung kann anders wählen',
 	'settings.schedule': 'Rampenzeiten',
 	'settings.scheduleHint':
 		'Wochenfenster in Serverzeit (TZ). Ein Fenster, das vor seinem Beginn endet, läuft über Mitternacht.',

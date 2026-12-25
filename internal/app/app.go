@@ -102,6 +102,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 		DownloadDir: cfg.DownloadDir,
 		Notifier:    notifier,
 		Clients:     remote,
+		Forwarders:  resolver.Torrents(),
 	})
 	if err != nil {
 		return err

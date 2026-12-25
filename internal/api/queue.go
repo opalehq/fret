@@ -23,6 +23,8 @@ func (s *Server) queueRoutes(private func(string, http.HandlerFunc)) {
 
 	private("GET /api/v1/files/{id}", s.handler(s.getFile))
 	private("DELETE /api/v1/files/{id}", s.handler(s.deleteFile))
+	private("GET /api/v1/files/{id}/contents", s.handler(s.listContents))
+	private("PATCH /api/v1/files/{id}/contents", s.handler(s.chooseContents))
 	private("POST /api/v1/files/{id}/pause", s.handler(s.fileAction(s.Queue.PauseFile)))
 	private("POST /api/v1/files/{id}/resume", s.handler(s.fileAction(s.Queue.ResumeFile)))
 }

@@ -45,7 +45,11 @@ type envelope struct {
 }
 
 func (d *Debrid) call(ctx context.Context, method, path string, form url.Values, key string, out any) error {
-	resp, err := d.Web.Do(ctx, plugin.Request{Method: method, URL: d.Base + path, Form: form, Bearer: key})
+	return d.request(ctx, plugin.Request{Method: method, URL: d.Base + path, Form: form, Bearer: key}, out)
+}
+
+func (d *Debrid) request(ctx context.Context, r plugin.Request, out any) error {
+	resp, err := d.Web.Do(ctx, r)
 	if err != nil {
 		return err
 	}
@@ -86,6 +90,14 @@ func mapError(code, msg string) error {
 		e.Kind = plugin.ErrQuota
 	case "LINK_TOO_MANY_DOWNLOADS", "LINK_HOST_FULL":
 		e.Kind, e.Wait = plugin.ErrTemporary, 2*time.Minute
+	case "MAGNET_NO_URI", "MAGNET_INVALID_URI", "MAGNET_INVALID_FILE", "MAGNET_NO_SERVER":
+		e.Kind = plugin.ErrPermanent
+	case "MAGNET_MUST_BE_PREMIUM":
+		e.Kind = plugin.ErrPremium
+	case "MAGNET_INVALID_ID":
+		e.Kind = plugin.ErrOffline
+	case "MAGNET_TOO_MANY_ACTIVE":
+		e.Kind, e.Wait = plugin.ErrWait, tooMany
 	default: // LINK_HOST_UNAVAILABLE, LINK_TEMPORARY_UNAVAILABLE, LINK_ERROR, MAINTENANCE, GENERIC…
 		e.Kind = plugin.ErrTemporary
 	}

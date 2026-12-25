@@ -66,6 +66,7 @@ var ErrTaken = errors.New("this download already belongs to a shipment")
 type entrusted struct {
 	received, size, speed int64
 	changed               bool  // since the last progress event
+	forwarded             bool  // waits at a forwarder
 	saved                 int64 // bytes in the database
 	savedAt               time.Time
 }
@@ -170,8 +171,8 @@ func (m *Manager) followClients(ctx context.Context) {
 		m.followFile(ctx, f.ID)
 	}
 	m.mu.Lock()
-	for id := range m.entrusted {
-		if !alive[id] {
+	for id, e := range m.entrusted {
+		if !e.forwarded && !alive[id] {
 			delete(m.entrusted, id)
 		}
 	}
@@ -456,7 +457,7 @@ func (m *Manager) trackEntrusted(ctx context.Context, f db.File, d clients.Downl
 	m.mu.Lock()
 	e, ok := m.entrusted[f.ID]
 	if !ok {
-		e = &entrusted{saved: f.Received, received: f.Received, size: f.Size}
+		e = &entrusted{saved: f.Received, received: f.Received, size: f.Size, forwarded: f.AccountID > 0}
 		m.entrusted[f.ID] = e
 	}
 	if e.received != d.Received || e.size != d.Size || e.speed != d.Speed {

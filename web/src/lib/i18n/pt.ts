@@ -311,7 +311,8 @@ export const pt = {
 	'shipment.byClient': 'Com {name}',
 	'shipment.noClient': 'Sem cliente de torrents',
 	'shipment.noClientHint':
-		'Os torrents viajam com o teu próprio cliente de torrents. Liga-o uma vez e o Fret confia-lhos.',
+		'Os torrents viajam com o teu próprio cliente de torrents, ou com o AllDebrid ou o Real-Debrid. Liga um deles e o Fret confia-lhos.',
+	'shipment.torrentsBy': 'Torrents confiados a',
 	'shipment.noUsenet': 'Sem cliente de usenet',
 	'shipment.noUsenetHint':
 		'Um .nzb viaja com o teu próprio cliente de usenet. Liga-o uma vez e o Fret confia-lhos.',
@@ -362,6 +363,7 @@ export const pt = {
 	'parcel.deleteWithFiles': 'Eliminar com os ficheiros',
 	'parcel.removeClientConfirm':
 		'Eliminar {number}? Também sai do {name}. Os ficheiros ficam no disco.',
+	'parcel.removeForwarderConfirm': 'Eliminar {number}? O torrent também sai do {name}.',
 	'parcel.removeClientFiles':
 		'Eliminar {number}, a sua transferência no {name} e os ficheiros? Não é possível anular.',
 	'parcel.torrentFile': 'Ficheiro .torrent',
@@ -413,6 +415,7 @@ export const pt = {
 	'history.empty_folder': 'Consignação vazia: nada para transportar',
 	'history.unfolded': 'Separada da consignação {name}',
 	'history.entrusted': 'Confiada ao cliente',
+	'history.forwarded': 'Confiada a {name}',
 	'history.taken_over': 'Assumida a partir do cliente',
 	'history.storing': 'A arrumar no armazém',
 	'history.storing_failed': 'A arrumação falhou',
@@ -663,6 +666,9 @@ export const pt = {
 	'settings.doors': 'Portas do cais',
 	'settings.segments': 'Segmentos por encomenda',
 	'settings.segmentsHint': 'Ligações paralelas para uma encomenda grande (de 1 a 16).',
+	'settings.torrentsRow': 'Torrents confiados ao',
+	'settings.torrentsHint':
+		'por predefinição, quando ambos estão ligados; cada envio pode escolher outro',
 	'settings.schedule': 'Horário do cais',
 	'settings.scheduleHint':
 		'Faixas semanais, na hora do servidor (TZ). Uma faixa que acaba antes de começar passa da meia-noite.',

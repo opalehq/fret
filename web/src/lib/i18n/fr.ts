@@ -316,7 +316,8 @@ export const fr = {
 	'shipment.byClient': 'Par {name}',
 	'shipment.noClient': 'Aucun client torrent',
 	'shipment.noClientHint':
-		'Les torrents voyagent avec ton propre client torrent. Connecte-le une fois, Fret les lui confiera.',
+		'Les torrents voyagent avec ton propre client torrent, ou avec AllDebrid ou Real-Debrid. Connecte l’un d’eux, Fret les lui confiera.',
+	'shipment.torrentsBy': 'Torrents confiés à',
 	'shipment.noUsenet': 'Aucun client usenet',
 	'shipment.noUsenetHint':
 		'Un .nzb voyage avec ton propre client usenet. Connecte-le une fois, Fret les lui confiera.',
@@ -369,6 +370,7 @@ export const fr = {
 	'parcel.deleteWithFiles': 'Supprimer avec ses fichiers',
 	'parcel.removeClientConfirm':
 		'Supprimer {number} ? Il quitte aussi {name}. Ses fichiers restent sur le disque.',
+	'parcel.removeForwarderConfirm': 'Supprimer {number} ? Son torrent quitte aussi {name}.',
 	'parcel.removeClientFiles':
 		'Supprimer {number}, son téléchargement dans {name} et ses fichiers ? C’est définitif.',
 	'parcel.torrentFile': 'Fichier .torrent',
@@ -421,6 +423,7 @@ export const fr = {
 	'history.empty_folder': 'Groupage vide : rien à transporter',
 	'history.unfolded': 'Issu du dégroupage de {name}',
 	'history.entrusted': 'Confié au client',
+	'history.forwarded': 'Confié à {name}',
 	'history.taken_over': 'Pris en charge depuis le client',
 	'history.storing': 'Rangement dans l’entrepôt',
 	'history.storing_failed': 'Rangement impossible',
@@ -672,6 +675,9 @@ export const fr = {
 	'settings.doors': 'Portes de quai',
 	'settings.segments': 'Segments par colis',
 	'settings.segmentsHint': 'Connexions parallèles pour un gros colis (1 à 16).',
+	'settings.torrentsRow': 'Torrents confiés au',
+	'settings.torrentsHint':
+		'par défaut, quand les deux sont connectés ; chaque envoi peut choisir autrement',
 	'settings.schedule': 'Horaires du quai',
 	'settings.scheduleHint':
 		'Plages répétées chaque semaine, à l’heure du serveur (TZ). Une plage qui finit avant son début passe minuit.',

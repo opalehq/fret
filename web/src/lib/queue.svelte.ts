@@ -10,6 +10,7 @@ import {
 	type Snapshot
 } from './api.ts';
 import { live } from './live.svelte.ts';
+import { entrusted } from './statuses.ts';
 import { ApiError } from './api.ts';
 import { errorMessage } from './errors.ts';
 import { t } from './i18n/index.svelte.ts';
@@ -118,8 +119,8 @@ class QueueStore {
 					f.received = x.received;
 					f.speed = x.speed;
 					if (x.size >= 0) f.size = x.size;
-				} else if (f.speed !== 0 && !f.clientId) {
-					// A client reports its parcels only when something changed.
+				} else if (f.speed !== 0 && !entrusted(f)) {
+					// Clients and forwarders report their parcels only when something changed.
 					f.speed = 0;
 				}
 			}

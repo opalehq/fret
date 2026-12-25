@@ -18,8 +18,9 @@
 	import { priorityHint, priorityIds, priorityLabel, type Priority } from '#lib/statuses.ts';
 	import { errorMessage } from '#lib/errors.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import { carrierTitle } from '#lib/carriers.svelte.ts';
+	import { carrierTitle, torrentForwarders } from '#lib/carriers.svelte.ts';
 	import { clientName, clients } from '#lib/clients.svelte.ts';
+	import { queue } from '#lib/queue.svelte.ts';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 	import ToneIcon from '#lib/components/ToneIcon.svelte';
 	import ParcelScene from '#lib/components/ParcelScene.svelte';
@@ -50,17 +51,34 @@
 		url: string;
 		name: string;
 		host: string;
-		/** The kind of client that carries it, instead of a carrier. */
+		/** What carries it, instead of a carrier: a client of this kind, or a forwarder for a torrent. */
 		by?: Kind;
 		file?: boolean;
 	}
 
-	// Torrents and .nzb files travel with a client of their kind: the default one, or the one picked here.
+	// Torrents and .nzb files travel with a client of their kind, torrents with a forwarder too: the default
+	// one, or the one picked here.
+	interface Hand {
+		id: number;
+		name: string;
+		forwarder: boolean;
+	}
+	const key = (h: Hand) => (h.forwarder ? 'f' : 'c') + h.id;
 	type Kind = ClientView['kind'];
 	const kinds: Kind[] = ['torrent', 'usenet'];
-	let choice = $state<Partial<Record<Kind, number>>>({});
-	const able = $derived({ torrent: clients.able('torrent'), usenet: clients.able('usenet') });
-	const carrier = (kind: Kind) => able[kind].find((c) => c.id === choice[kind]) ?? able[kind][0];
+	let choice = $state<Partial<Record<Kind, string>>>({});
+	const byClient = (kind: Kind): Hand[] =>
+		clients.able(kind).map((c) => ({ id: c.id, name: clientName(c), forwarder: false }));
+	const able = $derived.by(() => {
+		const own = byClient('torrent');
+		const forwarders = torrentForwarders().map((f) => ({ ...f, forwarder: true }));
+		const clientFirst = queue.state?.settings.torrentsBy === 'client';
+		return {
+			torrent: clientFirst ? [...own, ...forwarders] : [...forwarders, ...own],
+			usenet: byClient('usenet')
+		};
+	});
+	const carrier = (kind: Kind) => able[kind].find((h) => key(h) === choice[kind]) ?? able[kind][0];
 	const has = (kind: Kind) => items.some((l) => l.by === kind);
 
 	// The .torrent and .nzb files added to the shipment, kept as base64 until they are sent.
@@ -208,7 +226,7 @@
 			items
 				.filter((l) => !l.by || carrier(l.by))
 				.map((l) =>
-					l.by ? clientName(carrier(l.by)!) : carrierTitle(checks.get(l.url)?.hoster || l.host)
+					l.by ? carrier(l.by)!.name : carrierTitle(checks.get(l.url)?.hoster || l.host)
 				)
 		)
 	]);
@@ -225,6 +243,7 @@
 		if (!count) return;
 		busy = true;
 		error = '';
+		const hands = kinds.filter(has).flatMap((k) => carrier(k) ?? []);
 		try {
 			await api.post<PackageView>('/packages', {
 				name,
@@ -236,7 +255,8 @@
 				links: sendable.filter((l) => !l.file).map((l) => l.url),
 				...(sendable.some((l) => l.by)
 					? {
-							clients: kinds.map((k) => carrier(k)?.id).filter(Boolean),
+							clients: hands.filter((h) => !h.forwarder).map((h) => h.id),
+							forwarder: hands.find((h) => h.forwarder)?.id,
 							choose,
 							files: attached
 								.filter((f) => carrier(f.by))
@@ -405,7 +425,7 @@
 						<span class="state">
 							{#if l.by && carrier(l.by)}
 								<span class="mono wait"
-									>{t('shipment.byClient', { name: clientName(carrier(l.by)!) })}</span
+									>{t('shipment.byClient', { name: carrier(l.by)!.name })}</span
 								>
 							{:else if l.by}
 								<span class="ko"
@@ -534,15 +554,19 @@
 		</div>
 		{#each kinds.filter((k) => able[k].length > 1 && has(k)) as kind (kind)}
 			<div class="field">
-				<label for="client-{kind}">{t(`client.kind.${kind}`)}</label>
+				<label for="client-{kind}"
+					>{able[kind].some((h) => h.forwarder)
+						? t('shipment.torrentsBy')
+						: t(`client.kind.${kind}`)}</label
+				>
 				<select
 					id="client-{kind}"
 					class="input"
-					value={carrier(kind)?.id}
-					onchange={(e) => (choice[kind] = Number(e.currentTarget.value))}
+					value={key(carrier(kind)!)}
+					onchange={(e) => (choice[kind] = e.currentTarget.value)}
 				>
-					{#each able[kind] as c (c.id)}
-						<option value={c.id}>{clientName(c)}</option>
+					{#each able[kind] as h (key(h))}
+						<option value={key(h)}>{h.name}</option>
 					{/each}
 				</select>
 			</div>

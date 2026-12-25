@@ -311,7 +311,8 @@ export const pl = {
 	'shipment.byClient': 'Przez {name}',
 	'shipment.noClient': 'Brak klienta torrent',
 	'shipment.noClientHint':
-		'Torrenty podróżują z twoim własnym klientem torrent. Połącz go raz, a Fret będzie mu je powierzać.',
+		'Torrenty podróżują z twoim własnym klientem torrent albo z AllDebrid lub Real-Debrid. Połącz jedno z nich, a Fret będzie mu je powierzać.',
+	'shipment.torrentsBy': 'Torrenty przewozi',
 	'shipment.noUsenet': 'Brak klienta usenet',
 	'shipment.noUsenetHint':
 		'Plik .nzb podróżuje z twoim własnym klientem usenet. Połącz go raz, a Fret będzie mu je powierzać.',
@@ -361,6 +362,7 @@ export const pl = {
 	'parcel.origin': 'Oryginalny link:',
 	'parcel.deleteWithFiles': 'Usuń razem z plikami',
 	'parcel.removeClientConfirm': 'Usunąć {number}? Zniknie też z {name}. Pliki zostaną na dysku.',
+	'parcel.removeForwarderConfirm': 'Usunąć {number}? Torrent zniknie też z {name}.',
 	'parcel.removeClientFiles':
 		'Usunąć {number}, pobieranie w {name} i pliki? Tego nie da się cofnąć.',
 	'parcel.torrentFile': 'Plik .torrent',
@@ -412,6 +414,7 @@ export const pl = {
 	'history.empty_folder': 'Pusta przesyłka zbiorcza: nic do przewiezienia',
 	'history.unfolded': 'Wydzielona z przesyłki zbiorczej {name}',
 	'history.entrusted': 'Powierzona klientowi',
+	'history.forwarded': 'Powierzona: {name}',
 	'history.taken_over': 'Przejęta od klienta',
 	'history.storing': 'Odkładanie do magazynu',
 	'history.storing_failed': 'Odłożenie nie powiodło się',
@@ -661,6 +664,8 @@ export const pl = {
 	'settings.doors': 'Bramy rampy',
 	'settings.segments': 'Segmenty na paczkę',
 	'settings.segmentsHint': 'Równoległe połączenia dla dużej paczki (od 1 do 16).',
+	'settings.torrentsRow': 'Torrenty przewozi',
+	'settings.torrentsHint': 'domyślnie, gdy oba są połączone; każda przesyłka może wybrać inaczej',
 	'settings.schedule': 'Godziny pracy rampy',
 	'settings.scheduleHint':
 		'Przedziały tygodniowe, w czasie serwera (TZ). Przedział, który kończy się przed początkiem, trwa po północy.',

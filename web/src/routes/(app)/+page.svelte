@@ -6,6 +6,7 @@
 	import { useScene } from '#lib/scene.svelte.ts';
 	import {
 		atDoor,
+		entrusted,
 		priorityLabel,
 		stageIds,
 		stageLabel,
@@ -198,10 +199,10 @@
 			title={selected.name}
 		>
 			<p class="from">
-				{t(selected.clientId ? 'scene.entrusted' : 'scene.from', {
+				{t(entrusted(selected) ? 'scene.entrusted' : 'scene.from', {
 					carrier: carrierTitle(selected.hoster),
 					name: carrierTitle(selected.hoster)
-				})}{#if selected.status === 'downloading' && (selected.speed > 0 || !selected.clientId)},
+				})}{#if selected.status === 'downloading' && (selected.speed > 0 || !entrusted(selected))},
 					<span class="mono">{speed(selected.speed)}</span>{/if}
 			</p>
 			<dl class="sheet">

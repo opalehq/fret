@@ -83,6 +83,7 @@ type File struct {
 	RemoteID     string
 	Placed       string
 	Choose       int64
+	AccountID    int64
 }
 
 type FileEvent struct {
@@ -93,6 +94,15 @@ type FileEvent struct {
 	CreatedAt int64
 	Code      string
 	Args      string
+}
+
+type ForwarderFile struct {
+	FileID int64
+	Idx    int64
+	Ref    string
+	Path   string
+	Size   int64
+	Wanted int64
 }
 
 type Notification struct {

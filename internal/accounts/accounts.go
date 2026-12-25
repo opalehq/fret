@@ -363,6 +363,24 @@ func (s *Service) usable(ctx context.Context, kind plugin.Kind) []Usable {
 	return out
 }
 
+// Debrids returns the usable forwarder accounts.
+func (s *Service) Debrids(ctx context.Context) []Usable { return s.usable(ctx, plugin.KindDebrid) }
+
+// DebridAccount returns a forwarder account that is turned on, whatever its state, or nil: what it already
+// holds stays readable when its quota is reached.
+func (s *Service) DebridAccount(ctx context.Context, id int64) *Usable {
+	a, err := s.get(ctx, id)
+	if err != nil || a.Enabled != 1 || plugin.Kind(a.Kind) != plugin.KindDebrid {
+		return nil
+	}
+	d := s.reg.Debrid(a.Plugin)
+	acc, err := s.open(a)
+	if err != nil || d == nil {
+		return nil
+	}
+	return &Usable{ID: a.ID, Account: acc, Debrid: d}
+}
+
 // DebridsFor returns the usable forwarder accounts that support this domain.
 // The domain list is refreshed when needed (request to the service).
 func (s *Service) DebridsFor(ctx context.Context, host string) []Usable {

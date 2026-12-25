@@ -71,9 +71,14 @@ export function isActive(s: Status): boolean {
 	return s === 'resolving' || s === 'waiting' || s === 'downloading' || s === 'verifying';
 }
 
-/** Is it at a dock door? A parcel entrusted to a client travels without one. */
-export const atDoor = (f: { status: Status; clientId: number }): boolean =>
-	!f.clientId && isActive(f.status);
+type Carried = { clientId: number; forwarderId: number };
+
+/** Is it in other hands than the dock's: a client, or a forwarder downloading a torrent? */
+export const entrusted = (f: Carried): boolean => !!(f.clientId || f.forwarderId);
+
+/** Is it at a dock door? An entrusted parcel travels without one. */
+export const atDoor = (f: { status: Status } & Carried): boolean =>
+	!entrusted(f) && isActive(f.status);
 
 export const canPause = (s: Status) =>
 	s === 'queued' || s === 'retrying' || s === 'waiting' || isActive(s);

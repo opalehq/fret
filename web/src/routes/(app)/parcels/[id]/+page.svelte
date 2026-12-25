@@ -32,6 +32,7 @@
 		canPause,
 		canResume,
 		atDoor,
+		entrusted,
 		priorityHint,
 		priorityIds,
 		priorityLabel,
@@ -118,7 +119,7 @@
 	// The client that carries it, named as the user named it.
 	const client = $derived(file?.clientId ? clients.get(file.clientId) : undefined);
 	const carriedBy = $derived(
-		!file?.clientId ? '' : client ? clientName(client) : carrierTitle(file.hoster)
+		!file || !entrusted(file) ? '' : client ? clientName(client) : carrierTitle(file.hoster)
 	);
 	// A usenet client only shows the files of a download it has not finished.
 	const inQueue = $derived(file?.status === 'downloading' || file?.status === 'paused');
@@ -141,7 +142,9 @@
 				? t('parcel.removeDelivered', { number: file.number })
 				: file.clientId
 					? t('parcel.removeClientConfirm', { number: file.number, name: carriedBy })
-					: t('parcel.removeConfirm', { number: file.number });
+					: file.forwarderId
+						? t('parcel.removeForwarderConfirm', { number: file.number, name: carriedBy })
+						: t('parcel.removeConfirm', { number: file.number });
 		if (!confirm(msg)) return;
 		await act(() => api.delete(`/files/${file.id}`));
 		await goto(resolve('/(app)'));
@@ -217,7 +220,8 @@
 					['received', 'size']
 				)
 			);
-		if (file.status === 'downloading') {
+		// At a forwarder, what remains is not the journey: the files still have to come here.
+		if (file.status === 'downloading' && !file.forwarderId) {
 			const at = arrival(file.size - file.received, file.speed);
 			if (at !== NONE) {
 				if (out.length) out.push({ text: ' ', fig: false });
@@ -370,6 +374,13 @@
 		/>
 	{/if}
 
+	{#if file.forwarderId && file.choosing}
+		<DownloadDetails
+			forwarded={{ parcel: file.id, name: carriedBy }}
+			ondepart={() => api.post(`/files/${id}/resume`).then(load)}
+		/>
+	{/if}
+
 	<div class="cols">
 		<div class="col">
 			{#if detail.segments.length > 1 || (detail.segments.length && file.status === 'downloading')}
@@ -469,7 +480,7 @@
 
 			<section aria-labelledby="origin-title">
 				<h2 class="caps sub" id="origin-title">{t('parcel.origin').replace(/\s*:\s*$/, '')}</h2>
-				{#if origin === file.url && !file.clientId}
+				{#if origin === file.url && !entrusted(file)}
 					<!-- External link to the carrier: resolve() only applies to Fret's routes. -->
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 					<a class="mono url" href={file.url} rel="noreferrer noopener" target="_blank"
