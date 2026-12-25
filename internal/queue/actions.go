@@ -454,6 +454,9 @@ func (m *Manager) deletePackageRow(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
+	m.mu.Lock()
+	delete(m.opened, id)
+	m.mu.Unlock()
 	m.bus.Publish(EventPackageRemoved, map[string]int64{"id": id})
 	return nil
 }
