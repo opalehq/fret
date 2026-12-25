@@ -475,7 +475,7 @@ func TestDeleteDuringTransfer(t *testing.T) {
 	id := p.Files[0].ID
 	h.waitReceived(id, 10_000)
 
-	if err := h.m.DeleteFile(context.Background(), id); err != nil {
+	if err := h.m.DeleteFile(context.Background(), id, FateDefault); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(h.root, "d.bin.fret")); !os.IsNotExist(err) {

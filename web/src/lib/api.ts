@@ -118,6 +118,8 @@ export interface FileView {
 	speed: number;
 	hoster: string;
 	debrid: string;
+	clientId: number; // client carrying it, 0 for a dock door
+	remoteId: string; // its id in that client, '' until the client has it
 	status: Status;
 	error: string;
 	attempts: number;
@@ -168,6 +170,47 @@ export interface FileDetail {
 	package: PackageView;
 	segments: SegmentView[];
 	history: EventView[];
+}
+
+export interface ClientMapping {
+	client: string; // folder as the client names it
+	local: string; // same folder as Fret sees it
+}
+
+export interface ClientView {
+	id: number;
+	driver: string;
+	kind: 'torrent' | 'usenet';
+	title: string;
+	label: string;
+	url: string;
+	login: string;
+	hasSecret: boolean;
+	mappings: ClientMapping[];
+	enabled: boolean;
+	status: 'unknown' | 'ok' | 'unreachable' | 'refused' | 'unsupported';
+	version: string;
+	error: string;
+	checkedAt: string | null;
+}
+
+export interface DownloadView {
+	id: string;
+	name: string;
+	state:
+		'metadata' | 'queued' | 'downloading' | 'processing' | 'paused' | 'seeding' | 'done' | 'error';
+	error: string;
+	size: number; // -1: unknown
+	received: number;
+	uploaded: number;
+	speed: number;
+	upSpeed: number;
+	ratio: number;
+	complete: boolean;
+	path: string;
+	addedAt: string;
+	link: string;
+	fileId: number; // its parcel, 0 when it was added without Fret
 }
 
 export interface ProgressEvent {

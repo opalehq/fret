@@ -319,7 +319,7 @@ func (m *Manager) DeletePackageFiles(ctx context.Context, id int64) error {
 		}
 	}
 	m.pruneEmptyDirs(removed)
-	return m.DeletePackage(ctx, id)
+	return m.DeletePackage(ctx, id, FateDefault)
 }
 
 // pruneEmptyDirs removes the folders left empty above the removed paths, up to the warehouse root.

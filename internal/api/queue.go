@@ -41,6 +41,10 @@ func queueError(err error) error {
 		return errNotFound
 	case errors.Is(err, queue.ErrNotStorable):
 		return errorf(http.StatusConflict, "not_storable", "the shipment still has parcels that are not delivered")
+	case errors.Is(err, queue.ErrTaken):
+		return errorf(http.StatusConflict, "already_taken", "this download already belongs to a shipment")
+	case isClientError(err):
+		return clientError(err)
 	case errors.Is(err, queue.ErrInvalidAction), errors.As(err, &trans):
 		return errorf(http.StatusConflict, "invalid_state", "action not possible in the file's current state")
 	case errors.As(err, &input):
@@ -124,12 +128,17 @@ func (s *Server) deletePackage(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	// ?files=true also deletes what the shipment put in the warehouse.
-	del := s.Queue.DeletePackage
-	if r.URL.Query().Get("files") == "true" {
-		del = s.Queue.DeletePackageFiles
+	fate, err := clientFate(r)
+	if err != nil {
+		return err
 	}
-	if err := del(r.Context(), id); err != nil {
+	// ?files=true also deletes what the shipment put in the warehouse.
+	if r.URL.Query().Get("files") == "true" {
+		err = s.Queue.DeletePackageFiles(r.Context(), id)
+	} else {
+		err = s.Queue.DeletePackage(r.Context(), id, fate)
+	}
+	if err != nil {
 		return queueError(err)
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -154,7 +163,11 @@ func (s *Server) deleteFile(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := s.Queue.DeleteFile(r.Context(), id); err != nil {
+	fate, err := clientFate(r)
+	if err != nil {
+		return err
+	}
+	if err := s.Queue.DeleteFile(r.Context(), id, fate); err != nil {
 		return queueError(err)
 	}
 	w.WriteHeader(http.StatusNoContent)

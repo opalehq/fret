@@ -34,18 +34,25 @@ info:
     | --- | --- | --- |
     | `bad_json`, `invalid_input`, `invalid_name`, `invalid_settings` | 400 | The request is malformed or a value is out of bounds |
     | `unknown_plugin` | 400 | No carrier or forwarder by this name |
+    | `unknown_driver` | 400 | Fret drives no client program by this name |
     | `weak_password` | 400 | Password shorter than 8 characters |
     | `unauthorized` | 401 | Sign-in or token required |
     | `bad_credentials` | 401 | Wrong password |
     | `not_found` | 404 | No such resource, or no such API route |
     | `invalid_state` | 409 | Not possible in the current state of the parcel or shipment |
     | `not_storable` | 409 | The shipment still has parcels that are not delivered |
+    | `client_in_use` | 409 | The client still carries parcels |
+    | `already_taken` | 409 | This download already belongs to a shipment |
+    | `download_is_parcel` | 409 | The download is a parcel on its way: delete the parcel instead |
     | `setup_required` | 409 | No password set yet |
     | `already_set_up` | 409 | The password is already set |
     | `auth_disabled` | 409 | Not available with `FRET_AUTH=none` |
     | `too_large` | 413 | Request body too large |
     | `too_many_attempts` | 429 | Too many sign-in attempts, wait a minute |
     | `internal` | 500 | Unexpected error, see the logs |
+    | `client_unreachable` | 502 | The torrent or usenet client does not answer |
+    | `client_refused` | 502 | The client refuses the credentials |
+    | `client_error` | 502 | The client refuses the request or is not supported |
 
     ## Live events
 
@@ -70,6 +77,8 @@ info:
     | `warehouse.cleaned` | `{count}` | The register cleanup forgot old shipments: read it again |
     | `file.updated` | [`File`](/api/schemas/file/) | A parcel changed status or information |
     | `file.removed` | `{id, packageId}` | A parcel was deleted |
+    | `client.updated` | [`Client`](/api/schemas/client/) | The settings or the status of a client changed |
+    | `client.removed` | `{id}` | A client was removed from Fret |
     | `progress` | [`Progress`](/api/schemas/progress/) | Progress of the running transfers, 4 times per second |
 
     A `: ping` comment every 25 seconds keeps the connection open, and `retry: 3000` asks the client to
@@ -102,6 +111,9 @@ tags:
   - name: carriers
     x-displayName: Carriers and accounts
     description: Carriers, forwarders, their accounts and the check of links.
+  - name: clients
+    x-displayName: Torrent and usenet clients
+    description: The clients Fret drives, what they hold and the downloads it takes charge of.
   - name: settings
     x-displayName: Settings
     description: Dock, aisles, unpacking, collection and notification settings.
@@ -257,6 +269,8 @@ paths:
         | `warehouse.cleaned` | {count} (the register cleanup forgot old shipments) |
         | `file.updated` | File |
         | `file.removed` | {id, packageId} |
+        | `client.updated` | Client |
+        | `client.removed` | {id} |
         | `progress` | Progress (4 times per second during transfers) |
 
         A `: ping` comment every 25 s keeps the connection open.
@@ -348,6 +362,7 @@ paths:
             their unpacking placed (parcels "already in the warehouse" belong to another shipment and are
             kept); folders left empty are removed. Refused (409) while a parcel is moving.
           schema: { type: boolean }
+        - $ref: "#/components/parameters/Fate"
       responses:
         "204": { description: "Deleted" }
         "409": { $ref: "#/components/responses/Error" }
@@ -488,8 +503,11 @@ paths:
       operationId: deleteFilesById
       tags: [parcels]
       summary: Removes a parcel (deletes the partial file; a delivered parcel stays in the warehouse)
+      parameters:
+        - $ref: "#/components/parameters/Fate"
       responses:
         "204": { description: "Deleted" }
+        "502": { $ref: "#/components/responses/Error" }
 
   /files/{id}/pause:
     post:
@@ -606,6 +624,179 @@ paths:
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
         "200": { $ref: "#/components/responses/Account" }
+
+  /clients:
+    get:
+      operationId: getClients
+      tags: [clients]
+      summary: Torrent and usenet clients, and the programs Fret can drive
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  drivers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        title: { type: string }
+                        kind: { $ref: "#/components/schemas/ClientKind" }
+                  clients: { type: array, items: { $ref: "#/components/schemas/Client" } }
+    post:
+      operationId: postClients
+      tags: [clients]
+      summary: Adds a client, then tries it
+      description: A client that does not answer is added all the same; its `status` and `error` say why.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [driver, url]
+                  properties:
+                    driver: { type: string }
+                - $ref: "#/components/schemas/ClientInput"
+      responses:
+        "201": { $ref: "#/components/responses/Client" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /clients/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      operationId: patchClientsById
+      tags: [clients]
+      summary: Edits a client, then tries it (missing fields unchanged)
+      description: A new address comes with the password or key, if the client has one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClientInput" }
+      responses:
+        "200": { $ref: "#/components/responses/Client" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteClientsById
+      tags: [clients]
+      summary: Removes a client from Fret (nothing changes in the client)
+      responses:
+        "204": { description: "Removed" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /clients/{id}/check:
+    post:
+      operationId: postClientsCheck
+      tags: [clients]
+      summary: Tries a client now
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/Client" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /clients/{id}/downloads:
+    get:
+      operationId: getClientsDownloads
+      tags: [clients]
+      summary: Everything the client holds, downloads added without Fret included
+      description: |
+        Answers from the last reading of the client, which is read every 2 seconds while this route is
+        in use. The list stays when the client goes away: see `client.status` and `readAt`.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  client: { $ref: "#/components/schemas/Client" }
+                  readAt:
+                    type: [string, "null"]
+                    format: date-time
+                    description: "Time of the reading; null when the client was never read"
+                  downloads: { type: array, items: { $ref: "#/components/schemas/Download" } }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /clients/{id}/downloads/{download}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/Download"
+    delete:
+      operationId: deleteClientsDownloadsById
+      tags: [clients]
+      summary: Removes a download from the client
+      parameters:
+        - name: files
+          in: query
+          description: true also deletes its files; they are kept otherwise
+          schema: { type: boolean }
+      responses:
+        "204": { description: "Removed" }
+        "409": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+
+  /clients/{id}/downloads/{download}/pause:
+    post:
+      operationId: postClientsDownloadsPause
+      tags: [clients]
+      summary: Pauses a download in the client
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Download"
+      responses:
+        "204": { description: "Done" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+
+  /clients/{id}/downloads/{download}/resume:
+    post:
+      operationId: postClientsDownloadsResume
+      tags: [clients]
+      summary: Resumes a download in the client
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Download"
+      responses:
+        "204": { description: "Done" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+
+  /clients/{id}/downloads/{download}/take:
+    post:
+      operationId: postClientsDownloadsTake
+      tags: [clients]
+      summary: Takes charge of a download added without Fret, which becomes a shipment
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Download"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, description: "Name of the download if empty" }
+                dir: { type: string }
+                aisle: { type: string }
+                priority: { $ref: "#/components/schemas/Priority" }
+      responses:
+        "201":
+          description: Shipment created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Package" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
 
   /settings/queue:
     get:
@@ -776,6 +967,22 @@ components:
       description: Numeric id or parcel number (FR-0042)
       schema: { type: string, examples: ["42", FR-0042] }
 
+    Download:
+      name: download
+      in: path
+      required: true
+      description: Id of the download in its client
+      schema: { type: string }
+    Fate:
+      name: client
+      in: query
+      description: >-
+        What becomes of a download entrusted to a torrent or usenet client: `keep` leaves it there,
+        `remove` takes it out and keeps its files, `files` deletes them too. By default, `remove` until
+        it is delivered, then `keep`. When the client does not answer, nothing is deleted (502), except
+        with `keep`.
+      schema: { type: string, enum: [keep, remove, files] }
+
   requestBodies:
     Password:
       required: true
@@ -815,6 +1022,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Account" }
+    Client:
+      description: Client
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Client" }
     QueueSettings:
       description: Dock settings
       content:
@@ -883,6 +1095,8 @@ components:
         speed: { type: integer, description: "bytes/s" }
         hoster: { type: string }
         debrid: { type: string }
+        clientId: { type: integer, description: "Client carrying the parcel; 0 when it goes through a dock door" }
+        remoteId: { type: string, description: "Id of the download in that client; empty until the client has it" }
         status: { $ref: "#/components/schemas/Status" }
         error: { type: string }
         attempts: { type: integer }
@@ -1084,6 +1298,60 @@ components:
         checkedAt: { type: [string, "null"], format: date-time }
         keyHint: { type: string, description: "Last 4 characters of the key (not for passwords)" }
         login: { type: string, description: "User name, for services that take one" }
+
+    ClientKind: { type: string, enum: [torrent, usenet] }
+    Client:
+      type: object
+      properties:
+        id: { type: integer }
+        driver: { type: string }
+        kind: { $ref: "#/components/schemas/ClientKind" }
+        title: { type: string, description: "Name of the program" }
+        label: { type: string }
+        url: { type: string }
+        login: { type: string }
+        hasSecret: { type: boolean, description: "A password or key is stored; it is never sent back" }
+        mappings: { type: array, items: { $ref: "#/components/schemas/ClientMapping" } }
+        enabled: { type: boolean }
+        status: { type: string, enum: [unknown, ok, unreachable, refused, unsupported] }
+        version: { type: string }
+        error: { type: string }
+        checkedAt: { type: [string, "null"], format: date-time }
+    ClientInput:
+      type: object
+      properties:
+        label: { type: string }
+        url: { type: string, examples: ["http://nas:8080"] }
+        login: { type: string }
+        secret: { type: string, writeOnly: true, description: "Password or key" }
+        mappings: { type: array, items: { $ref: "#/components/schemas/ClientMapping" } }
+        enabled: { type: boolean }
+    ClientMapping:
+      type: object
+      description: The same folder as the client and as Fret see it
+      properties:
+        client: { type: string, examples: [/downloads] }
+        local: { type: string, examples: [/data/torrents] }
+    Download:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        state:
+          type: string
+          enum: [metadata, queued, downloading, processing, paused, seeding, done, error]
+        error: { type: string }
+        size: { type: integer, description: "-1 when unknown" }
+        received: { type: integer }
+        uploaded: { type: integer }
+        speed: { type: integer, description: "bytes/s, incoming" }
+        upSpeed: { type: integer, description: "bytes/s, outgoing" }
+        ratio: { type: number }
+        complete: { type: boolean }
+        path: { type: string, description: "Its content, as the client sees it" }
+        addedAt: { type: string, format: date-time }
+        link: { type: string }
+        fileId: { type: integer, description: "Its parcel; 0 when it was added without Fret" }
 
     Carrier:
       type: object

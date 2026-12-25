@@ -54,6 +54,8 @@ internal/
     onefichier/ rapidgator/ mega/ googledrive/     carriers
     dropbox/ mediafire/ pixeldrain/ wetransfer/
     plugintest/        fake service for plugin tests
+  clients/             torrent and usenet clients: connection, live view, folder mappings
+    clientstest/       fake client for tests
   carriers/            resolution chain: forwarder, premium, free, direct
   accounts/            encrypted accounts, periodic checks, forwarder host lists
   clicknload/          collection server (Click'n'Load)
@@ -76,13 +78,16 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
   source, created_at,                 status, error, attempts,
   stored_at, auto_aisle, notify       wait_until, unpacked,
                                       unpack_error, checksum,
-                                      etag, last_modified
+                                      etag, last_modified,
+                                      client_id, remote_id
       │                                     │
       1 ── n  unpacked_items                1 ── n   file_events (tracking history)
               path                                   status, code, args, message, created_at
 
 deliveries    delivered_at, hoster, debrid, bytes (delivery log, tied to no shipment)
 notifications target, body, attempts, next_at, created_at (messages waiting to be sent)
+clients       driver, label, url, encrypted credentials, mappings, enabled
+client_payloads file_id, name, data (content of a .torrent or .nzb given to a client)
 accounts      kind, plugin, label, encrypted credentials, status, premium, expiry
 settings      JSON values by key: queue.settings, unpack.settings, aisles.settings, collect.settings, notify.settings (encrypted), auth…
 sessions      token hash, expiry
@@ -107,6 +112,7 @@ queued ─▶ resolving ─▶ downloading ─▶ verifying ─▶ finished ─�
              ├─▶ waiting   (customs, back to queued when due)
              ├─▶ offline   (return to sender)
              └─▶ paused    (held)
+paused ─▶ offline (entrusted parcel removed from its client)
 retrying (missed delivery) ─▶ queued when due      corrupted · duplicate
 ```
 
@@ -200,6 +206,29 @@ progress is grouped and published 4 times per second. The SSE handler forwards t
 
 Accounts (`internal/accounts`) are encrypted with AES-256-GCM, checked when added and every 12 hours.
 Forwarder host lists are cached for 6 hours.
+
+## External clients
+
+Fret drives torrent and usenet clients the user already runs; it does not become one. A `clients.Driver`
+speaks to one program, `clients.Service` keeps the connections, and `queue/clients.go` turns downloads
+into parcels.
+
+- **The live view is never stored.** The service reads each client every 2 seconds while someone needs it
+  (the clients page, a parcel under way), every 30 seconds otherwise, and answers from that reading.
+  Downloads added without Fret show there; **taking charge** of one makes it a shipment.
+- **An entrusted parcel** (`files.client_id`) takes no dock door and ignores the gauge and the dock hours.
+  A loop of its own hands it over, then follows it, so that a slow client never holds the dock up.
+- **Nothing is lost** when the client or Fret stops. A parcel waits for a client that does not answer, and
+  one already handed over keeps its status. `Driver.Add` can be repeated: after a crash or a lost answer,
+  it returns the id of the download the client already has.
+- **A download is gone** only after a minute missing from a client that answers, since a client loads its
+  list little by little at startup. A reading started before a change by Fret says nothing about it.
+- **Deleting** a parcel removes the download from its client and keeps its files, unless asked otherwise.
+  If the client does not answer, the parcel stays.
+- **Changes show late.** A client publishes its state a second or two after an action, so what Fret has
+  just changed is not read again for 3 seconds: a pause would look undone, and be undone for good.
+- A **mapping** translates the folders of the client into those Fret sees; the deepest one wins.
+- A stored password or key is never sent to a new address: editing the address asks for it again.
 
 ## Collection
 

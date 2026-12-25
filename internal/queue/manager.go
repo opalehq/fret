@@ -64,9 +64,11 @@ type Options struct {
 	Resolver    Resolver // plugins and accounts; direct links if nil
 	DownloadDir string   // warehouse root
 	Notifier    Notifier // told when a shipment is over; nobody if nil
+	Clients     Clients  // torrent and usenet clients; none if nil
 
 	MinSegmentSize   int64         // minimum segment size (default 8 MiB)
 	MaxAttempts      int64         // attempts before giving up (default 5)
+	ClientInterval   time.Duration // how often the parcels entrusted to clients are looked at (default 1 s)
 	RetryBase        time.Duration // first delay before a retry, then doubled (default 10 s)
 	RetryMax         time.Duration // maximum delay (default 10 min)
 	MinWait          time.Duration // customs: minimum wait before presenting again (default 30 s)
@@ -90,6 +92,10 @@ type Manager struct {
 
 	statusMu sync.Mutex // serialises status read-check-write
 
+	// clientMu keeps a parcel from being handed to its client, followed and deleted at the same time.
+	// Held during requests to the clients; taken before statusMu, never while holding it.
+	clientMu sync.Mutex
+
 	unpackQueue chan unpackRequest
 
 	mu             sync.Mutex
@@ -102,6 +108,7 @@ type Manager struct {
 	busy           map[int64]int    // packages with an unpacking or a deletion under way: not to be forgotten
 	stopping       bool
 	speed          int64
+	entrusted      map[int64]*entrusted // parcels carried by a client
 
 	limits hostLimits
 }
@@ -145,6 +152,9 @@ func New(ctx context.Context, o Options) (*Manager, error) {
 	if o.PersistInterval <= 0 {
 		o.PersistInterval = 3 * time.Second
 	}
+	if o.ClientInterval <= 0 {
+		o.ClientInterval = time.Second
+	}
 	if o.Now == nil {
 		o.Now = time.Now
 	}
@@ -176,6 +186,8 @@ func New(ctx context.Context, o Options) (*Manager, error) {
 		jobs:     make(map[int64]*job),
 		reserved: make(map[string]int64),
 		busy:     make(map[int64]int),
+
+		entrusted: make(map[int64]*entrusted),
 	}
 	if m.resolver == nil {
 		m.resolver = directResolver{}
@@ -226,6 +238,14 @@ func (m *Manager) Run(ctx context.Context) error {
 	}()
 	m.scanUnpack(ctx)
 
+	// Parcels entrusted to clients: apart from the doors, a slow client must not hold the dock up.
+	clientsDone := make(chan struct{})
+	go func() {
+		m.runClients(ctx)
+		close(clientsDone)
+	}()
+	defer func() { <-clientsDone }()
+
 	tick := time.NewTicker(time.Second)
 	progress := time.NewTicker(m.opts.ProgressInterval)
 	persist := time.NewTicker(m.opts.PersistInterval)
@@ -271,6 +291,9 @@ func (m *Manager) recoverState(ctx context.Context) error {
 		return err
 	}
 	for _, f := range files {
+		if f.ClientID > 0 && core.Status(f.Status) == core.StatusDownloading {
+			continue // its client went on without Fret
+		}
 		switch core.Status(f.Status) {
 		case core.StatusVerifying, core.StatusExtracting:
 			if final, err := m.finalPath(ctx, f); err == nil && fileExists(final) {
@@ -478,6 +501,9 @@ func (m *Manager) liveFileView(f db.File) FileView {
 		}
 		v.Speed = int64(j.speed)
 	}
+	if e, ok := m.entrusted[f.ID]; ok && v.Status == core.StatusDownloading {
+		v.Received, v.Speed = e.received, e.speed
+	}
 	return v
 }
 
@@ -511,7 +537,8 @@ func (m *Manager) applySchedule() {
 func (m *Manager) publishProgress() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if len(m.jobs) == 0 {
+	carried := m.entrustedProgress()
+	if len(m.jobs) == 0 && len(carried) == 0 {
 		if m.speed != 0 {
 			m.speed = 0
 			m.bus.Publish(EventProgress, ProgressEvent{Files: []Progress{}})
@@ -535,7 +562,8 @@ func (m *Manager) publishProgress() {
 		ev.Files = append(ev.Files, Progress{ID: j.fileID, Received: received, Size: dl.Size, Speed: int64(math.Round(j.speed))})
 		ev.Speed += int64(math.Round(j.speed))
 	}
-	m.speed = ev.Speed
+	m.speed = ev.Speed // what goes through the doors: the gauge does not hold the clients
+	ev.Files = append(ev.Files, carried...)
 	if len(ev.Files) > 0 {
 		m.bus.Publish(EventProgress, ev)
 	}

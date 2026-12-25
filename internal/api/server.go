@@ -13,6 +13,7 @@ import (
 	"github.com/opalehq/fret/internal/auth"
 	"github.com/opalehq/fret/internal/carriers"
 	"github.com/opalehq/fret/internal/clicknload"
+	"github.com/opalehq/fret/internal/clients"
 	"github.com/opalehq/fret/internal/config"
 	"github.com/opalehq/fret/internal/events"
 	"github.com/opalehq/fret/internal/notify"
@@ -28,6 +29,7 @@ type Deps struct {
 	Notify      *notify.Service
 	Accounts    *accounts.Service
 	Carriers    *carriers.Resolver
+	Clients     *clients.Service
 	Collect     *clicknload.Server
 	CollectAddr string // collection listening address, for display
 	Warehouse   string // warehouse folder (download directory), for display
@@ -90,6 +92,9 @@ func (s *Server) routes() {
 	}
 	if s.Queue != nil && s.Accounts != nil && s.Carriers != nil {
 		s.carrierRoutes(private)
+	}
+	if s.Queue != nil && s.Clients != nil {
+		s.clientRoutes(private)
 	}
 
 	// Any other API route: JSON 404, never the UI page.
