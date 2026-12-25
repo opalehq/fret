@@ -22,8 +22,8 @@ type Info struct {
 	Filename     string // name suggested by the server (Content-Disposition) or taken from the URL, not sanitised
 	ContentType  string // type announced by the server
 	// ETag and LastModified identify the version of the file, to check on resume that it has not
-	// changed. ETag is empty when the server gives none or only a weak one (W/"…"), which HTTP
-	// does not allow in If-Range.
+	// changed. ETag is empty when the server gives none, or only a weak one (W/"…") or one without
+	// its quotes, which HTTP does not allow in If-Range.
 	ETag         string
 	LastModified string
 }
@@ -67,7 +67,7 @@ func (c *Client) Probe(ctx context.Context, rawURL string, header http.Header) (
 		return Info{}, permanent(fmt.Errorf("unexpected server response: %s", resp.Status))
 	}
 	info.Filename = filenameFrom(resp)
-	if etag := strings.TrimSpace(resp.Header.Get("ETag")); etag != "" && !strings.HasPrefix(etag, "W/") {
+	if etag := strings.TrimSpace(resp.Header.Get("ETag")); strings.HasPrefix(etag, `"`) {
 		info.ETag = etag
 	}
 	info.LastModified = strings.TrimSpace(resp.Header.Get("Last-Modified"))

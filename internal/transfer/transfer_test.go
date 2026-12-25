@@ -90,6 +90,7 @@ func TestProbeValidators(t *testing.T) {
 	cases := []struct{ etag, lastModified, wantETag string }{
 		{`"v1"`, "Mon, 21 Dec 2026 10:00:00 GMT", `"v1"`},
 		{`W/"v1"`, "", ""}, // weak: not usable in If-Range
+		{`1.0`, "", ""},    // malformed: servers then ignore the range
 		{"", "", ""},
 	}
 	for _, c := range cases {
