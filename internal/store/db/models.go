@@ -31,6 +31,23 @@ type ApiToken struct {
 	LastUsedAt int64
 }
 
+type Client struct {
+	ID          int64
+	Driver      string
+	Label       string
+	Url         string
+	Credentials []byte
+	Mappings    string
+	Enabled     int64
+	CreatedAt   int64
+}
+
+type ClientPayload struct {
+	FileID int64
+	Name   string
+	Data   []byte
+}
+
 type Delivery struct {
 	ID          int64
 	DeliveredAt int64
@@ -62,6 +79,8 @@ type File struct {
 	Subdir       string
 	Etag         string
 	LastModified string
+	ClientID     int64
+	RemoteID     string
 }
 
 type FileEvent struct {
