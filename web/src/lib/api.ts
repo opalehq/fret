@@ -213,7 +213,7 @@ export interface DownloadsResponse {
 	downloads: DownloadView[];
 }
 
-/** The turn of a file in its torrent; skip: not downloaded. */
+/** The turn of a file in its download; skip: not downloaded. */
 export type FilePriority = 'skip' | 'normal' | 'high' | 'max';
 export interface DownloadFile {
 	index: number;

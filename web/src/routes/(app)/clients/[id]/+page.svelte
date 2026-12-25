@@ -122,6 +122,7 @@
 		done: 'ok',
 		error: 'ko'
 	};
+	const queued = (d: DownloadView) => ['queued', 'downloading', 'paused'].includes(d.state);
 	const progress = (d: DownloadView) => percent(d.received, d.size);
 	const now = (d: DownloadView) =>
 		d.state === 'downloading' && d.size > 0 ? pct(progress(d)) : stateLabel(d);
@@ -249,10 +250,12 @@
 						</dd>
 					</div>
 				{/if}
-				<div>
-					<dt>{t('client.added')}</dt>
-					<dd>{day(selected.addedAt)}</dd>
-				</div>
+				{#if Date.parse(selected.addedAt) > 0}
+					<div>
+						<dt>{t('client.added')}</dt>
+						<dd>{day(selected.addedAt)}</dd>
+					</div>
+				{/if}
 			</dl>
 			{#if selected.path}
 				<div class="landing">
@@ -277,7 +280,7 @@
 						onclick={() => take(selected)}>{t('client.take')}</button
 					>
 				{/if}
-				{#if !parcel && !opened && data?.client.kind === 'torrent'}
+				{#if !parcel && !opened && (data?.client.kind === 'torrent' || queued(selected))}
 					<a class="btn btn-sm" href="{here}?d={encodeURIComponent(selected.id)}"
 						>{t('details.open')}</a
 					>
@@ -286,7 +289,7 @@
 					<button class="btn btn-sm" type="button" disabled={busy} onclick={() => resume(selected)}
 						>{t('client.resume')}</button
 					>
-				{:else if selected.state !== 'done'}
+				{:else if selected.state !== 'done' && !(data?.client.kind === 'usenet' && selected.state === 'processing')}
 					<button class="btn btn-sm" type="button" disabled={busy} onclick={() => pause(selected)}
 						>{t('client.pause')}</button
 					>

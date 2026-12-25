@@ -15,7 +15,7 @@
 	import { t, type Key } from '#lib/i18n/index.svelte.ts';
 	import ToneIcon from './ToneIcon.svelte';
 
-	// What is inside a torrent: its files, its trackers and its peers, read in its client while the
+	// What is inside a download: its files and, for a torrent, its trackers and its peers, read in its client while the
 	// section is on screen.
 	let {
 		client,
@@ -33,8 +33,11 @@
 
 	const REFRESH = 3000;
 	const MAX_ROWS = 100;
-	const tabs = ['files', 'trackers', 'peers'] as const;
-	type Tab = (typeof tabs)[number];
+	type Tab = 'files' | 'trackers' | 'peers';
+	const torrent = $derived(client.kind === 'torrent');
+	const tabs = $derived<Tab[]>(torrent ? ['files', 'trackers', 'peers'] : ['files']);
+	// A usenet client only lists the files of what it has not finished: without any, nothing shows.
+	const title = $derived(t(torrent ? 'details.title' : 'details.titleNzb'));
 
 	let tab = $state<Tab>('files');
 	let files = $state<DownloadFile[] | null>(null);
@@ -127,6 +130,8 @@
 			});
 	};
 	const apply = async () => {
+		// A usenet client forgets the files it is asked to leave out.
+		if (!torrent && !confirm(t('details.skipConfirm', { n: changes.length, name }))) return;
 		if (await act(send)) draft = {};
 	};
 	const depart = async () => {
@@ -205,10 +210,10 @@
 	{/if}
 {/snippet}
 
-{#if !gone}
-	<section aria-label={t('details.title')}>
+{#if !gone && (torrent || files?.length)}
+	<section aria-label={title}>
 		<div class="bar">
-			<div class="words" role="tablist" aria-label={t('details.title')}>
+			<div class="words" role="tablist" aria-label={title}>
 				{#each tabs as x (x)}
 					<button
 						class="tab"
@@ -280,7 +285,7 @@
 										>
 									</span>
 								</label>
-								{#if choosable && !out}
+								{#if choosable && torrent && !out}
 									<select
 										class="input turn"
 										class:usual={turn(f) === 'normal'}
