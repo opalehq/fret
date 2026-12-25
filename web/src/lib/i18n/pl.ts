@@ -535,6 +535,8 @@ export const pl = {
 		'Usunąć {name}? Pobierania w nim zostaną, Fret zapomni tylko adres i hasło.',
 	'client.help.qbittorrent':
 		'qBittorrent 5.0 lub nowszy, z włączonym interfejsem WWW. W Dockerze użyj tego samego portu wewnątrz i na zewnątrz.',
+	'client.help.transmission':
+		'Transmission 4.0.1 lub nowszy, z włączonym dostępem zdalnym. Użyj adresu IP: nieznane nazwy są odrzucane.',
 	'client.help.sabnzbd':
 		'SABnzbd 4.0 lub nowszy. Klucz API jest w jego ustawieniach, w sekcji ogólnej. Fret przenosi do magazynu to, co zostało ukończone.',
 	'client.titleHead': '{n} {n|pobieranie|pobierania|pobierań}',

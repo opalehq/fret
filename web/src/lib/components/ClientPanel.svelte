@@ -35,8 +35,9 @@
 		return i18n.has(key) ? t(key) : '';
 	});
 
-	// A usenet client only has a key.
-	const keyOnly = $derived(driver.kind === 'usenet');
+	// SABnzbd only has a key, qBittorrent takes one instead of a password.
+	const keyOnly = $derived(driver.name === 'sabnzbd');
+	const keyToo = $derived(driver.name === 'qbittorrent');
 
 	let editing = $state(false);
 	let url = $state('');
@@ -193,7 +194,7 @@
 				inputmode="url"
 				spellcheck="false"
 				autocomplete="off"
-				placeholder="http://192.168.1.10:8080"
+				placeholder="http://192.168.1.10:{driver.name === 'transmission' ? 9091 : 8080}"
 				bind:value={url}
 			/>
 		</div>
@@ -205,13 +206,15 @@
 					spellcheck="false"
 					autocomplete="off"
 					autocapitalize="none"
-					aria-describedby="client-login-hint"
+					aria-describedby={keyToo ? 'client-login-hint' : undefined}
 					bind:value={login}
 				/>
-				<span class="hint" id="client-login-hint">{t('client.loginHint')}</span>
+				{#if keyToo}<span class="hint" id="client-login-hint">{t('client.loginHint')}</span>{/if}
 			</div>{/if}
 		<div class="field">
-			<label for="client-secret">{t(keyOnly ? 'client.key' : 'client.secret')}</label>
+			<label for="client-secret"
+				>{t(keyOnly ? 'client.key' : keyToo ? 'client.secret' : 'common.password')}</label
+			>
 			<input
 				id="client-secret"
 				class="input mono"
