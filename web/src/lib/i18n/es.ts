@@ -537,6 +537,8 @@ export const es = {
 		'qBittorrent 5.0 o posterior, con su interfaz web activada. En Docker, usa el mismo puerto dentro y fuera.',
 	'client.help.transmission':
 		'Transmission 4.0.1 o posterior, con su acceso remoto activado. Usa su dirección IP: rechaza los nombres que no conoce.',
+	'client.help.nzbget':
+		'NZBGet 24.3 o posterior. El usuario y la contraseña están en sus ajustes, en Security (ControlUsername).',
 	'client.help.sabnzbd':
 		'SABnzbd 4.0 o posterior. Su clave de API está en sus ajustes, en General. Fret mueve al almacén lo que ha terminado.',
 	'client.titleHead': '{n} {n|descarga|descargas}',

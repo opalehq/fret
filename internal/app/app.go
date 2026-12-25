@@ -19,6 +19,7 @@ import (
 	"github.com/opalehq/fret/internal/carriers"
 	"github.com/opalehq/fret/internal/clicknload"
 	"github.com/opalehq/fret/internal/clients"
+	"github.com/opalehq/fret/internal/clients/nzbget"
 	"github.com/opalehq/fret/internal/clients/qbittorrent"
 	"github.com/opalehq/fret/internal/clients/sabnzbd"
 	"github.com/opalehq/fret/internal/clients/transmission"
@@ -89,7 +90,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	}
 	remote, err := clients.New(ctx, clients.Options{
 		Store: st, Box: box, Bus: bus, Log: log.With("component", "clients"),
-		Drivers: []clients.Driver{qbittorrent.New(ua), transmission.New(ua), sabnzbd.New(ua)},
+		Drivers: []clients.Driver{qbittorrent.New(ua), transmission.New(ua), sabnzbd.New(ua), nzbget.New(ua)},
 	})
 	if err != nil {
 		return err

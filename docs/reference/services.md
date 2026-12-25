@@ -8,6 +8,7 @@
 | [qBittorrent](#qbittorrent) | Client | User name and password, or API key | | |
 | [Transmission](#transmission) | Client | User name and password, if it has them | | |
 | [SABnzbd](#sabnzbd) | Client | API key | | |
+| [NZBGet](#nzbget) | Client | User name and password | | |
 | [1fichier](#1fichier) | Carrier | Optional API key | | 1 at a time, imposed wait, 1 segment |
 | [Rapidgator](#rapidgator) | Carrier | User name and password | | Not supported (captcha) |
 | [MEGA](#mega) | Carrier | None | Yes | 1 at a time, transfer quota per IP |
@@ -62,6 +63,13 @@ Your own programs, driven by Fret: see [Torrents and usenet](../use/torrents-use
 
 - **Version**: 4.0 or later.
 - **Carries**: `.nzb` files.
+
+### NZBGet
+
+- **Version**: 24.3 or later, from [nzbget.com](https://nzbget.com). Older ones can damage files: 24.0 says it has
+  repaired some that are still broken.
+- **Carries**: `.nzb` files.
+- **Files of a download**: only those it still has to receive are listed.
 
 ## Carriers
 

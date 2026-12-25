@@ -123,6 +123,7 @@ More in [Supported services](../reference/services.md).
 - **Transmission refuses the address**: its whitelist of addresses or of host names does not let Fret in. Use its
   IP address, or add Fret to `rpc-whitelist` in its settings. After too many wrong passwords, it refuses
   everything until it restarts.
+- **NZBGet refuses its user**: Fret needs the main one (`ControlUsername`), not the one that may only add files.
 - **"Fret does not see the files of the client"**: see
   [Matching folders](../use/torrents-usenet.md#matching-folders).
 - **A torrent takes its space twice**: Fret had to copy it. Give both programs

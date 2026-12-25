@@ -538,6 +538,8 @@ export const de = {
 		'qBittorrent 5.0 oder neuer mit eingeschalteter Weboberfläche. In Docker innen und außen denselben Port verwenden.',
 	'client.help.transmission':
 		'Transmission 4.0.1 oder neuer mit eingeschaltetem Fernzugriff. Verwende die IP-Adresse: Unbekannte Namen lehnt es ab.',
+	'client.help.nzbget':
+		'NZBGet 24.3 oder neuer. Benutzername und Passwort stehen in seinen Einstellungen unter Security (ControlUsername).',
 	'client.help.sabnzbd':
 		'SABnzbd 4.0 oder neuer. Der API-Schlüssel steht in den Einstellungen unter Allgemein. Fret verschiebt Fertiges ins Lager.',
 	'client.titleHead': '{n} {n|Download|Downloads}',
