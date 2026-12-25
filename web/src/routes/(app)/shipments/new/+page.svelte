@@ -65,6 +65,7 @@
 	let torrents = $state<TorrentFile[]>([]);
 	let picker = $state<HTMLInputElement>();
 	let dragging = $state(false);
+	let choose = $state(false); // their files are chosen before they leave
 
 	const readBase64 = (f: File) =>
 		new Promise<string>((done, fail) => {
@@ -225,6 +226,7 @@
 				...(client && sendable.some((l) => l.torrent)
 					? {
 							client: client.id,
+							choose,
 							files: torrents.map((f) => ({ name: `${f.name}.torrent`, data: f.data }))
 						}
 					: {})
@@ -453,6 +455,16 @@
 				{/each}
 			</div>
 		{/if}
+		{#if client && items.some((l) => l.torrent)}
+			<label class="choose">
+				<input type="checkbox" bind:checked={choose} aria-describedby="choose-hint" />
+				<span
+					>{t('shipment.choose')}<span class="hint" id="choose-hint"
+						>{t('shipment.chooseHint')}</span
+					></span
+				>
+			</label>
+		{/if}
 		{#if stranded.length && clients.loaded}
 			<div class="connect">
 				<p>{t('shipment.noClientHint')}</p>
@@ -613,6 +625,28 @@
 	.out {
 		margin: 0 -8px 0 -6px;
 		padding: 0 8px;
+	}
+	.choose {
+		display: flex;
+		gap: 12px;
+		margin-top: 14px;
+		padding: 0 14px;
+		font-size: 15px;
+		line-height: 20px;
+		cursor: pointer;
+	}
+	.choose input {
+		flex: none;
+		width: 18px;
+		height: 18px;
+		margin: 1px 0 0;
+		accent-color: var(--accent);
+	}
+	.choose .hint {
+		display: block;
+		font-size: 13px;
+		line-height: 18px;
+		color: var(--text-2);
 	}
 	.connect {
 		margin-top: 10px;

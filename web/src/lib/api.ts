@@ -120,6 +120,7 @@ export interface FileView {
 	debrid: string;
 	clientId: number; // client carrying it, 0 for a dock door
 	remoteId: string; // its id in that client, '' until the client has it
+	choosing: boolean; // held until its files are chosen
 	placed: '' | 'link' | 'copy' | 'move' | 'here'; // how a client's files got into the warehouse
 	status: Status;
 	error: string;
@@ -212,6 +213,35 @@ export interface DownloadsResponse {
 	downloads: DownloadView[];
 }
 
+/** The turn of a file in its torrent; skip: not downloaded. */
+export type FilePriority = 'skip' | 'normal' | 'high' | 'max';
+export interface DownloadFile {
+	index: number;
+	path: string;
+	size: number;
+	progress: number; // from 0 to 1
+	priority: FilePriority;
+}
+export interface TrackerView {
+	url: string; // DHT, PeX or LSD when builtIn
+	builtIn: boolean;
+	tier: number;
+	state: 'off' | 'waiting' | 'working' | 'updating' | 'failing';
+	message: string;
+	seeds: number; // -1: unknown
+	peers: number; // -1: unknown
+}
+export interface PeerView {
+	address: string;
+	ip: string; // '' when it cannot be banned
+	client: string;
+	country: string;
+	progress: number; // from 0 to 1
+	speed: number;
+	upSpeed: number;
+	received: number;
+	uploaded: number;
+}
 export interface DownloadView {
 	id: string;
 	name: string;

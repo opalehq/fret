@@ -19,6 +19,7 @@
 	import { useScene } from '#lib/scene.svelte.ts';
 	import { stampsOf } from '#lib/stamps.ts';
 	import type { Tone } from '#lib/statuses.ts';
+	import DownloadDetails from '#lib/components/DownloadDetails.svelte';
 	import ParcelScene from '#lib/components/ParcelScene.svelte';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 	import ToneIcon from '#lib/components/ToneIcon.svelte';
@@ -98,7 +99,10 @@
 	);
 
 	let picked = $state<string | null>(null);
-	const selected = $derived(shown.find((d) => d.id === picked) ?? groups[0]?.list[0]);
+	// ?d= opens one download: its files, trackers and peers instead of the list.
+	const opened = $derived(downloads.find((d) => d.id === page.url.searchParams.get('d')));
+	const selected = $derived(opened ?? shown.find((d) => d.id === picked) ?? groups[0]?.list[0]);
+	const here = $derived(resolve('/(app)/clients/[id]', { id }));
 	const parcel = $derived(
 		selected?.fileId ? queue.files.find((f) => f.id === selected.fileId) : undefined
 	);
@@ -273,6 +277,11 @@
 						onclick={() => take(selected)}>{t('client.take')}</button
 					>
 				{/if}
+				{#if !parcel && !opened && data?.client.kind === 'torrent'}
+					<a class="btn btn-sm" href="{here}?d={encodeURIComponent(selected.id)}"
+						>{t('details.open')}</a
+					>
+				{/if}
 				{#if selected.state === 'paused' || selected.state === 'error'}
 					<button class="btn btn-sm" type="button" disabled={busy} onclick={() => resume(selected)}
 						>{t('client.resume')}</button
@@ -299,9 +308,17 @@
 	{/if}
 {/snippet}
 
-<a class="crumb" href={resolve('/(app)/carriers')}>← {t('nav.carriers')}</a>
+{#if opened}
+	<a class="crumb" href={here}>← {name}</a>
+{:else}
+	<a class="crumb" href={resolve('/(app)/carriers')}>← {t('nav.carriers')}</a>
+{/if}
 
-{#if notFound}
+{#if data && opened}
+	<ScreenTitle kicker={name} title={opened.name || NONE} subtitle={stateLabel(opened)} />
+	{#if error}<p class="alert" role="alert">{error}</p>{/if}
+	<DownloadDetails client={data.client} download={opened.id} locked={opened.fileId > 0} />
+{:else if notFound}
 	<section class="empty">
 		<h1 class="display">{t('error.not_found')}</h1>
 		<a class="btn" href={resolve('/(app)/carriers')}>{t('nav.carriers')}</a>

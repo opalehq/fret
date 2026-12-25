@@ -80,7 +80,8 @@ packages (shipment)          1 ── n   files (parcel)            1 ── n  
   stored_at, auto_aisle, notify       wait_until, unpacked,
                                       unpack_error, checksum,
                                       etag, last_modified,
-                                      client_id, remote_id, placed
+                                      client_id, remote_id, placed,
+                                      choose
       │                                     │
       1 ── n  unpacked_items                1 ── n   file_events (tracking history)
               path                                   status, code, args, message, created_at
@@ -241,6 +242,15 @@ into parcels.
   every download. A client that downloads straight into the warehouse has nothing to store (`here`).
 - **Deleting the files** of a stored torrent leaves the client's: they are two names of the same data.
   With `here` there is one name only, so Fret refuses unless the torrent goes too.
+- **What is inside a torrent** (`clients/details.go`): its files, trackers and peers are asked to the client
+  at each request and never stored. A driver offers them through `FileChooser` and `Swarm`, two interfaces
+  apart from `Client`, since not every program has them. One file at least stays wanted: qBittorrent calls
+  a torrent without any complete. Once a parcel is stored, its choice of files is closed.
+- **Files chosen before departure** (`files.choose`): a `.torrent` is given stopped. A magnet has to start
+  to find its files, so qBittorrent is told to stop at that moment (`stopCondition`); if it does not, Fret
+  pauses it. The parcel is held, and releasing it ends the choice.
+- The address of a **tracker** often holds a personal key: the interface shows its host, and the API reads
+  it in the body of a request, never in a URL that a proxy would log.
 - A **mapping** translates the folders of the client into those Fret sees; the deepest one wins.
 - A stored password or key is never sent to a new address: editing the address asks for it again.
 
@@ -310,7 +320,8 @@ See [Security](../operate/security.md).
   carriers, what a client holds (`/clients/[id]`) and settings, plus the sign-in and first-run pages.
 - A single store (`queue.svelte.ts`) loads `/queue`, then applies the SSE events; on every reconnection
   it reloads the whole state. `clients.svelte.ts` does the same for the external clients. What a client
-  holds is not in the stream: its page reads it every 2 s, only while it is visible.
+  holds is not in the stream: its page reads it every 2 s, only while it is visible. So does `DownloadDetails.svelte`,
+  every 3 s, for the files, trackers and peers of a torrent.
 - A parcel entrusted to a client is on its way without a door: use `atDoor`, not `isActive`, to know
   who occupies one.
 - i18n: eight dictionaries (`en`, `fr`, `de`, `es`, `it`, `pl`, `pt` for Portugal, `ru`). `en.ts` is

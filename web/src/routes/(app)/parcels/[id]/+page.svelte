@@ -47,6 +47,7 @@
 	import { carrierTitle } from '#lib/carriers.svelte.ts';
 	import { clientName, clients } from '#lib/clients.svelte.ts';
 	import type { EventView } from '#lib/api.ts';
+	import DownloadDetails from '#lib/components/DownloadDetails.svelte';
 	import ParcelScene from '#lib/components/ParcelScene.svelte';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 
@@ -115,11 +116,10 @@
 	const pause = () => act(() => api.post(`/files/${file!.id}/pause`));
 	const resume = () => act(() => api.post(`/files/${file!.id}/resume`));
 	// The client that carries it, named as the user named it.
-	const carriedBy = $derived.by(() => {
-		if (!file?.clientId) return '';
-		const c = clients.get(file.clientId);
-		return c ? clientName(c) : carrierTitle(file.hoster);
-	});
+	const client = $derived(file?.clientId ? clients.get(file.clientId) : undefined);
+	const carriedBy = $derived(
+		!file?.clientId ? '' : client ? clientName(client) : carrierTitle(file.hoster)
+	);
 	// Where it comes from: a link, or the .torrent it was made of (kept under its fingerprint).
 	const origin = $derived(
 		file && !/^(https?|magnet):/i.test(file.url) ? t('parcel.torrentFile') : (file?.url ?? '')
@@ -357,6 +357,15 @@
 		</form>
 	{/if}
 
+	{#if client?.kind === 'torrent' && file.remoteId}
+		<DownloadDetails
+			{client}
+			download={file.remoteId}
+			locked={file.status === 'finished' || file.status === 'verifying'}
+			ondepart={file.choosing ? () => api.post(`/files/${id}/resume`).then(load) : undefined}
+		/>
+	{/if}
+
 	<div class="cols">
 		<div class="col">
 			{#if detail.segments.length > 1 || (detail.segments.length && file.status === 'downloading')}
@@ -470,7 +479,7 @@
 	</div>
 
 	<footer class="actions">
-		{#if canResume(file.status)}
+		{#if canResume(file.status) && !file.choosing}
 			<button class="btn btn-primary" type="button" onclick={resume} disabled={busy}>
 				{file.status === 'paused' ? t('parcel.unblock') : t('parcel.resend')}
 			</button>
