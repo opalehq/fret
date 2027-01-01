@@ -53,7 +53,7 @@ jobs:
       - run: sqlc diff
       - run: go vet ./cmd/... ./internal/... ./web
       - run: go test -race ./cmd/... ./internal/...
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@v10
         with:
           version: v2.15
 
